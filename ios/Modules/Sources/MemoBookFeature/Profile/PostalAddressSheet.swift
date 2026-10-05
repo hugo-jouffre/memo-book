@@ -31,6 +31,12 @@ import SwiftUI
 /// laissait chercher ce qu'on avait mal fait : les exemples dans les champs
 /// vides (« 7 rue Simon Fryd », « Lyon ») se lisaient comme une adresse déjà
 /// remplie, et rien ne disait pourquoi elle ne partait pas (Paul, 18/09/2026).
+///
+/// **La rue propose des adresses qui existent.** Dès trois caractères, jusqu'à
+/// quatre suggestions d'Apple Plans s'ouvrent sous le champ (``AddressSuggester``) ;
+/// un tap remplit rue, code postal, ville et pays d'un coup. Rien n'oblige à
+/// en choisir une : une adresse que Plans ne connaît pas — un lieu-dit, une
+/// résidence neuve — se tape comme avant (Paul, 28/09/2026).
 struct PostalAddressSheet: View {
     private let hasAddress: Bool
     private let countries: [ShippingCountry]
@@ -63,6 +69,15 @@ struct PostalAddressSheet: View {
     /// se raccourcit à mesure qu'on remplit, et s'efface toute seule à la
     /// dernière ligne.
     @State private var isExplainingWhatIsMissing = false
+
+    @State private var suggester = AddressSuggester()
+
+    /// La rue qu'un tap vient d'écrire : la retaper à l'identique ne relance
+    /// pas la recherche, sinon la liste se rouvrirait sur l'adresse choisie.
+    @State private var pickedStreet: String?
+
+    /// Le pays d'une adresse choisie où l'imprimeur ne livre pas.
+    @State private var undeliverableCountry: String?
 
     @FocusState private var focus: PostalAddress.Field?
     @Environment(\.dismiss) private var dismiss
@@ -98,9 +113,22 @@ struct PostalAddressSheet: View {
                 .submitLabel(.next)
                 .onSubmit { focus = .postalCode }
 
+                if focus == .street, !suggester.suggestions.isEmpty {
+                    suggestionList
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
                 postalCodeAndCity
 
                 countryField
+
+                if let undeliverableCountry {
+                    BrandNotice(
+                        "Le carnet ne part pas encore en **\(undeliverableCountry)** : choisis un pays de la liste.",
+                        tone: .information
+                    )
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
 
                 if let missingSentence {
                     BrandNotice(missingSentence, tone: .information)
@@ -116,6 +144,8 @@ struct PostalAddressSheet: View {
             .animation(reduceMotion ? .none : .snappy(duration: 0.25), value: missingSentence)
             .animation(reduceMotion ? .none : .snappy(duration: 0.25), value: draft.isComplete)
             .animation(reduceMotion ? .none : .snappy(duration: 0.25), value: countries.isEmpty)
+            .animation(reduceMotion ? .none : .snappy(duration: 0.25), value: suggester.suggestions)
+            .animation(reduceMotion ? .none : .snappy(duration: 0.25), value: undeliverableCountry)
         }
         // La barre du clavier de l'app — l'icône qui le range —, et non un
         // « OK » qui laisserait croire qu'on valide quelque chose.
@@ -124,6 +154,77 @@ struct PostalAddressSheet: View {
         // du cache : ce qui était tapé retombe sur sa ligne du menu.
         .onChange(of: countries) { _, countries in
             draft = draft.settled(in: countries)
+        }
+        .onChange(of: draft.street) { _, street in
+            guard focus == .street, street != pickedStreet else { return }
+            pickedStreet = nil
+            suggester.search(street)
+        }
+        .onChange(of: focus) { _, focus in
+            if focus != .street { suggester.clear() }
+        }
+        .onChange(of: draft.country) { undeliverableCountry = nil }
+    }
+
+    /// Les adresses de Plans, sous le champ : la ligne principale en gras, la
+    /// ville et le pays en dessous — ce qui départage deux « rue de la Paix ».
+    private var suggestionList: some View {
+        VStack(spacing: 0) {
+            ForEach(suggester.suggestions) { suggestion in
+                if suggestion.id > 0 {
+                    Divider().overlay(MemoBookColor.hairline)
+                }
+                Button {
+                    pick(suggestion)
+                } label: {
+                    HStack(spacing: MemoBookSpacing.snug) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .foregroundStyle(MemoBookColor.blueText)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(suggestion.title)
+                                .font(MemoBookFont.bodySemibold)
+                                .foregroundStyle(MemoBookColor.ink)
+                            if !suggestion.subtitle.isEmpty {
+                                Text(suggestion.subtitle)
+                                    .font(MemoBookFont.taglineRegular)
+                                    .foregroundStyle(MemoBookColor.inkMuted)
+                            }
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, MemoBookSpacing.s)
+                    .padding(.vertical, MemoBookSpacing.snug)
+                    .frame(minHeight: MemoBookSpacing.minimumTapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .background(MemoBookColor.surface, in: .rect(cornerRadius: MemoBookSpacing.controlCornerRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: MemoBookSpacing.controlCornerRadius)
+                .strokeBorder(MemoBookColor.hairline)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Adresses suggérées")
+    }
+
+    /// Pose l'adresse choisie et range le clavier — ou ouvre la ligne que
+    /// Plans n'a pas su remplir.
+    private func pick(_ suggestion: AddressSuggester.Suggestion) {
+        suggester.clear()
+        Task {
+            guard let found = await suggester.resolve(suggestion) else { return }
+            let filled = draft.filled(with: found, countries: countries)
+            pickedStreet = filled.street
+            draft = filled
+            if let code = found.countryCode?.uppercased(), !countries.isEmpty,
+               !countries.contains(where: { $0.code == code }) {
+                undeliverableCountry = Locale.current.localizedString(forRegionCode: code) ?? code
+            }
+            focus = draft.missingFields.first { $0 != .country || countries.isEmpty }
         }
     }
 
