@@ -157,7 +157,7 @@ export async function loadTripDetail(context: AppContext, accountId: string, mem
               kind: true,
               weatherKey: true,
               temperatureC: true,
-              media: { select: { storageKey: true, cdnUrl: true } },
+              media: { select: { storageKey: true, thumbStorageKey: true, cdnUrl: true } },
             },
             orderBy: [{ capturedAt: "asc" }, { createdAt: "asc" }],
           },

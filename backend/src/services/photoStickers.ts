@@ -2,6 +2,7 @@ import sharp from "sharp";
 import type { AppContext } from "../context.js";
 import { publicApiBaseUrl } from "./avatars.js";
 import { toRenderablePhoto } from "./photoFormat.js";
+import { screenPhotoKey, type ThumbnailableMedia } from "./photoThumbnails.js";
 import { cutSticker, StickerCutError } from "./stickerCut.js";
 import { refineCorners } from "./stickerEdges.js";
 import { STICKER_BATCH, STICKER_VISION_SIDE, type StickerCandidatePhoto } from "./stickerVision.js";
@@ -97,6 +98,32 @@ export async function lisible(
 }
 
 /**
+ * **Les octets d'une photo à montrer à un modèle de vision** : la vignette
+ * de l'écran (900 px, une centaine de kilo-octets) quand elle existe,
+ * l'originale sinon.
+ *
+ * ⚠️ **La sortie du stockage se paie** (Hugo, 29/11/2026 — 11,8 Go de
+ * « Sortie » sur un quota Supabase de 5 Go). La notation de beauté, la
+ * pertinence et le repérage des stickers rapatriaient chacun l'**originale**
+ * d'iPhone (4,5 Mo en moyenne) pour la réduire aussitôt à 512 px. Le
+ * 23/11/2026, jour de leur arrivée : 222 originales téléchargées, 976 Mo,
+ * 97 % de la sortie de la journée. La vignette contient déjà plus de pixels
+ * que ce que le modèle regarde : partir d'elle ne change aucune note.
+ *
+ * Rend aussi d'où viennent les octets, pour que la passe le journalise :
+ * un compteur d'originales qui monte, c'est des vignettes qui manquent
+ * (`npm run photos:vignettes` les rattrape).
+ */
+export async function lisiblePourLaVision(
+  deps: Pick<AppContext, "storage">,
+  media: ThumbnailableMedia,
+): Promise<{ buffer: Buffer; depuisLaVignette: boolean }> {
+  const depuisLaVignette = Boolean(media.thumbStorageKey);
+  const buffer = await lisible(deps, screenPhotoKey(media));
+  return { buffer, depuisLaVignette };
+}
+
+/**
  * **Découpe ce qui peut l'être dans les photos qu'on n'a pas encore
  * regardées.** Rend le nombre de stickers nouvellement découpés.
  *
@@ -114,20 +141,29 @@ export async function settlePhotoStickers(deps: Deps, memoId: string): Promise<n
       where: { memoId, kind: "photo", stickerCheckedAt: null, media: { isNot: null } },
       orderBy: { capturedAt: "asc" },
       take: STICKER_PHOTOS_EXAMINED,
-      select: { id: true, placeLabel: true, media: { select: { storageKey: true } } },
+      select: {
+        id: true,
+        placeLabel: true,
+        media: { select: { storageKey: true, thumbStorageKey: true } },
+      },
     });
     if (photos.length === 0) return 0;
 
     // Les réductions : c'est ce qu'on montre au modèle. Une photo illisible ne
     // part pas — mais elle est quand même marquée vue, sinon on la relirait à
     // chaque carnet pour échouer pareil.
+    //
+    // **Depuis la vignette** (29/11/2026) : le modèle voit 512 px, la vignette
+    // en a 900. L'originale ne se télécharge plus que pour les ciseaux, plus
+    // bas — quatre photos au plus par voyage, pas vingt à chaque carnet.
     const vues: StickerCandidatePhoto[] = [];
+    const source = { vignettes: 0, originales: 0 };
     for (const photo of photos) {
-      const cle = photo.media?.storageKey;
-      if (!cle) continue;
+      if (!photo.media) continue;
       try {
-        const original = await lisible(deps, cle);
-        const jpeg = await sharp(original)
+        const { buffer: reduite, depuisLaVignette } = await lisiblePourLaVision(deps, photo.media);
+        source[depuisLaVignette ? "vignettes" : "originales"] += 1;
+        const jpeg = await sharp(reduite)
           .rotate()
           .resize({ width: STICKER_VISION_SIDE, height: STICKER_VISION_SIDE, fit: "inside" })
           .jpeg({ quality: 70 })
@@ -137,6 +173,10 @@ export async function settlePhotoStickers(deps: Deps, memoId: string): Promise<n
         logger.debug({ err: cause, entryId: photo.id }, "Photo illisible pour un sticker.");
       }
     }
+
+    // Debug : d'où sont partis les octets montrés au modèle. Des originales ici
+    // veulent dire des vignettes manquantes, et de la sortie payée pour rien.
+    logger.info({ memoId, ...source }, "Stickers : photos regardées (source des octets)");
 
     const reperes = [];
     for (let i = 0; i < vues.length; i += STICKER_BATCH) {

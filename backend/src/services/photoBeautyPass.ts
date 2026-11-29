@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import type { AppContext } from "../context.js";
 import { BEAUTY_BATCH, BEAUTY_SIDE, type BeautyCandidate } from "./photoBeauty.js";
-import { lisible } from "./photoStickers.js";
+import { lisiblePourLaVision } from "./photoStickers.js";
 
 type Deps = Pick<AppContext, "prisma" | "storage" | "logger" | "beautyJudge">;
 
@@ -37,22 +37,29 @@ export const BEAUTY_PER_PASS = 60;
  */
 export async function settlePhotoBeauty(deps: Deps, memoId: string): Promise<number> {
   const { prisma, logger } = deps;
+  // Les notes déjà rangées en base, même si un paquet suivant échoue.
+  let notees = 0;
 
   try {
     const photos = await prisma.entry.findMany({
       where: { memoId, kind: "photo", photoBeauty: null, media: { isNot: null } },
       orderBy: { capturedAt: "asc" },
       take: BEAUTY_PER_PASS,
-      select: { id: true, media: { select: { storageKey: true } } },
+      select: { id: true, media: { select: { storageKey: true, thumbStorageKey: true } } },
     });
     if (photos.length === 0) return 0;
 
+    // **Depuis la vignette** (29/11/2026) : voir ``lisiblePourLaVision``. Le
+    // juge voit 512 px ; l'originale d'iPhone en faisait télécharger 4,5 Mo
+    // par photo, soixante fois par passe.
     const vues: BeautyCandidate[] = [];
+    const source = { vignettes: 0, originales: 0 };
     for (const photo of photos) {
-      const cle = photo.media?.storageKey;
-      if (!cle) continue;
+      if (!photo.media) continue;
       try {
-        const jpeg = await sharp(await lisible(deps, cle))
+        const { buffer, depuisLaVignette } = await lisiblePourLaVision(deps, photo.media);
+        source[depuisLaVignette ? "vignettes" : "originales"] += 1;
+        const jpeg = await sharp(buffer)
           .rotate()
           .resize({ width: BEAUTY_SIDE, height: BEAUTY_SIDE, fit: "inside" })
           .jpeg({ quality: 70 })
@@ -62,25 +69,36 @@ export async function settlePhotoBeauty(deps: Deps, memoId: string): Promise<num
         logger.debug({ err: cause, entryId: photo.id }, "Photo illisible pour la note.");
       }
     }
-    if (vues.length === 0) return 0;
 
-    const notes = [];
+    // Debug : la source des octets de cette passe.
+    logger.info({ memoId, aNoter: photos.length, ...source }, "Notation des photos : octets lus");
+    if (vues.length === 0) return notees;
+
+    // **Chaque paquet se range dès qu'il est noté** (29/11/2026). Avant, les
+    // notes ne s'écrivaient qu'à la fin : un seul paquet en échec perdait
+    // tout, et la composition suivante retéléchargeait les soixante photos
+    // pour recommencer. C'est ce qui s'est passé le 23/11/2026 (« Notation
+    // des photos abandonnée ») — et chaque nouvel essai se payait en sortie
+    // de stockage.
     for (let i = 0; i < vues.length; i += BEAUTY_BATCH) {
-      notes.push(...(await deps.beautyJudge.score(vues.slice(i, i + BEAUTY_BATCH))));
+      const notes = await deps.beautyJudge.score(vues.slice(i, i + BEAUTY_BATCH));
+      // Une par une : chaque note est la sienne, et un `updateMany` par valeur
+      // ferait autant de requêtes pour moins de clarté.
+      for (const note of notes) {
+        await prisma.entry.update({ where: { id: note.id }, data: { photoBeauty: note.score } });
+      }
+      notees += notes.length;
     }
 
-    // Une par une : chaque note est la sienne, et un `updateMany` par valeur
-    // ferait autant de requêtes pour moins de clarté.
-    for (const note of notes) {
-      await prisma.entry.update({ where: { id: note.id }, data: { photoBeauty: note.score } });
+    if (notees > 0) {
+      logger.info({ memoId, notees, vues: vues.length }, "Photos notées");
     }
-
-    if (notes.length > 0) {
-      logger.info({ memoId, notees: notes.length, vues: vues.length }, "Photos notées");
-    }
-    return notes.length;
+    return notees;
   } catch (cause) {
-    logger.warn({ err: cause, memoId }, "Notation des photos abandonnée, le carnet garde la netteté");
-    return 0;
+    logger.warn(
+      { err: cause, memoId, dejaRangees: notees },
+      "Notation des photos abandonnée, le carnet garde la netteté",
+    );
+    return notees;
   }
 }

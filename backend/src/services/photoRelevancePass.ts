@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import type { AppContext } from "../context.js";
 import { BEAUTY_BATCH, BEAUTY_SIDE, type BeautyCandidate } from "./photoBeauty.js";
-import { lisible } from "./photoStickers.js";
+import { lisiblePourLaVision } from "./photoStickers.js";
 import { photosQueLaPageMontre } from "./structuring.js";
 
 type Deps = Pick<AppContext, "storage" | "logger" | "relevanceJudge">;
@@ -10,6 +10,11 @@ type Deps = Pick<AppContext, "storage" | "logger" | "relevanceJudge">;
 export interface PhotoSource {
   entryId: string;
   storageKey: string;
+  /**
+   * La vignette de l'écran, quand elle existe : c'est elle qu'on montre au
+   * juge (29/11/2026), pas l'originale — voir ``lisiblePourLaVision``.
+   */
+  thumbStorageKey?: string | null;
 }
 
 /**
@@ -66,6 +71,9 @@ export async function noterLaPertinence(
   const aJuger = etapesQuiDebordent(days);
   if (aJuger.length === 0 || sources.size === 0) return notes;
 
+  // Debug : d'où viennent les réductions de cette composition.
+  const octets = { memoire: 0, vignettes: 0, originales: 0 };
+
   try {
     for (const day of aJuger) {
       const texte = texteDeLaPage(day);
@@ -78,11 +86,7 @@ export async function noterLaPertinence(
         const source = sources.get(url);
         if (!source) continue;
         try {
-          const jpeg = await sharp(await lisible(deps, source.storageKey))
-            .rotate()
-            .resize({ width: BEAUTY_SIDE, height: BEAUTY_SIDE, fit: "inside" })
-            .jpeg({ quality: 70 })
-            .toBuffer();
+          const jpeg = await reductionPourLeJuge(deps, source, octets);
           vues.push({ id: source.entryId, jpeg });
           parId.set(source.entryId, url);
         } catch (cause) {
@@ -102,5 +106,64 @@ export async function noterLaPertinence(
     deps.logger.warn({ err: cause }, "Pertinence abandonnée, le carnet garde la beauté et la netteté");
   }
 
+  deps.logger.info(
+    { ...octets, enMemoire: reductions.size, notees: notes.size },
+    "Pertinence : source des photos montrées au juge",
+  );
+
   return notes;
+}
+
+/**
+ * **Les réductions déjà faites, gardées en mémoire du worker** (29/11/2026).
+ *
+ * La pertinence se refait à chaque composition — c'est voulu, le texte change.
+ * Les photos, elles, ne changent jamais sous leur clé. Une réduction de 512 px
+ * pèse 30 à 60 Ko : en garder quelques centaines coûte une dizaine de
+ * mégaoctets de mémoire, et épargne un aller-retour au stockage par photo et
+ * par recomposition.
+ *
+ * Un `Map` suffit comme LRU : l'ordre d'insertion est l'ordre d'usage dès
+ * qu'on réinsère à chaque lecture. Perdu au redémarrage, et c'est très bien :
+ * on retombe sur la vignette, pas sur une panne.
+ */
+const REDUCTIONS_EN_MEMOIRE = 400;
+const reductions = new Map<string, Buffer>();
+
+async function reductionPourLeJuge(
+  deps: Pick<AppContext, "storage">,
+  source: PhotoSource,
+  octets: { memoire: number; vignettes: number; originales: number },
+): Promise<Buffer> {
+  const cle = source.thumbStorageKey ?? source.storageKey;
+
+  const connue = reductions.get(cle);
+  if (connue) {
+    reductions.delete(cle);
+    reductions.set(cle, connue);
+    octets.memoire += 1;
+    return connue;
+  }
+
+  const { buffer, depuisLaVignette } = await lisiblePourLaVision(deps, source);
+  octets[depuisLaVignette ? "vignettes" : "originales"] += 1;
+
+  const jpeg = await sharp(buffer)
+    .rotate()
+    .resize({ width: BEAUTY_SIDE, height: BEAUTY_SIDE, fit: "inside" })
+    .jpeg({ quality: 70 })
+    .toBuffer();
+
+  reductions.set(cle, jpeg);
+  if (reductions.size > REDUCTIONS_EN_MEMOIRE) {
+    const plusAncienne = reductions.keys().next().value;
+    if (plusAncienne !== undefined) reductions.delete(plusAncienne);
+  }
+
+  return jpeg;
+}
+
+/** Vide la mémoire des réductions. Pour les tests seulement. */
+export function oublierLesReductions(): void {
+  reductions.clear();
 }

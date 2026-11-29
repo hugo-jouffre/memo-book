@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import type { AppContext } from "../context.js";
 import { HttpError } from "../lib/httpError.js";
+import { screenPhotoKey } from "../services/photoThumbnails.js";
 import { isSimulatedCdnUrl } from "../services/webflow.js";
 
 /**
@@ -83,14 +84,16 @@ export const coverPhotoInclude = {
     where: { kind: "photo" as const, media: { isNot: null } },
     orderBy: coverPhotoOrder,
     take: 1,
-    select: { media: { select: { storageKey: true, cdnUrl: true } } },
+    select: { media: { select: { storageKey: true, thumbStorageKey: true, cdnUrl: true } } },
   },
   /**
    * **La photo que le voyageur a élue** (T270, l'étoile lime). Elle passe
    * devant l'élection automatique ci-dessus — mais derrière
    * `memos.coverPhotoUrl`, la couverture composée dans l'atelier.
    */
-  coverEntry: { select: { id: true, media: { select: { storageKey: true, cdnUrl: true } } } },
+  coverEntry: {
+    select: { id: true, media: { select: { storageKey: true, thumbStorageKey: true, cdnUrl: true } } },
+  },
 } as const;
 
 const TRIP_PHOTO_FILENAME = /^[0-9a-f-]{36}\.(jpg|jpeg|png|heic|heif|webp)$/i;
@@ -124,11 +127,16 @@ export function tripPhotoUrl(publicBaseUrl: string, storageKey: string): string 
  */
 export function displayablePhotoUrl(
   publicBaseUrl: string,
-  media: { storageKey: string; cdnUrl: string | null } | null | undefined,
+  media: { storageKey: string; thumbStorageKey?: string | null; cdnUrl: string | null } | null | undefined,
 ): string | null {
   if (!media) return null;
   const cdnUrl = isSimulatedCdnUrl(media.cdnUrl) ? null : media.cdnUrl;
-  return cdnUrl ?? tripPhotoUrl(publicBaseUrl, media.storageKey);
+  // **La vignette, pas l'originale** (29/11/2026). L'app dessine ces photos
+  // en vignette d'étape et en photo du voyage : 900 px suffisent, et une
+  // originale d'iPhone pèse 4,5 Mo — trop gros, en plus, pour le cache
+  // d'`AsyncImage`, qui la retéléchargeait à chaque ouverture d'écran. Sans
+  // vignette, on sert l'originale comme avant.
+  return cdnUrl ?? tripPhotoUrl(publicBaseUrl, screenPhotoKey(media));
 }
 
 export function registerTripPhotoRoutes(app: FastifyInstance, context: AppContext): void {
