@@ -407,7 +407,12 @@ export async function structureRender(
     for (const entry of memo.entries) {
       const url = adresseDeLaPhoto.get(entry.id);
       if (url && entry.media?.storageKey) {
-        sourcesDesPhotos.set(url, { entryId: entry.id, storageKey: entry.media.storageKey });
+        sourcesDesPhotos.set(url, {
+          entryId: entry.id,
+          storageKey: entry.media.storageKey,
+          // La vignette d'abord : le juge regarde 512 px (29/11/2026).
+          thumbStorageKey: entry.media.thumbStorageKey,
+        });
       }
     }
     const joursComposes = (compose as unknown as { days?: unknown }).days;
