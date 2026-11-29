@@ -84,19 +84,29 @@ class TripHomeModel(
         val isLoading: Boolean get() = detail == null && errorMessage == null
 
         /**
-         * Les étapes qui restent une fois les filtres posés.
+         * Les étapes qui restent une fois les filtres posés, **de la plus
+         * récente à la plus ancienne** (T293).
          *
-         * Les deux se combinent : choisir un pays **et** un transport ne garde
-         * que ce qui satisfait les deux. C'est ce qu'on attend d'une barre de
-         * filtres, et ça évite d'avoir à expliquer une règle de priorité.
+         * Les deux filtres se combinent : choisir un pays **et** un transport
+         * ne garde que ce qui satisfait les deux. C'est ce qu'on attend d'une
+         * barre de filtres, et ça évite d'avoir à expliquer une règle de
+         * priorité.
+         *
+         * ⚠️ **L'ordre se calcule, il ne s'hérite pas.** Le serveur sert ses
+         * étapes du premier jour au dernier ; renverser cette liste marcherait
+         * tant que personne ne change l'ordre de la route. On trie donc sur
+         * `number`, le rang de l'étape dans le voyage, qui est la donnée qui
+         * porte vraiment la chronologie. Jumeau de `TripHomeModel.swift`.
          */
         val visibleSteps: List<TripStep>
             get() {
                 val steps = detail?.steps ?: return emptyList()
-                return steps.filter { step ->
-                    (country == null || step.destination?.name == country) &&
-                        (transport == null || step.transport == transport)
-                }
+                return steps
+                    .filter { step ->
+                        (country == null || step.destination?.name == country) &&
+                            (transport == null || step.transport == transport)
+                    }
+                    .sortedByDescending { it.number }
             }
 
         val hasActiveFilter: Boolean get() = country != null || transport != null

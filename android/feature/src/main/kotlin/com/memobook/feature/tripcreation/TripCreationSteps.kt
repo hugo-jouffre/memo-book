@@ -886,10 +886,15 @@ internal fun TripAccessCode(
             )
         }
 
+        // **Contour vert, pas aplat** (T300). « Commencer ! », le bouton de
+        // pied de l'écran, est l'action primaire — et le design system n'en
+        // veut qu'une par écran. Deux aplats verts mettaient à égalité
+        // « partage ton code » et « entre dans ton voyage », qui ne sont pas
+        // du même ordre. Jumeau de `TripCreationSteps.swift`.
         BrandButton(
             "Partager",
             icon = painterResource(R.drawable.icon_share_system),
-            style = BrandButton.Style.Primary,
+            style = BrandButton.Style.Secondary,
             fillsWidth = true,
             enabled = code != null,
         ) {

@@ -117,19 +117,31 @@ public final class TripHomeModel {
 
     // MARK: - Filtres
 
-    /// Les étapes qui restent une fois les filtres posés.
+    /// Les étapes qui restent une fois les filtres posés, **de la plus
+    /// récente à la plus ancienne** (T293).
     ///
-    /// Les deux se combinent : choisir un pays **et** un transport ne garde
-    /// que ce qui satisfait les deux. C'est ce qu'on attend d'une barre de
-    /// filtres, et ça évite d'avoir à expliquer une règle de priorité.
+    /// Les deux filtres se combinent : choisir un pays **et** un transport ne
+    /// garde que ce qui satisfait les deux. C'est ce qu'on attend d'une barre
+    /// de filtres, et ça évite d'avoir à expliquer une règle de priorité.
+    ///
+    /// ⚠️ **L'ordre se calcule, il ne s'hérite pas.** Le serveur sert ses
+    /// étapes dans l'ordre du voyage, du premier jour au dernier ; renverser
+    /// cette liste marcherait tant que personne ne change l'ordre de la route.
+    /// On trie donc sur ``TripStep/number``, le rang de l'étape dans le
+    /// voyage, qui est la donnée qui porte vraiment la chronologie.
+    ///
+    /// Le tri vit ici et non dans la vue : un `body` ne trie pas, sans quoi il
+    /// trierait à chaque image d'animation (`ios/CLAUDE.md`).
     public var visibleSteps: [TripStep] {
         guard let steps = detail?.steps else { return [] }
 
-        return steps.filter { step in
-            if let country, step.destination?.name != country { return false }
-            if let transport, step.transport != transport { return false }
-            return true
-        }
+        return steps
+            .filter { step in
+                if let country, step.destination?.name != country { return false }
+                if let transport, step.transport != transport { return false }
+                return true
+            }
+            .sorted { $0.number > $1.number }
     }
 
     public var hasActiveFilter: Bool {
