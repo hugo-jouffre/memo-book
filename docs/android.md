@@ -304,6 +304,11 @@ plateforme :
 
 ### Ce qui n'est pas porté, et qui mord — les photos et leur taille
 
+> **C'est T320** (ouvert le 29/11/2026), avec son chiffrage : la relecture du
+> code a montré pire que ce qui est écrit ci-dessous — `galleryJpeg` rend un
+> JPEG **inchangé**, donc pour une photo de galerie il n'y a aucun traitement
+> du tout, pas même le réencodage en qualité 85.
+
 ⚠️ **Toute la chaîne de la taille des photos manque** (constaté le
 26/11/2026). `PhotoFlow` réécrit en JPEG qualité 85 et **ne réduit rien** —
 seul un garde-fou mémoire à 8 000 px. Trois choses d'iOS n'y sont donc pas :
@@ -317,10 +322,12 @@ seul un garde-fou mémoire à 8 000 px. Trois choses d'iOS n'y sont donc pas :
 Les conséquences sont celles qu'iOS a connues : un envoi de plusieurs
 mégaoctets qui dépasse les 60 s du client, retombe dans la file et recommence.
 Le serveur, lui, ne voit rien d'anormal — une photo sans `lightweight` est
-traitée comme une pleine définition, ce qu'elle est. **C'est un ticket à
-lui**, et il se mesure avant de se corriger, comme le 26/11 côté iOS.
+traitée comme une pleine définition, ce qu'elle est. **C'est T320**, et il se
+mesure avant de se corriger, comme le 26/11 côté iOS.
 
 ### Ce qui n'est pas porté non plus — l'appui long sur une bulle
+
+> **C'est T321** (ouvert le 29/11/2026). Il porte T270 et T288 ensemble.
 
 ⚠️ **Le menu d'un appui long dans la conversation manque en entier**
 (constaté le 26/11/2026). `ChatView` est marqué ✅ plus haut, et il l'est pour
@@ -341,7 +348,7 @@ apps : elle est déjà là.
 Ce qu'il reste à écrire est donc l'**hôte** : le menu, la feuille de partage du
 système, le sous-menu des étapes, la confirmation de suppression, le rotor
 d'actions de TalkBack — et seulement ensuite les deux feuilles de T288
-(`ChatFactsSheets.swift`). **C'est un ticket à lui**, et il porte T270 et T288
+(`ChatFactsSheets.swift`). **C'est T321**, et il porte T270 et T288
 ensemble : les séparer ferait écrire deux fois le même menu.
 
 ### Ce qui ne se porte pas
