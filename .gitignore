@@ -45,8 +45,14 @@ Secrets.swift
 # Le fichier de secrets local de l'app iOS. Son modèle documenté, lui, est
 # versionné : ios/Config/Secrets.example.xcconfig
 ios/Config/Secrets.xcconfig
-.env
-.env.local
+# ⚠️ **Toutes les variantes, pas seulement `.env`** (29/11/2026). Les deux
+# motifs d'avant étaient littéraux, si bien qu'une sauvegarde prise à la main
+# — `.env.bak-claude`, `.env.old`, `.env.prod` — restait visible de git. Une
+# s'est retrouvée dans une remise, avec une clé Anthropic et une clé OpenAI en
+# clair ; c'est la protection de GitHub qui a arrêté le push, pas nous.
+.env*
+# Le modèle, lui, se suit : il ne porte que des noms de variables.
+!.env.example
 
 # macOS
 .DS_Store
