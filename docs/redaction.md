@@ -307,17 +307,75 @@ est une réécriture de son rythme, pas un ajout : offrir cette manière sans un
 second passage, c'est proposer au voyageur une page dont on sait qu'elle se
 lisait comme un inventaire. Un passage coûte 1 à 2 $.
 
-**Second passage reporté** — Hugo, 28/11/2026 : « Plus tard ». T292 part donc
-avec une consigne `factual` réécrite et non mesurée, et c'est un choix, pas un
-oubli : la manière est offerte dans l'app, et la seule chose qu'on sait de son
-rythme vient de la version d'avant correction. À relancer avant de la mettre
-devant les bêta-testeurs :
+**Second passage reporté** — Hugo, 28/11/2026 : « Plus tard ». T292 est donc
+parti avec une consigne `factual` réécrite et non mesurée, et c'était un
+choix, pas un oubli. ✅ **Levé le 29/11** : le passage a eu lieu, et il est
+lu juste en dessous. Les commandes, pour mémoire :
 
 ```bash
 cd backend && npm run redaction:eval -- --manner factual --label t292-factuel-relu
 ```
 
 puis `npm run redaction:eval -- --compare avant-t291 t292-factuel-relu --judge`.
+
+**Second passage fait le 29/11/2026, sur l'ancien Mac avant sa mise au
+rebut.** La correction tient, et la réserve est levée.
+
+| Critère | témoin | `factual` corrigé | `factual` d'avant |
+|---|---|---|---|
+| intention | 4,0 | **4,1** | 3,9 |
+| fluidité | 4,0 | **3,9** | 3,0 |
+| fidélité | 3,6 | **3,7** | 3,8 |
+| voix | 3,7 | **3,9** | 3,4 |
+| français | 4,4 | **4,2** | 4,2 |
+
+Pièges ratés : témoin 6, `factual` **4** — contre 5 au premier passage.
+
+**La fluidité passe de −1,1 à −0,1 de son témoin**, c'est-à-dire du dixuple du
+bruit à l'intérieur du bruit. C'est la correction qui agit et non la chance :
+le témoin est **le même à un dixième près d'un passage à l'autre** (4,1 / 4,1 /
+3,6 / 3,6 / 4,3 puis 4,0 / 4,0 / 3,6 / 3,7 / 4,4), ce qui mesure le bruit une
+seconde fois et autorise à lire les écarts.
+
+**Les trois corrections se vérifient une par une**, à l'endroit même où le
+défaut avait été relevé :
+
+- **le fait et son appréciation dans la même phrase.** L'exemple cité comme
+  cause de l'effet d'inventaire était « On a pris des mezedes. C'était très
+  bon. » Le texte écrit maintenant « **On a pris des mezédés, très bons.** »,
+  et de même « un brunch excellent », « deux villages grecs très sympas » ;
+- **le « mais » qui porte la blague.** « **On a cru mourir, mais c'était sans
+  problème** » est intact. Mieux : c'est le **témoin** qui le casse cette
+  fois, avec « et tout s'est finalement passé sans problème », et le relecteur
+  le lui reproche ;
+- **varier les longueurs.** À moitié. Le découpage haché n'est plus relevé que
+  dans **quatre étapes sur neuf** (11, 13, 15, 17) au lieu de sept, et trois
+  autres gardent un enchaînement jugé « mécanique ». C'est la correction la
+  moins franche des trois.
+
+**Ce qui reste, et qu'il faut connaître.** Un vrai contresens à l'étape 17 :
+« ça a fini vers 18 h » devient « **Ça commençait vers six heures** », ce qui
+inverse le sens et laisse en plus l'heure ambiguë. Et le franglais « the place
+to be » est recopié tel quel au lieu d'être rendu en français, exactement
+comme `literary` l'avait fait au premier passage — ce n'est donc pas un défaut
+de cette manière-ci, c'est une faiblesse du corpus sur ce piège. Une tournure
+proscrite passe aussi, « on est allés manger » à l'étape 15.
+
+⚠️ Un des quatre pièges ratés est **douteux** : le relecteur reproche aux deux
+versions d'avoir inventé « la table qu'on avait réservée la veille » à l'étape
+13, alors que l'étape 12 dit bien « on a pris une table pour le lendemain ».
+Le reproche frappe les deux textes de la même façon et ne change donc pas la
+comparaison, mais il ne faut pas le porter au débit de la manière.
+
+**Et la page ne raccourcit toujours pas** : 885 caractères de moyenne contre
+854 au témoin, le même ordre qu'au premier passage (899). Les phrases
+raccourcissent, la page non — à garder en tête pour la mise en page.
+
+**Décidé.** `factual` est au niveau de son témoin ou au-dessus sur trois
+critères (intention, fidélité, voix), en dessous de 0,1 et 0,2 sur les deux
+autres, et rate **moins** de pièges que lui. La réserve écrite le 28/11 est
+levée : la manière peut aller devant les bêta-testeurs.
+
 
 ### 28/11/2026 — Combler un oubli : mesuré, puis retiré (T291)
 
@@ -1028,3 +1086,4 @@ Prime) et ajoutait des bons mots (« une sieste stratégique »).
 | 28/11/2026 | Combler un oubli reste **interdit** : la règle a été écrite et mesurée (−0,3 fluidité, −0,3 français, un piège de plus), et le corpus ne l'exerçait pas — elle n'entre pas dans le prompt (T291) | Hugo, reco Claude |
 | 02/11/2026 | La page écrite se lit et se corrige dans l'atelier **avant** la génération, pas dans le PDF | Hugo |
 | 02/11/2026 | Le texte imprimé part dans le JSON exporté (`texte`, `texte_source`), à côté des vocaux | Hugo |
+| 29/11/2026 | **La correction de `factual` tient, la réserve est levée** : la fluidité passe de −1,1 à −0,1 de son témoin, soit du dixuple du bruit à l'intérieur du bruit, et la manière rate **moins** de pièges que le témoin (4 contre 6). Le fait et son appréciation sont réunis, le « mais » de la blague survit ; varier les longueurs n'a pris qu'à moitié (4 étapes hachées sur 9 au lieu de 7). Elle peut aller devant les bêta-testeurs (T292) | reco Claude |
