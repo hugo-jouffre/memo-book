@@ -669,10 +669,15 @@ struct TripAccessCode: View {
                     .transition(.opacity)
             }
 
+            // **Contour vert, pas aplat** (T300). « Commencer ! », le bouton
+            // de pied de l'écran, est l'action primaire — et le design system
+            // n'en veut qu'une par écran (`BrandButton.Style.primary`). Deux
+            // aplats verts mettaient à égalité « partage ton code » et « entre
+            // dans ton voyage », qui ne sont pas du même ordre.
             BrandButton(
                 "Partager",
                 icon: Image(brand: "IconShareSystem"),
-                style: .primary,
+                style: .secondary,
                 fillsWidth: true,
                 action: presentSystemShare
             )
