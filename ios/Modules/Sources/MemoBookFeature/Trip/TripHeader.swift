@@ -22,6 +22,36 @@ struct TripHeader: View {
     /// l'invitation pâlissent — voir ``TripAwaitingServer``.
     var isAwaitingServer = false
 
+    /// **Ce que cette couche dessine** (T290, 30/11/2026).
+    ///
+    /// La couverture ne défile plus avec la page : elle reste posée derrière,
+    /// et c'est le panneau crème qui vient la recouvrir. Le même en-tête sert
+    /// donc trois fois, à trois profondeurs différentes.
+    enum Layer {
+        /// La photo, son voile et sa légende. **Fixe**, derrière le récit.
+        case hero
+        /// La même boîte, rien de dessiné : elle réserve dans le défilement
+        /// la place exacte de la couverture.
+        ///
+        /// ⚠️ **Une copie mesurée plutôt qu'une hauteur calculée.** La
+        /// couverture grandit avec sa légende aux tailles de texte
+        /// accessibles (voir ``minimumHeight``) ; un nombre écrit en dur
+        /// laisserait le récit démarrer trop haut ou trop bas selon les
+        /// réglages du téléphone. Et elle ne porte pas ``artwork``, pour ne
+        /// pas télécharger la photo deux fois.
+        case ghost
+        /// Les trois commandes, **épinglées** par-dessus tout.
+        case controls
+    }
+
+    var layer: Layer = .hero
+
+    /// La place que les commandes occupent en haut de la couverture. Elles
+    /// n'y vivent plus (T290), mais la légende se cale toujours dessous.
+    static var controlsHeight: CGFloat {
+        DeviceScreen.topSafeInset + MemoBookSpacing.xs + MemoBookSpacing.minimumTapTarget
+    }
+
     /// Le rapport de la maquette : la photo occupe un peu plus d'un carré. Un
     /// rapport plutôt qu'une hauteur en points, pour que la couverture garde
     /// ses proportions du SE au Pro Max.
@@ -38,17 +68,33 @@ struct TripHeader: View {
     private var minimumHeight: CGFloat { DeviceScreen.width / Self.aspectRatio }
 
     var body: some View {
-        // Une **pile**, et non des calques posés sur un cadre fixe : c'est le
-        // contenu qui décide de la hauteur, et rien ne peut donc en sortir.
+        switch layer {
+        case .hero: cover
+        case .ghost: cover.hidden()
+        case .controls: controls
+        }
+    }
+
+    /// La couverture : la boîte qui porte la légende, sur la photo.
+    ///
+    /// Une **pile**, et non des calques posés sur un cadre fixe : c'est le
+    /// contenu qui décide de la hauteur, et rien ne peut donc en sortir.
+    private var cover: some View {
         VStack(alignment: .leading, spacing: MemoBookSpacing.m) {
-            controls
+            // La place des commandes, qui vivent désormais au-dessus du
+            // défilement (T290). Gardée ici pour que la légende reste là où
+            // la maquette la pose.
+            Color.clear.frame(height: Self.controlsHeight)
             Spacer(minLength: MemoBookSpacing.xl)
             caption
         }
         .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .top)
         .background {
-            artwork
-            scrim
+            // Le fantôme ne télécharge pas la photo : il ne sert qu'à mesurer.
+            if layer != .ghost {
+                artwork
+                scrim
+            }
         }
         .clipped()
     }
@@ -232,17 +278,34 @@ private struct TripHeaderButton: View {
 struct TripHeaderPlaceholder: View {
     let onBack: () -> Void
 
+    /// Les mêmes trois couches que le vrai en-tête (T290) : l'écran garde sa
+    /// structure que le voyage soit chargé ou non.
+    var layer: TripHeader.Layer = .hero
+
     private static let aspectRatio: CGFloat = 390 / 440
     private var minimumHeight: CGFloat { DeviceScreen.width / Self.aspectRatio }
 
     var body: some View {
+        switch layer {
+        case .hero: cover
+        case .ghost: cover.hidden()
+        case .controls: controls
+        }
+    }
+
+    private var controls: some View {
+        HStack {
+            TripHeaderButton(icon: "IconArrow", iconSide: MemoBookSpacing.navigationIcon, label: "Retour", action: onBack)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, MemoBookSpacing.screenMargin)
+        .padding(.top, DeviceScreen.topSafeInset + MemoBookSpacing.xs)
+    }
+
+    private var cover: some View {
         VStack(alignment: .leading, spacing: MemoBookSpacing.m) {
-            HStack {
-                TripHeaderButton(icon: "IconArrow", label: "Retour", action: onBack)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, MemoBookSpacing.screenMargin)
-            .padding(.top, DeviceScreen.topSafeInset + MemoBookSpacing.xs)
+            // La place des commandes, épinglées au-dessus du défilement.
+            Color.clear.frame(height: TripHeader.controlsHeight)
 
             Spacer(minLength: MemoBookSpacing.xl)
 

@@ -35,6 +35,10 @@ public struct TripHomeView: View {
     /// ouverte sur elle (T235).
     @State private var stepToDelete: TripStep?
 
+    /// **Où chaque carte d'étape se trouve à l'écran** (T294), pour le rail
+    /// des jours. Les cartes s'y inscrivent elles-mêmes au défilement.
+    @State private var stepTops: [String: CGFloat] = [:]
+
     /// Le libellé du bouton vert. « Continuer à enregistrer » disait le micro ;
     /// le bouton ouvre la conversation — Hugo a changé d'avis le 15/09/2026.
     private static let callToAction = "Accéder au chat"
@@ -61,39 +65,35 @@ public struct TripHomeView: View {
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                // **L'en-tête est là dès la première image, chargé ou non.**
-                // Sans lui, l'écran s'ouvrait sur un aplat crème vide : pas de
-                // photo, pas de titre, et surtout pas de flèche de retour — on
-                // ne pouvait que subir l'attente. Le remplaçant a la même
-                // hauteur et porte la même flèche ; seules la photo et les mots
-                // arrivent après.
-                if let detail = model.detail {
-                    // Créé hors ligne et pas encore reçu : les trois portes du
-                    // serveur pâlissent, et l'appui dit pourquoi (T239).
-                    let isAwaitingServer = tripsAwaitingServer.contains(detail.trip.id)
-                    TripHeader(
-                        detail: detail,
-                        onBack: { dismiss() },
-                        onPrint: { open(.openBookPreview(tripId: detail.trip.id), unless: isAwaitingServer) },
-                        // L'identifiant vient du voyage **chargé** et non de
-                        // celui passé à l'écran : c'est le même, et celui-là
-                        // est déjà en portée. En garder une copie dans la vue
-                        // aurait fait deux vérités pour la même valeur.
-                        onSettings: { open(.openSettings(tripId: detail.trip.id), unless: isAwaitingServer) },
-                        onInvite: { open(.inviteCompanions(tripId: detail.trip.id), unless: isAwaitingServer) },
-                        isAwaitingServer: isAwaitingServer
-                    )
-                } else {
-                    TripHeaderPlaceholder(onBack: { dismiss() })
-                }
+        // **Trois couches, et la couverture ne défile plus** (T290,
+        // 30/11/2026). La photo reste posée au fond, le récit glisse
+        // par-dessus et finit par la recouvrir, et les commandes restent
+        // épinglées : au défilement complet, on ne doit pas perdre la sortie
+        // (Hugo, 30/11/2026).
+        ZStack(alignment: .top) {
+            header(.hero)
 
-                canopy
+            ScrollView {
+                VStack(spacing: 0) {
+                    // Le fantôme réserve la place exacte de la couverture,
+                    // légende comprise — elle grandit aux tailles de texte
+                    // accessibles, donc on la mesure au lieu de l'écrire.
+                    header(.ghost)
+                    canopy
+                }
+                .animation(.snappy(duration: 0.25), value: model.detail == nil)
             }
-            .animation(.snappy(duration: 0.25), value: model.detail == nil)
+            .scrollIndicators(.hidden)
+
+            header(.controls)
+
+            // **Le rail des jours** (T294), épinglé à droite comme les
+            // commandes : il dit où l'on en est, il ne défile pas avec le
+            // récit qu'il décrit.
+            TripDayRailView(steps: model.visibleSteps, activeId: activeStepId)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
         }
-        .scrollIndicators(.hidden)
+        .coordinateSpace(name: TripScreenSpace.name)
         // La photo monte jusqu'au bord haut de la dalle ; ce sont les commandes
         // de l'en-tête qui se posent sous la barre d'état, pas la page entière.
         .ignoresSafeArea(edges: .top)
@@ -129,6 +129,51 @@ public struct TripHomeView: View {
         .animation(.smooth(duration: 0.35), value: model.detail)
     }
 
+    /// L'étape que le rail met en avant, par la règle de ``TripDayRail``.
+    ///
+    /// ⚠️ **Les mesures sont filtrées sur les étapes visibles.** Un filtre
+    /// qui écarte une étape laisse sa dernière position dans ``stepTops`` —
+    /// la carte n'est plus dessinée, donc plus rien ne la corrige —, et le
+    /// rail montrerait une étape que l'écran ne montre plus.
+    private var activeStepId: String? {
+        let visibles = model.visibleSteps
+        let marks = visibles.compactMap { step in
+            stepTops[step.id].map { TripDayRail.Mark(id: step.id, top: $0) }
+        }
+        return TripDayRail.active(in: marks, crossing: TripScreenSpace.readingLine)
+    }
+
+    /// Une couche de l'en-tête (T290).
+    ///
+    /// **L'en-tête est là dès la première image, chargé ou non.** Sans lui,
+    /// l'écran s'ouvrait sur un aplat crème vide : pas de photo, pas de
+    /// titre, et surtout pas de flèche de retour — on ne pouvait que subir
+    /// l'attente. Le remplaçant a la même hauteur et porte la même flèche ;
+    /// seules la photo et les mots arrivent après.
+    @ViewBuilder
+    private func header(_ layer: TripHeader.Layer) -> some View {
+        if let detail = model.detail {
+            // Créé hors ligne et pas encore reçu : les trois portes du
+            // serveur pâlissent, et l'appui dit pourquoi (T239).
+            let isAwaitingServer = tripsAwaitingServer.contains(detail.trip.id)
+            TripHeader(
+                detail: detail,
+                onBack: { dismiss() },
+                onPrint: { open(.openBookPreview(tripId: detail.trip.id), unless: isAwaitingServer) },
+                // L'identifiant vient du voyage **chargé** et non de celui
+                // passé à l'écran : c'est le même, et celui-là est déjà en
+                // portée. En garder une copie dans la vue aurait fait deux
+                // vérités pour la même valeur.
+                onSettings: { open(.openSettings(tripId: detail.trip.id), unless: isAwaitingServer) },
+                onInvite: { open(.inviteCompanions(tripId: detail.trip.id), unless: isAwaitingServer) },
+                isAwaitingServer: isAwaitingServer,
+                layer: layer
+            )
+        } else {
+            TripHeaderPlaceholder(onBack: { dismiss() }, layer: layer)
+        }
+    }
+
     /// Le panneau crème qui recouvre le bas de la photo.
     private var canopy: some View {
         VStack(spacing: MemoBookSpacing.m) {
@@ -158,7 +203,8 @@ public struct TripHomeView: View {
                         onIntent(.openStep(tripId: detail.trip.id, stepId: step.id))
                     },
                     onValidateStep: { step in model.validateStep(step) },
-                    onDeleteStep: { step in stepToDelete = step }
+                    onDeleteStep: { step in stepToDelete = step },
+                    onStepTop: { id, top in stepTops[id] = top }
                 )
             } else if model.errorMessage == nil {
                 loadingHeader

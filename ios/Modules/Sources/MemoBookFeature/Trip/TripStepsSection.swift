@@ -19,6 +19,10 @@ struct TripStepsSection: View {
     /// La croix du tiroir : l'écran demande confirmation (T235).
     var onDeleteStep: (TripStep) -> Void = { _ in }
 
+    /// **Où le haut de chaque carte se trouve à l'écran** (T294), pour le
+    /// rail des jours. Muet par défaut : les aperçus n'ont pas de rail.
+    var onStepTop: (String, CGFloat) -> Void = { _, _ in }
+
     private var detail: TripDetail? { model.detail }
 
     /// Le voyage a au moins une étape. **Sans étape, pas de filtres** : deux
@@ -154,7 +158,8 @@ struct TripStepsSection: View {
                         // la rédaction a réunie (28/10/2026).
                         onSeparate: model.canSeparateStories(of: step)
                             ? { model.separateStories(of: step) }
-                            : nil
+                            : nil,
+                        onTop: { top in onStepTop(step.id, top) }
                     )
                 }
             }
@@ -196,8 +201,25 @@ struct TripStepCard: View {
     /// `nil` : l'étape ne réunit qu'un récit, il n'y a rien à séparer.
     var onSeparate: (() -> Void)? = nil
 
+    /// **Où le haut de cette carte se trouve à l'écran** (T294), pour le rail
+    /// des jours. Sans objet partout ailleurs, d'où le défaut muet.
+    var onTop: (CGFloat) -> Void = { _ in }
+
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var thumbnailSide: CGFloat = 76
+
+    /// **Un `GeometryReader` en fond plutôt qu'une `PreferenceKey`** : la
+    /// lecture reste sur l'acteur principal, là où `onPreferenceChange`
+    /// demanderait une closure `Sendable` pour toucher à un `@State` — c'est
+    /// le choix déjà fait dans `BrandSheet`.
+    private var positionReader: some View {
+        GeometryReader { proxy in
+            let top = proxy.frame(in: .named(TripScreenSpace.name)).minY
+            Color.clear
+                .onAppear { onTop(top) }
+                .onChange(of: top) { _, nouveau in onTop(nouveau) }
+        }
+    }
 
     private var swipeActions: [BrandSwipeAction] {
         var actions: [BrandSwipeAction] = []
@@ -241,6 +263,7 @@ struct TripStepCard: View {
         BrandSwipeDrawer(actions: swipeActions) {
             card
         }
+        .background(positionReader)
     }
 
     private var card: some View {
