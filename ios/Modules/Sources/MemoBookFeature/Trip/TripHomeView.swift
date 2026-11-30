@@ -140,7 +140,7 @@ public struct TripHomeView: View {
         let marks = visibles.compactMap { step in
             stepTops[step.id].map { TripDayRail.Mark(id: step.id, top: $0) }
         }
-        return TripDayRail.active(in: marks, crossing: TripScreenSpace.readingLine)
+        return TripDayRail.active(in: marks, crossing: TripScreenSpace.readingLine(screenHeight: DeviceScreen.height))
     }
 
     /// Une couche de l'en-tête (T290).

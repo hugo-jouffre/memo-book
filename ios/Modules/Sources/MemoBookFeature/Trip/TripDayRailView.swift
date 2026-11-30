@@ -22,7 +22,13 @@ enum TripScreenSpace {
     /// À 55 % de la hauteur, les trois étapes du jeu d'essai la franchissent
     /// toutes les trois au cours du défilement — et un carnet de cent
     /// journées se comporte pareil, puisque la mesure est relative à l'écran.
-    static var readingLine: CGFloat { DeviceScreen.height * 0.55 }
+    ///
+    /// ⚠️ **La hauteur est reçue, pas lue ici.** ``DeviceScreen`` vit sur
+    /// l'acteur principal, et cette énumération n'y est pas — toutes ses
+    /// autres lectures dans l'app se font depuis une vue. Le repère porte
+    /// donc la règle, la vue fournit la mesure, comme ``TripDayRail`` côté
+    /// `MemoBookCore`.
+    static func readingLine(screenHeight: CGFloat) -> CGFloat { screenHeight * 0.55 }
 }
 
 /// **Le rail des jours**, à droite de l'accueil d'un voyage (T294,
