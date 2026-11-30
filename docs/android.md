@@ -182,7 +182,7 @@ régénérer avec elle (deux tests le vérifient).
 | `NewNotebookSheet` et son second temps `JoinTripStep` (Polarsteps reste « à venir ») | ✅ |
 | `TripCreationView` : six étapes, création hors ligne, code d'accès, invitation par la feuille de partage | ✅ |
 | `TripHomeView` : en-tête, étapes, validation, suppression d'étape | ✅ |
-| `ChatView` : texte, vocal, photos, suggestions, appels à l'action, lecture à voix haute, photo plein écran, contexte du voyage, fil hors ligne | ✅ — **le menu d'un appui long** est arrivé le 30/11 (T321), sauf les quatre gestes de fiche de T288, voir plus bas |
+| `ChatView` : texte, vocal, photos, suggestions, appels à l'action, lecture à voix haute, photo plein écran, contexte du voyage, fil hors ligne | ✅ — **le menu d'un appui long** est arrivé le 30/11 (T321), voir plus bas |
 | `RecordingSheet` : forme d'onde, pause, crédit du jour (30 s, 5 s, zéro) — **forme d'onde seule**, sans transcription en direct (voir les risques) | ✅ |
 | `RecordingOutbox`, `PendingRecordingStore`, `PendingTripStore`, vidés aussi app fermée par WorkManager | ✅ |
 | `PhotoFlow` : sélecteur de photos du système (sans permission), appareil photo | ✅ |
@@ -370,12 +370,12 @@ lui-même appartient à Android : les tests de la JVM ne couvrent que
 l'arithmétique. À refaire comme le 26/11 côté iOS, une photo réelle passée
 dans le vrai `PhotoFlow`.
 
-### Ce qui n'est pas porté non plus — l'appui long sur une bulle
+### L'appui long sur une bulle — porté le 30/11/2026
 
 > **C'est T321** (ouvert le 29/11/2026). Il porte T270 et T288 ensemble.
-> **Trois tranches faites le 30/11/2026** : déplacer et supprimer de la route
-> au modèle, puis l'hôte — la feuille, le partage, la confirmation, le rotor —,
-> puis les deux étoiles.
+> **Fini le 30/11/2026**, en quatre tranches : déplacer et supprimer de la
+> route au modèle, l'hôte — la feuille, le partage, la confirmation, le rotor
+> —, les deux étoiles, puis les quatre gestes d'une fiche.
 
 ⚠️ **Le menu d'un appui long dans la conversation manque en entier**
 (constaté le 26/11/2026). `ChatView` est marqué ✅ plus haut, et il l'est pour
@@ -385,7 +385,7 @@ tous les gestes que T270 a posés sur iOS :
 | iOS (`ChatMessageMenu.swift`) | Android |
 |---|---|
 | T270 (19/11) : copier, partager, « déplacer dans une autre étape », les deux étoiles de photo principale, supprimer (avec confirmation) | ✅ **le 30/11**, en entier |
-| T288 (26/11) : les cinq gestes d'une fiche de MEMO — ré-analyser, modifier à la main, changer les dates, changer le nom du lieu, supprimer | la feuille existe maintenant ; les quatre gestes de fiche, non |
+| T288 (26/11) : les cinq gestes d'une fiche de MEMO — ré-analyser, modifier à la main, changer les dates, changer le nom du lieu, supprimer | ✅ **le 30/11**, en entier |
 
 Ce que T288 a quand même porté, parce que ça ne dépend d'aucun menu :
 `EntryEdit.livedDays` / `EntryEdit.place` (le contrat d'envoi, testé cas pour
@@ -457,8 +457,29 @@ iOS bascule là-bas entre les SF Symbols `star` et `star.fill`. Ici c'est le
 rond du bouton qui le dit : vert quand la photo porte déjà une étoile, encre
 translucide sinon.
 
-Restent les quatre gestes de fiche de T288 avec leurs deux feuilles
-(`ChatFactsSheets.swift`). **C'est toujours T321.**
+**Quatrième tranche faite le 30/11 : les quatre gestes d'une fiche** (T288) —
+ré-analyser, modifier à la main, changer les dates, changer le nom du lieu —
+et leurs deux feuilles (`ChatFactsSheets.kt`). Les routes existaient déjà
+(`updateEntry` et `retryRedaction`), et `EntryEdit.livedDays` / `.place` aussi
+depuis T288 : il manquait les trois champs du transport, l'état `editedFacts`
+et les cinq gestes du modèle, les deux feuilles, et les quatre lignes en tête
+du menu.
+
+⚠️ **La correction se pose avant la réponse et se reprend si le serveur
+refuse**, comme les étoiles. Le serveur l'écrit **à côté** de ce que la
+rédaction avait compris, puis la remonte sur l'étape — c'est l'étape que la
+fiche affiche, d'où la relecture du fil après chaque enregistrement.
+
+⚠️ **Les deux liens « revenir aux dates déduites » et « revenir au lieu
+deviné » ne paraissent que là où une main est passée** : ailleurs ils ne
+feraient rien, et un geste sans effet se lit comme une panne.
+
+⚠️ **Le champ de date rend un `LocalDate`, pas un instant**, là où iOS
+manipule des `Date` : c'est le jour **lu à l'écran** qui part au serveur, et le
+modèle le pose au début de la journée dans le fuseau de l'appareil pour la
+fiche, qui garde des `Instant`.
+
+**T321 est fini.**
 
 ### Ce qui ne se porte pas
 

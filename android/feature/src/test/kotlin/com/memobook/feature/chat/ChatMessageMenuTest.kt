@@ -13,7 +13,10 @@ import com.memobook.core.ChatMessageBody
 import com.memobook.core.ChatThread
 import com.memobook.core.ChatThreadUpdate
 import com.memobook.core.ChatTurnStatus
+import com.memobook.core.Entry
+import com.memobook.core.EntryKind
 import com.memobook.core.PhotoAttachment
+import com.memobook.core.Status
 import com.memobook.core.TranscriptCard
 import com.memobook.core.VoiceNote
 import com.memobook.networking.ApiError
@@ -29,6 +32,8 @@ import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -71,7 +76,11 @@ class ChatMessageMenuTest {
         val electedTripCovers = mutableListOf<String?>()
         var failsDeleting: Throwable? = null
         var failsMoving: Throwable? = null
+        val livedDays = mutableListOf<Triple<String, LocalDate?, LocalDate?>>()
+        val places = mutableListOf<Pair<String, String?>>()
+        val reanalysed = mutableListOf<String>()
         var failsElecting: Throwable? = null
+        var failsSavingFacts: Throwable? = null
 
         fun delete(entryId: String) {
             failsDeleting?.let { throw it }
@@ -103,6 +112,70 @@ class ChatMessageMenuTest {
          * photo perdrait son étoile, et le geste suivant la **reposerait** au
          * lieu de la décrocher.
          */
+        fun setLivedDays(entryId: String, from: LocalDate?, to: LocalDate?): Entry {
+            failsSavingFacts?.let { throw it }
+            livedDays += Triple(entryId, from, to)
+            markCard(entryId) {
+                it.situated(
+                    from = from?.atStartOfDay(ZoneId.systemDefault())?.toInstant(),
+                    to = to?.atStartOfDay(ZoneId.systemDefault())?.toInstant(),
+                    place = it.placeName,
+                    livedDaysByHand = from != null,
+                )
+            }
+            return entry(entryId)
+        }
+
+        fun setPlaceName(entryId: String, name: String?): Entry {
+            failsSavingFacts?.let { throw it }
+            places += entryId to name
+            markCard(entryId) {
+                it.situated(
+                    from = it.livedFrom,
+                    to = it.livedTo,
+                    place = name,
+                    placeByHand = name != null,
+                )
+            }
+            return entry(entryId)
+        }
+
+        /**
+         * ⚠️ **Le double garde la correction**, comme le serveur. Sans ça, la
+         * relecture qui suit chaque enregistrement rendrait la fiche
+         * d'origine, et le test ne mesurerait que l'optimisme de l'app.
+         */
+        private fun markCard(entryId: String, change: (TranscriptCard) -> TranscriptCard) {
+            thread = thread.copy(
+                messages = thread.messages.map { message ->
+                    val body = message.body
+                    if (body is ChatMessageBody.Transcript && body.card.entryId == entryId) {
+                        message.copy(body = ChatMessageBody.Transcript(change(body.card)))
+                    } else {
+                        message
+                    }
+                },
+            )
+        }
+
+        fun reanalyse(entryId: String): Entry {
+            reanalysed += entryId
+            return entry(entryId)
+        }
+
+        private fun entry(id: String): Entry {
+            val now = Instant.now()
+            return Entry(
+                id = id,
+                memoId = "memo",
+                kind = EntryKind.Audio,
+                status = Status.Ready,
+                redactionStatus = Status.Ready,
+                capturedAt = now,
+                createdAt = now,
+            )
+        }
+
         private fun mark(change: (ChatMessage, PhotoAttachment) -> PhotoAttachment) {
             thread = thread.copy(
                 messages = thread.messages.map { message ->
@@ -125,6 +198,9 @@ class ChatMessageMenuTest {
         media = { ByteArray(0) },
         deleteMemory = { entryId -> script.delete(entryId) },
         moveMessage = { messageId, stepId -> script.move(messageId, stepId) },
+        reanalyse = { entryId -> script.reanalyse(entryId) },
+        setLivedDays = { entryId, from, to -> script.setLivedDays(entryId, from, to) },
+        setPlaceName = { entryId, name -> script.setPlaceName(entryId, name) },
         electStepCover = { stepId, entryId -> script.electStepCover(stepId, entryId) },
         electTripCover = { entryId -> script.electTripCover(entryId) },
     )
@@ -610,6 +686,154 @@ class ChatMessageMenuTest {
 
         assertTrue(gestes.contains("Ne plus être la photo du voyage"))
         assertFalse(gestes.contains("Photo principale du voyage"))
+    }
+
+    // endregion
+
+    // region Les quatre gestes d'une fiche
+
+    private fun fiche(
+        entryId: String? = "entry-1",
+        phase: TranscriptCard.Phase = TranscriptCard.Phase.Ready,
+        livedFrom: Instant? = null,
+        placeName: String? = null,
+        livedDaysByHand: Boolean = false,
+        placeByHand: Boolean = false,
+    ): ChatMessage = ChatMessage(
+        id = "fiche-1",
+        author = ChatAuthor.Memo,
+        body = ChatMessageBody.Transcript(
+            TranscriptCard(
+                title = "Retranscription étape 1",
+                capturedAt = Instant.now(),
+                text = "Le Janicule.",
+                entryId = entryId,
+                phase = phase,
+                livedFrom = livedFrom,
+                placeName = placeName,
+                livedDaysByHand = livedDaysByHand,
+                placeByHand = placeByHand,
+            ),
+        ),
+        sentAt = Instant.now(),
+        stepId = "step-1",
+        seq = 2,
+    )
+
+    private fun ChatMessage.card(): TranscriptCard = (body as ChatMessageBody.Transcript).card
+
+    @Test
+    fun `les gestes de la fiche passent devant`() = runTest(dispatcher) {
+        val model = ready(Script(thread(listOf(fiche()))))
+
+        val gestes = ChatMessageMenu.gestures(model.messages[0], model).map { it.label }
+
+        assertEquals(
+            listOf("Ré-analyser", "Modifier à la main", "Changer les dates", "Changer le nom du lieu"),
+            gestes.take(4),
+        )
+    }
+
+    @Test
+    fun `une fiche qui ecoute encore n'a rien a corriger`() = runTest(dispatcher) {
+        // Rien à corriger d'un texte qui n'est pas arrivé.
+        val model = ready(Script(thread(listOf(fiche(phase = TranscriptCard.Phase.Listening)))))
+
+        val gestes = ChatMessageMenu.gestures(model.messages[0], model).map { it.label }
+
+        assertFalse(gestes.contains("Changer les dates"))
+    }
+
+    @Test
+    fun `une fiche sans souvenir n'a rien a corriger`() = runTest(dispatcher) {
+        val model = ready(Script(thread(listOf(fiche(entryId = null)))))
+
+        assertEquals(null, ChatMessageMenu.transcriptCard(model.messages[0]))
+    }
+
+    @Test
+    fun `les jours poses partent, et la fiche les montre avant la reponse`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(fiche())))
+        val model = ready(script)
+        val jour = LocalDate.of(2026, 7, 14)
+
+        model.saveLivedDays(jour, null, model.messages[0].card())
+
+        assertTrue(model.messages[0].card().livedDaysByHand, "Posés tout de suite.")
+        advanceUntilIdle()
+        assertEquals(listOf(Triple<String, LocalDate?, LocalDate?>("entry-1", jour, null)), script.livedDays)
+    }
+
+    @Test
+    fun `revenir aux dates deduites envoie null`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(fiche(livedFrom = Instant.now(), livedDaysByHand = true))))
+        val model = ready(script)
+
+        model.saveLivedDays(null, null, model.messages[0].card())
+        advanceUntilIdle()
+
+        assertEquals(listOf(Triple<String, LocalDate?, LocalDate?>("entry-1", null, null)), script.livedDays)
+        assertFalse(model.messages[0].card().livedDaysByHand, "La rédaction reprend la parole.")
+    }
+
+    @Test
+    fun `un lieu vide rend la parole a la redaction`() = runTest(dispatcher) {
+        // Des espaces ne sont pas un nom de lieu.
+        val script = Script(thread(listOf(fiche(placeName = "Trastevere", placeByHand = true))))
+        val model = ready(script)
+
+        model.savePlaceName("   ", model.messages[0].card())
+        advanceUntilIdle()
+
+        assertEquals(listOf<Pair<String, String?>>("entry-1" to null), script.places)
+    }
+
+    @Test
+    fun `un lieu corrige part sans ses espaces`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(fiche())))
+        val model = ready(script)
+
+        model.savePlaceName("  Apollonas ", model.messages[0].card())
+        advanceUntilIdle()
+
+        assertEquals(listOf<Pair<String, String?>>("entry-1" to "Apollonas"), script.places)
+        assertTrue(model.messages[0].card().placeByHand)
+    }
+
+    @Test
+    fun `une correction refusee remet la fiche d'avant`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(fiche(placeName = "Trastevere"))))
+        script.failsSavingFacts = ApiError.Server(statusCode = 500, code = null, message = "Rien n'a été enregistré.")
+        val model = ready(script)
+
+        model.savePlaceName("Apollonas", model.messages[0].card())
+        assertEquals("Apollonas", model.messages[0].card().placeName, "Posé d'abord.")
+
+        advanceUntilIdle()
+        assertEquals("Trastevere", model.messages[0].card().placeName, "Puis repris.")
+        assertNotNull(model.state.value.errorMessage)
+    }
+
+    @Test
+    fun `re-analyser appelle le serveur sur le souvenir de la fiche`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(fiche())))
+        val model = ready(script)
+
+        model.reanalyse(model.messages[0].card())
+        advanceUntilIdle()
+
+        assertEquals(listOf("entry-1"), script.reanalysed)
+    }
+
+    @Test
+    fun `changer les dates ouvre la feuille sur cette fiche`() = runTest(dispatcher) {
+        val model = ready(Script(thread(listOf(fiche()))))
+
+        model.changeDates(model.messages[0].card())
+
+        assertEquals("dates-entry-1", model.state.value.editedFacts?.id)
+        model.dismissFactsEdit()
+        assertEquals(null, model.state.value.editedFacts)
     }
 
     // endregion

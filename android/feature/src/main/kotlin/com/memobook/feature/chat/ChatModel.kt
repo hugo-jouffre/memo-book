@@ -328,6 +328,12 @@ class ChatModel(
         val isEditingTranscript: Boolean = false,
         val returnsToWritingAfterRecording: Boolean = false,
         val viewedPhotos: ChatPhotoViewing? = null,
+        /**
+         * **La feuille d'un geste de fiche** (T288, porté par T321) :
+         * « changer les dates » ou « changer le nom du lieu ». `null` : rien
+         * d'ouvert.
+         */
+        val editedFacts: ChatFactsEdit? = null,
         internal val servedCredit: DailyCredit? = null,
         internal val unreceivedCosts: Map<String, Int> = emptyMap(),
         internal val queuedTurnIds: Set<String> = emptySet(),
@@ -2480,6 +2486,119 @@ class ChatModel(
                 changeThread { it.withStepId(message.id, before) }
                 change { copy(errorMessage = describe(cause)) }
             }
+        }
+    }
+
+    /**
+     * **« Ré-analyser »** (T288, porté par T321) : le serveur relit le vocal
+     * et réécrit le souvenir. Le fil le rapportera.
+     */
+    internal fun reanalyse(card: TranscriptCard) {
+        val entryId = card.entryId ?: return
+        viewModelScope.launch {
+            try {
+                refreshCard(transport.reanalyse(entryId))
+                // Le serveur rédige ; le fil le rapportera.
+                if (needsPolling) startPolling()
+            } catch (cause: Throwable) {
+                if (cause is CancellationException) throw cause
+                change { copy(errorMessage = describe(cause)) }
+            }
+        }
+    }
+
+    /** « Changer les dates » : la feuille s'ouvre sur ce que la fiche dit. */
+    internal fun changeDates(card: TranscriptCard) {
+        if (card.entryId == null) return
+        change { copy(editedFacts = ChatFactsEdit.Dates(card)) }
+    }
+
+    /** « Changer le nom du lieu ». */
+    internal fun changePlace(card: TranscriptCard) {
+        if (card.entryId == null) return
+        change { copy(editedFacts = ChatFactsEdit.Place(card)) }
+    }
+
+    /** La feuille se referme sans rien enregistrer. */
+    internal fun dismissFactsEdit() {
+        change { copy(editedFacts = null) }
+    }
+
+    /**
+     * **Fixe les jours que ce récit raconte.** `null` partout revient aux
+     * dates déduites — la rédaction reprend la parole.
+     *
+     * La fiche change tout de suite, puis le fil se relit : la correction
+     * remonte sur l'étape côté serveur, et c'est l'étape qui date les autres
+     * fiches de la même étape. Un échec le dit et remet la fiche d'avant.
+     */
+    internal fun saveLivedDays(from: LocalDate?, to: LocalDate?, card: TranscriptCard) {
+        val entryId = card.entryId ?: return
+        change { copy(editedFacts = null) }
+        val before = card
+        applyCard(
+            card.situated(
+                from = from?.asInstant(),
+                to = if (from == null) null else to?.asInstant(),
+                place = card.placeName,
+                livedDaysByHand = from != null,
+            ),
+            entryId,
+        )
+        saveFacts(before, entryId) { transport.setLivedDays(entryId, from, to) }
+    }
+
+    /** **Fixe le nom du lieu.** `null`, ou vide, rend la parole à la rédaction. */
+    internal fun savePlaceName(name: String?, card: TranscriptCard) {
+        val entryId = card.entryId ?: return
+        change { copy(editedFacts = null) }
+        val before = card
+        val wanted = name?.trim()?.takeIf { it.isNotEmpty() }
+        applyCard(
+            card.situated(
+                from = card.livedFrom,
+                to = card.livedTo,
+                place = wanted,
+                placeByHand = wanted != null,
+            ),
+            entryId,
+        )
+        saveFacts(before, entryId) { transport.setPlaceName(entryId, wanted) }
+    }
+
+    /** Envoie la correction, et remet la fiche d'avant si le serveur refuse. */
+    private fun saveFacts(before: TranscriptCard, entryId: String, call: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                call()
+                load()
+            } catch (cause: Throwable) {
+                if (cause is CancellationException) throw cause
+                applyCard(before, entryId)
+                change { copy(errorMessage = describe(cause)) }
+            }
+        }
+    }
+
+    /**
+     * Le jour **lu à l'écran**, posé à son début dans le fuseau de l'appareil :
+     * la fiche garde des `Instant`, le champ et le serveur parlent en jours.
+     */
+    private fun LocalDate.asInstant(): Instant = atStartOfDay(ZoneId.systemDefault()).toInstant()
+
+    /** Remplace la fiche de ce souvenir, partout où le fil la montre. */
+    private fun applyCard(card: TranscriptCard, entryId: String) {
+        changeThread { thread ->
+            thread.copy(
+                messages = thread.messages.map { message ->
+                    val body = message.body
+                    if (body is ChatMessageBody.Transcript && body.card.entryId == entryId) {
+                        message.copy(body = ChatMessageBody.Transcript(card))
+                    } else {
+                        message
+                    }
+                },
+            )
         }
     }
 

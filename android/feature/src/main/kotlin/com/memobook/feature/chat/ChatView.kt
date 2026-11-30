@@ -331,6 +331,18 @@ fun ChatView(
             state.thread?.tripContext?.let { ChatTripContextSheet(it) }
         }
 
+        // **Les deux feuilles d'un geste de fiche** (T288) : « changer les
+        // dates », « changer le nom du lieu ».
+        BrandSheetHost(item = state.editedFacts, onDismissRequest = { model.dismissFactsEdit() }) { edit ->
+            when (edit) {
+                is ChatFactsEdit.Dates ->
+                    TranscriptDatesSheet(edit.card) { from, to -> model.saveLivedDays(from, to, edit.card) }
+
+                is ChatFactsEdit.Place ->
+                    TranscriptPlaceSheet(edit.card) { name -> model.savePlaceName(name, edit.card) }
+            }
+        }
+
         // La photo en plein écran, par-dessus tout — le `fullScreenCover` d'iOS.
         AnimatedVisibility(
             visible = state.viewedPhotos != null,

@@ -857,5 +857,40 @@ object ChatCopy {
 
         /** Le second temps de la même feuille : où le souvenir s'en va. */
         const val moveTitle = "Dans quelle étape ?"
+
+        /** **Les gestes d'une fiche de MEMO** (T288) : son appui long à elle. */
+        const val reanalyse = "Ré-analyser"
+        const val editByHand = "Modifier à la main"
+        const val changeDates = "Changer les dates"
+        const val changePlace = "Changer le nom du lieu"
+    }
+
+    /**
+     * **Les deux feuilles des gestes d'une fiche** (T288) — « changer les
+     * dates », « changer le nom du lieu ». Jumeau de `ChatCopy.Facts`.
+     */
+    object Facts {
+        const val datesTitle = "Les jours racontés"
+        const val datesLead =
+            "Ces dates sont déduites de ton récit. Si elles tombent à côté, pose " +
+                "les bonnes : ce sont elles que ton carnet portera."
+        const val from = "Le jour raconté"
+        const val to = "Jusqu’au, si ça couvre plusieurs jours"
+
+        /**
+         * Retirer la main : la rédaction reprend la parole. Proposé seulement
+         * quand une main est passée — sinon il ne ferait rien.
+         */
+        const val revertDates = "Revenir aux dates déduites"
+
+        const val placeTitle = "Le nom du lieu"
+        const val placeLead =
+            "Il vient de ce que ton récit nomme. Écris-le comme tu le dis : " +
+                "c’est ce nom qui titrera l’étape."
+        const val place = "Le lieu"
+        const val placePlaceholder = "Apollonas"
+        const val revertPlace = "Revenir au lieu deviné"
+
+        const val save = "Enregistrer"
     }
 }

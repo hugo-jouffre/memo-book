@@ -18,6 +18,7 @@ import com.memobook.core.ChatDelivery
 import com.memobook.core.ChatMessage
 import com.memobook.core.ChatMessageBody
 import com.memobook.core.PhotoAttachment
+import com.memobook.core.TranscriptCard
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandRow
 import com.memobook.design.BrandRowGroup
@@ -111,6 +112,23 @@ internal sealed interface ChatMessageGesture {
     /** Ce que la feuille écrit sur la ligne, et ce que TalkBack annonce. */
     val label: String
 
+    /** **Les quatre gestes d'une fiche de MEMO** (T288) : son appui long à elle. */
+    data class Reanalyse(val card: TranscriptCard) : ChatMessageGesture {
+        override val label = ChatCopy.Menu.reanalyse
+    }
+
+    data object EditByHand : ChatMessageGesture {
+        override val label = ChatCopy.Menu.editByHand
+    }
+
+    data class ChangeDates(val card: TranscriptCard) : ChatMessageGesture {
+        override val label = ChatCopy.Menu.changeDates
+    }
+
+    data class ChangePlace(val card: TranscriptCard) : ChatMessageGesture {
+        override val label = ChatCopy.Menu.changePlace
+    }
+
     data object Copy : ChatMessageGesture {
         override val label = ChatCopy.Menu.copy
     }
@@ -160,11 +178,17 @@ internal object ChatMessageMenu {
      * Ce qui ne s'applique pas n'y figure pas — un menu de quatre lignes dont
      * deux ne font rien apprend à ne plus être ouvert.
      *
-     * ⚠️ **Les quatre gestes d'une fiche de MEMO (T288) manquent encore** :
-     * leurs routes n'existent pas côté Android. Ils s'ajoutent ici, en tête,
-     * quand leur tranche de T321 arrive.
      */
     fun gestures(message: ChatMessage, model: ChatModel): List<ChatMessageGesture> = buildList {
+        // **Les gestes d'une fiche, d'abord** (T288) : ce sont les siens, et
+        // ils parlent du souvenir qu'elle raconte. Copier et partager suivent,
+        // comme sur n'importe quelle bulle.
+        transcriptCard(message)?.let { card ->
+            add(ChatMessageGesture.Reanalyse(card))
+            add(ChatMessageGesture.EditByHand)
+            add(ChatMessageGesture.ChangeDates(card))
+            add(ChatMessageGesture.ChangePlace(card))
+        }
         if (!message.spokenText.isNullOrEmpty()) add(ChatMessageGesture.Copy)
         if (isShareable(message)) add(ChatMessageGesture.Share)
         if (model.canMove(message)) {
@@ -197,6 +221,21 @@ internal object ChatMessageMenu {
                 else -> listOf(gesture)
             }
         }
+
+    /**
+     * **La fiche de cette bulle**, quand elle en est une et que son souvenir
+     * existe (T288) : c'est lui que les quatre gestes corrigent. Une fiche en
+     * cours d'écoute ou de rédaction n'en a pas encore — rien à corriger d'un
+     * texte qui n'est pas arrivé.
+     */
+    fun transcriptCard(message: ChatMessage): TranscriptCard? {
+        val card = (message.body as? ChatMessageBody.Transcript)?.card ?: return null
+        if (card.entryId == null) return null
+        return when (card.phase) {
+            TranscriptCard.Phase.Ready, TranscriptCard.Phase.Unwritten, TranscriptCard.Phase.Failed -> card
+            else -> null
+        }
+    }
 
     /**
      * Ce qui se partage : un texte, ou des photos. Un vocal non — partager un

@@ -342,6 +342,10 @@ private fun perform(
     onAskDeletion: () -> Unit,
 ) {
     when (gesture) {
+        is ChatMessageGesture.Reanalyse -> model.reanalyse(gesture.card)
+        ChatMessageGesture.EditByHand -> model.edit(message)
+        is ChatMessageGesture.ChangeDates -> model.changeDates(gesture.card)
+        is ChatMessageGesture.ChangePlace -> model.changePlace(gesture.card)
         ChatMessageGesture.Copy -> model.copy(message)
         ChatMessageGesture.Share -> model.share(message)
         // Elle n'agit pas : c'est elle qui ouvre le choix de l'étape.
