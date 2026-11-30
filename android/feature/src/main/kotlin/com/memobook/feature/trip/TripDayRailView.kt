@@ -2,28 +2,21 @@ package com.memobook.feature.trip
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.memobook.core.TripStep
-import com.memobook.design.BrandText
 import com.memobook.design.MemoBookColor
-import com.memobook.design.MemoBookFont
 import com.memobook.design.MemoBookSpacing
 import kotlin.math.max
 
@@ -33,6 +26,10 @@ import kotlin.math.max
  *
  * Il se lit, il ne se touche pas (Hugo, 30/11/2026) : il dit où l'on en est
  * dans le voyage pendant qu'on fait défiler les étapes.
+ *
+ * ⚠️ **Le trait seul, sans le numéro de l'étape** (Hugo, 30/11/2026). Le
+ * chiffre posé à côté du curseur doublait ce que la carte d'étape dit déjà,
+ * et une barre de défilement ne se légende pas.
  *
  * ⚠️ **Un curseur, et non un cran par étape.** Le carnet de référence porte
  * cent journées ; cent crans sur la hauteur d'un petit téléphone font six
@@ -60,44 +57,30 @@ internal fun TripDayRailView(steps: List<TripStep>, activeId: String?, modifier:
     // point perdu.
     val thumb: Dp = max(18f, LENGTH.value / steps.size).dp
 
-    Row(
+    Box(
         modifier
             .padding(end = MemoBookSpacing.screenMargin)
             // VoiceOver et TalkBack lisent déjà chaque carte d'étape ; le rail
             // ne dirait rien de plus que ce qu'il montre.
-            .clearAndSetSemantics {},
-        horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
+            .clearAndSetSemantics {}
+            .width(WIDTH)
+            .height(LENGTH),
     ) {
-        if (index != null) {
-            BrandText(
-                text = "${steps[index].number}",
-                style = MemoBookFont.caption,
-                color = MemoBookColor.ink.copy(alpha = 0.55f),
-                textAlign = TextAlign.End,
-                // Le nombre ne doit pas faire sauter le rail d'un chiffre à
-                // deux : la place de trois chiffres est réservée d'avance.
-                modifier = Modifier.widthIn(min = 22.dp),
-            )
-        }
-
-        Box(Modifier.width(WIDTH).height(LENGTH)) {
-            Box(
-                Modifier
-                    .width(WIDTH)
-                    .height(LENGTH)
-                    .clip(CircleShape)
-                    .background(MemoBookColor.ink.copy(alpha = 0.12f)),
-            )
-            Box(
-                Modifier
-                    .offset(y = (LENGTH - thumb) * progress)
-                    .width(WIDTH)
-                    .height(thumb)
-                    .clip(CircleShape)
-                    .background(MemoBookColor.action),
-            )
-        }
+        Box(
+            Modifier
+                .width(WIDTH)
+                .height(LENGTH)
+                .clip(CircleShape)
+                .background(MemoBookColor.ink.copy(alpha = 0.12f)),
+        )
+        Box(
+            Modifier
+                .offset(y = (LENGTH - thumb) * progress)
+                .width(WIDTH)
+                .height(thumb)
+                .clip(CircleShape)
+                .background(MemoBookColor.action),
+        )
     }
 }
 

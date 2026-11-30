@@ -85,10 +85,24 @@ struct TripHeader: View {
             // défilement (T290). Gardée ici pour que la légende reste là où
             // la maquette la pose.
             Color.clear.frame(height: Self.controlsHeight)
-            Spacer(minLength: MemoBookSpacing.xl)
+            // ⚠️ **Une hauteur fixe, et surtout pas un `Spacer`** (corrigé le
+            // 30/11/2026, à la seconde vérification de Hugo). Un `Spacer`
+            // prend toute la hauteur qu'on lui propose. Derrière le récit, la
+            // pile propose l'écran entier : la couverture mesurait deux cents
+            // points de plus que le fantôme qui lui réserve sa place dans le
+            // défilement, et comme c'est le fantôme qui décide où démarre le
+            // panneau crème, celui-ci recouvrait la fin de la légende. Le
+            // titre se coupait en deux, visible dès que la légende grandit en
+            // taille de texte accessible. Le jumeau Android empile deux
+            // hauteurs fixes depuis le premier jour ; c'est iOS qui
+            // divergeait.
+            Color.clear.frame(height: MemoBookSpacing.xl)
             caption
         }
-        .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .top)
+        // `.bottom`, et non `.top` : l'air en trop passe **au-dessus** de la
+        // légende, qui reste calée au bas de la couverture comme la maquette
+        // la pose. C'est l'`Arrangement.SpaceBetween` du jumeau Android.
+        .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .bottom)
         .background {
             // Le fantôme ne télécharge pas la photo : il ne sert qu'à mesurer.
             if layer != .ghost {
@@ -307,7 +321,9 @@ struct TripHeaderPlaceholder: View {
             // La place des commandes, épinglées au-dessus du défilement.
             Color.clear.frame(height: TripHeader.controlsHeight)
 
-            Spacer(minLength: MemoBookSpacing.xl)
+            // La même hauteur fixe que le vrai en-tête, et pour la même
+            // raison — voir ``TripHeader``.
+            Color.clear.frame(height: MemoBookSpacing.xl)
 
             VStack(alignment: .leading, spacing: MemoBookSpacing.s) {
                 BrandSkeleton(width: 150, onDark: true)
@@ -320,7 +336,7 @@ struct TripHeaderPlaceholder: View {
             // doit se glisser sous le panneau crème.
             .padding(.bottom, MemoBookSpacing.overlayCornerRadius + MemoBookSpacing.m)
         }
-        .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .bottom)
         .background {
             // Le gris de la couverture manquante, dans le même dégradé sombre
             // que le voile du vrai en-tête : les barres claires s'y lisent, et

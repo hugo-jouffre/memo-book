@@ -37,6 +37,10 @@ enum TripScreenSpace {
 /// Il se lit, il ne se touche pas (Hugo, 30/11/2026) : il dit où l'on en est
 /// dans le voyage pendant qu'on fait défiler les étapes.
 ///
+/// ⚠️ **Le trait seul, sans le numéro de l'étape** (Hugo, 30/11/2026). Le
+/// chiffre posé à côté du curseur doublait ce que la carte d'étape dit déjà,
+/// et une barre de défilement ne se légende pas.
+///
 /// ⚠️ **Un curseur, et non un cran par étape.** Le carnet de référence porte
 /// cent journées ; cent crans sur la hauteur d'un SE font six points chacun,
 /// et le rail devient une trame grise illisible. Un trait et un curseur se
@@ -77,30 +81,14 @@ struct TripDayRailView: View {
         // Sous deux étapes, le rail n'apprend rien : il dirait « tu es à la
         // seule étape du voyage ».
         if steps.count > 1 {
-            HStack(spacing: MemoBookSpacing.xs) {
-                label
-                track
-            }
-            .padding(.trailing, MemoBookSpacing.screenMargin)
-            // Il se lit, il ne se touche pas : il ne doit donc rien prendre au
-            // défilement qui passe dessous.
-            .allowsHitTesting(false)
-            // VoiceOver lit déjà chaque carte d'étape, et le rail ne dirait
-            // rien de plus que ce qu'il montre.
-            .accessibilityHidden(true)
-        }
-    }
-
-    @ViewBuilder
-    private var label: some View {
-        if let index {
-            Text("\(steps[index].number)")
-                .font(MemoBookFont.caption)
-                .foregroundStyle(MemoBookColor.ink.opacity(0.55))
-                .monospacedDigit()
-                // Le nombre ne doit pas faire sauter le rail d'un chiffre à
-                // deux : la place de trois chiffres est réservée d'avance.
-                .frame(minWidth: 22, alignment: .trailing)
+            track
+                .padding(.trailing, MemoBookSpacing.screenMargin)
+                // Il se lit, il ne se touche pas : il ne doit donc rien
+                // prendre au défilement qui passe dessous.
+                .allowsHitTesting(false)
+                // VoiceOver lit déjà chaque carte d'étape, et le rail ne
+                // dirait rien de plus que ce qu'il montre.
+                .accessibilityHidden(true)
         }
     }
 
