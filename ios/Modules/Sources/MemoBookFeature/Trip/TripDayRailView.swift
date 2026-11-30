@@ -8,9 +8,21 @@ import SwiftUI
 enum TripScreenSpace {
     static let name = "tripScreen"
 
-    /// **La ligne de lecture**, juste sous les commandes épinglées. Une étape
-    /// qui l'a franchie est celle qu'on lit.
-    static var readingLine: CGFloat { TripHeader.controlsHeight + MemoBookSpacing.xl }
+    /// **La ligne de lecture** : une étape qui l'a franchie est celle qu'on
+    /// lit.
+    ///
+    /// ⚠️ **Au milieu de l'écran, et non sous les commandes** (corrigé le
+    /// 30/11/2026, à la première vérification de Hugo). Posée sous les
+    /// commandes, à environ 143 pt, elle n'était **jamais franchie** : avec
+    /// la couverture fixe, les étapes commencent vers 500 pt du haut, et la
+    /// page ne défile pas de 360 pt de plus pour les y amener. La règle
+    /// répondait donc toujours « la première », et le curseur ne bougeait
+    /// pas.
+    ///
+    /// À 55 % de la hauteur, les trois étapes du jeu d'essai la franchissent
+    /// toutes les trois au cours du défilement — et un carnet de cent
+    /// journées se comporte pareil, puisque la mesure est relative à l'écran.
+    static var readingLine: CGFloat { DeviceScreen.height * 0.55 }
 }
 
 /// **Le rail des jours**, à droite de l'accueil d'un voyage (T294,

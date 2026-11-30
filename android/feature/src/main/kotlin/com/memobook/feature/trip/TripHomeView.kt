@@ -104,11 +104,16 @@ fun TripHomeView(model: TripHomeModel, onIntent: (TripIntent) -> Unit, onBack: (
     // des jours. Les cartes s'y inscrivent elles-mêmes au défilement.
     val stepTops = remember { mutableStateMapOf<String, Float>() }
 
-    // La ligne de lecture, juste sous les commandes épinglées. Une étape qui
-    // l'a franchie est celle qu'on lit.
-    val readingLine = with(LocalDensity.current) {
-        (TripHeaderMetrics.controlsHeight() + MemoBookSpacing.xl).toPx()
-    }
+    // **La ligne de lecture** : une étape qui l'a franchie est celle qu'on
+    // lit.
+    //
+    // ⚠️ **Au milieu de l'écran, et non sous les commandes** (corrigé le
+    // 30/11/2026, à la première vérification de Hugo). Posée sous les
+    // commandes, à environ 143 dp, elle n'était **jamais franchie** : avec la
+    // couverture fixe, les étapes commencent vers 500 dp du haut, et la page
+    // ne défile pas de 360 dp de plus pour les y amener. La règle répondait
+    // donc toujours « la première », et le curseur ne bougeait pas.
+    val readingLine = with(LocalDensity.current) { (DeviceScreen.height() * 0.55f).toPx() }
 
     // L'étape que le rail met en avant, par la règle commune aux deux apps.
     //
