@@ -19,6 +19,7 @@ import com.memobook.networking.ApiError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -142,10 +143,15 @@ class ChatMessageMenuTest {
         entryId = entryId,
     )
 
-    private suspend fun ChatModel.ready(): ChatModel {
-        load()
+    /**
+     * Le modèle, son fil chargé. ⚠️ Extension de **`TestScope`** et non de
+     * `ChatModel` : `advanceUntilIdle()` n'existe que sur l'horloge du test.
+     */
+    private suspend fun TestScope.ready(script: Script): ChatModel {
+        val model = model(script)
+        model.load()
         advanceUntilIdle()
-        return this
+        return model
     }
 
     private val ChatModel.messages: List<ChatMessage> get() = state.value.thread?.messages.orEmpty()
@@ -154,7 +160,7 @@ class ChatMessageMenuTest {
 
     @Test
     fun `une bulle de photos porte un souvenir par image`() = runTest(dispatcher) {
-        val model = model(Script(thread(listOf(photos())))).ready()
+        val model = ready(Script(thread(listOf(photos()))))
 
         val bulle = model.messages.first()
 
@@ -171,7 +177,7 @@ class ChatMessageMenuTest {
             sentAt = Instant.now(),
             seq = 3,
         )
-        val model = model(Script(thread(listOf(reponse)))).ready()
+        val model = ready(Script(thread(listOf(reponse))))
 
         val bulle = model.messages.first()
 
@@ -184,7 +190,7 @@ class ChatMessageMenuTest {
     fun `une precision ne se supprime pas`() = runTest(dispatcher) {
         // « En fait c'était mardi » se rattache au souvenir en cours sans en
         // être un : la supprimer n'a pas de sens, et le serveur refuserait.
-        val model = model(Script(thread(listOf(saidText(disposition = ChatDisposition.Context))))).ready()
+        val model = ready(Script(thread(listOf(saidText(disposition = ChatDisposition.Context)))))
 
         assertEquals(emptyList(), model.memories(model.messages[0]))
     }
@@ -193,7 +199,7 @@ class ChatMessageMenuTest {
     fun `une bulle sans disposition compte comme un souvenir`() = runTest(dispatcher) {
         // Un serveur d'avant ne servait pas `disposition` : ses bulles du
         // voyageur sont bien des souvenirs, comme ailleurs dans l'app.
-        val model = model(Script(thread(listOf(saidText(disposition = null))))).ready()
+        val model = ready(Script(thread(listOf(saidText(disposition = null)))))
 
         assertEquals(listOf("entry-1"), model.memories(model.messages[0]))
     }
@@ -205,7 +211,7 @@ class ChatMessageMenuTest {
             photos(),
             saidText("bulle-precision", disposition = ChatDisposition.Context),
         )
-        val model = model(Script(thread(messages))).ready()
+        val model = ready(Script(thread(messages)))
 
         assertTrue(model.canMove(model.messages[0]), "Un récit, oui.")
         assertTrue(model.canMove(model.messages[1]), "Des photos, aussi.")
@@ -233,7 +239,7 @@ class ChatMessageMenuTest {
             stepId = "step-1",
             seq = 2,
         )
-        val model = model(Script(thread(listOf(fiche)))).ready()
+        val model = ready(Script(thread(listOf(fiche))))
 
         assertTrue(model.canDelete(model.messages[0]))
         assertFalse(model.canMove(model.messages[0]))
@@ -244,7 +250,7 @@ class ChatMessageMenuTest {
         // Un voyage d'une seule étape n'offre pas un déplacement qui ne mène
         // qu'à l'étape où l'on est déjà.
         val seule = listOf(ChatContextStep(id = "step-1", number = 1, placeName = "Trastevere"))
-        val model = model(Script(thread(listOf(photos()), steps = seule))).ready()
+        val model = ready(Script(thread(listOf(photos()), steps = seule)))
 
         assertEquals(emptyList(), model.destinations(model.messages[0]))
         assertFalse(model.canMove(model.messages[0]))
@@ -254,7 +260,7 @@ class ChatMessageMenuTest {
     fun `une bulle qui attend ne se supprime pas par le menu`() = runTest(dispatcher) {
         // C'est « Supprimer » de sa mention qui parle à la file, pas le menu.
         val attend = photos(delivery = ChatDelivery.WaitingForUnlimited)
-        val model = model(Script(thread(listOf(attend)))).ready()
+        val model = ready(Script(thread(listOf(attend))))
 
         assertFalse(model.canDelete(model.messages[0]))
         assertFalse(model.canMove(model.messages[0]))
@@ -267,7 +273,7 @@ class ChatMessageMenuTest {
     @Test
     fun `deplacer change l'etape tout de suite puis appelle le serveur`() = runTest(dispatcher) {
         val script = Script(thread(listOf(photos())))
-        val model = model(script).ready()
+        val model = ready(script)
 
         model.move(model.messages[0], "step-2")
 
@@ -280,7 +286,7 @@ class ChatMessageMenuTest {
     fun `un deplacement refuse remet l'etape d'avant`() = runTest(dispatcher) {
         val script = Script(thread(listOf(photos())))
         script.failsMoving = ApiError.Server(statusCode = 400, code = null, message = "Seules des photos se déplacent.")
-        val model = model(script).ready()
+        val model = ready(script)
 
         model.move(model.messages[0], "step-2")
         advanceUntilIdle()
@@ -296,7 +302,7 @@ class ChatMessageMenuTest {
     @Test
     fun `supprimer retire la bulle et efface chaque photo`() = runTest(dispatcher) {
         val script = Script(thread(listOf(saidText(), photos())))
-        val model = model(script).ready()
+        val model = ready(script)
 
         model.delete(model.messages[1])
 
@@ -309,7 +315,7 @@ class ChatMessageMenuTest {
     fun `une suppression refusee remet la bulle au meme endroit`() = runTest(dispatcher) {
         val script = Script(thread(listOf(saidText(), photos(), saidText("bulle-trois", entryId = "entry-3"))))
         script.failsDeleting = ApiError.Server(statusCode = 500, code = null, message = "Rien n'a été supprimé.")
-        val model = model(script).ready()
+        val model = ready(script)
 
         model.delete(model.messages[1])
         assertEquals(2, model.messages.size)
