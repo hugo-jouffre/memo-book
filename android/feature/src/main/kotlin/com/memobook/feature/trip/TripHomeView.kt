@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.memobook.core.Destination
+import com.memobook.core.TripDayRail
 import com.memobook.core.TripDetail
 import com.memobook.core.TripStep
 import com.memobook.design.BrandButton
@@ -53,16 +55,16 @@ import com.memobook.design.MemoBookColor
 import com.memobook.design.MemoBookFont
 import com.memobook.design.MemoBookSpacing
 import com.memobook.design.R
+import com.memobook.design.Refreshable
 import com.memobook.design.SwiftMotion
 import com.memobook.feature.LocalTripsAwaitingServer
 import com.memobook.feature.TripIntent
 import com.memobook.feature.home.FixtureTripId
 import com.memobook.networking.ApiError
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.io.IOException
 import kotlin.math.min
-import com.memobook.design.Refreshable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * L'accueil d'un voyage : où on en est de celui-ci, et la relance de MemoBook
@@ -98,6 +100,32 @@ fun TripHomeView(model: TripHomeModel, onIntent: (TripIntent) -> Unit, onBack: (
     // ouverte sur elle (T235).
     var stepToDelete by remember { mutableStateOf<TripStep?>(null) }
 
+    // **Où chaque carte d'étape se trouve à l'écran** (T294), pour le rail
+    // des jours. Les cartes s'y inscrivent elles-mêmes au défilement.
+    val stepTops = remember { mutableStateMapOf<String, Float>() }
+
+    // **La ligne de lecture** : une étape qui l'a franchie est celle qu'on
+    // lit.
+    //
+    // ⚠️ **Au milieu de l'écran, et non sous les commandes** (corrigé le
+    // 30/11/2026, à la première vérification de Hugo). Posée sous les
+    // commandes, à environ 143 dp, elle n'était **jamais franchie** : avec la
+    // couverture fixe, les étapes commencent vers 500 dp du haut, et la page
+    // ne défile pas de 360 dp de plus pour les y amener. La règle répondait
+    // donc toujours « la première », et le curseur ne bougeait pas.
+    val readingLine = with(LocalDensity.current) { (DeviceScreen.height() * 0.55f).toPx() }
+
+    // L'étape que le rail met en avant, par la règle commune aux deux apps.
+    //
+    // ⚠️ **Les mesures sont filtrées sur les étapes visibles.** Un filtre qui
+    // écarte une étape laisse sa dernière position dans `stepTops` — la carte
+    // n'est plus dessinée, donc plus rien ne la corrige —, et le rail
+    // montrerait une étape que l'écran ne montre plus.
+    val activeStepId = TripDayRail.active(
+        state.visibleSteps.mapNotNull { step -> stepTops[step.id]?.let { TripDayRail.Mark(step.id, it.toDouble()) } },
+        crossing = readingLine.toDouble(),
+    )
+
     LaunchedEffect(model) { model.load() }
 
     /** Ouvre une porte du serveur, ou dit pourquoi elle est fermée. */
@@ -121,17 +149,13 @@ fun TripHomeView(model: TripHomeModel, onIntent: (TripIntent) -> Unit, onBack: (
                 // en dit plus — une étape de plus, des pages composées —, ça
                 // s'anime.
                 BrandRefreshFlash(state.freshness.isUpdated) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        // **L'en-tête est là dès la première image, chargé ou
-                        // non.** Sans lui, l'écran s'ouvrait sur un aplat crème
-                        // vide : pas de photo, pas de titre, et surtout pas de
-                        // flèche de retour — on ne pouvait que subir l'attente.
-                        // Le remplaçant a la même hauteur et porte la même
-                        // flèche ; seules la photo et les mots arrivent après.
+                    // **L'en-tête est là dès la première image, chargé ou
+                    // non.** Sans lui, l'écran s'ouvrait sur un aplat crème
+                    // vide : pas de photo, pas de titre, et surtout pas de
+                    // flèche de retour — on ne pouvait que subir l'attente.
+                    // Le remplaçant a la même hauteur et porte la même
+                    // flèche ; seules la photo et les mots arrivent après.
+                    val header: @Composable (TripHeaderLayer) -> Unit = { layer ->
                         val detail = state.detail
                         if (detail != null) {
                             // Créé hors ligne et pas encore reçu : les trois
@@ -150,17 +174,52 @@ fun TripHomeView(model: TripHomeModel, onIntent: (TripIntent) -> Unit, onBack: (
                                 onSettings = { open(TripIntent.OpenSettings(detail.trip.id), isAwaitingServer) },
                                 onInvite = { open(TripIntent.InviteCompanions(detail.trip.id), isAwaitingServer) },
                                 isAwaitingServer = isAwaitingServer,
+                                layer = layer,
                             )
                         } else {
-                            TripHeaderPlaceholder(onBack = onBack)
+                            TripHeaderPlaceholder(onBack = onBack, layer = layer)
+                        }
+                    }
+
+                    // **Trois couches, et la couverture ne défile plus**
+                    // (T290, 30/11/2026). La photo reste posée au fond, le
+                    // récit glisse par-dessus et finit par la recouvrir, et
+                    // les commandes restent épinglées : au défilement
+                    // complet, on ne doit pas perdre la sortie (Hugo,
+                    // 30/11/2026).
+                    Box(Modifier.fillMaxSize()) {
+                        header(TripHeaderLayer.Hero)
+
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            // Le fantôme réserve la place exacte de la
+                            // couverture, légende comprise : elle grandit aux
+                            // grandes tailles de police, donc on la mesure au
+                            // lieu de l'écrire.
+                            header(TripHeaderLayer.Ghost)
+
+                            Canopy(
+                                model = model,
+                                state = state,
+                                onIntent = onIntent,
+                                onRetry = { scope.launch { model.load() } },
+                                onDeleteStep = { stepToDelete = it },
+                                onStepTop = { id, top -> stepTops[id] = top },
+                            )
                         }
 
-                        Canopy(
-                            model = model,
-                            state = state,
-                            onIntent = onIntent,
-                            onRetry = { scope.launch { model.load() } },
-                            onDeleteStep = { stepToDelete = it },
+                        header(TripHeaderLayer.Controls)
+
+                        // **Le rail des jours** (T294), épinglé à droite comme
+                        // les commandes : il dit où l'on en est, il ne défile
+                        // pas avec le récit qu'il décrit.
+                        TripDayRailView(
+                            steps = state.visibleSteps,
+                            activeId = activeStepId,
+                            modifier = Modifier.align(Alignment.CenterEnd),
                         )
                     }
                 }
@@ -213,6 +272,7 @@ private fun Canopy(
     onIntent: (TripIntent) -> Unit,
     onRetry: () -> Unit,
     onDeleteStep: (TripStep) -> Unit,
+    onStepTop: (String, Float) -> Unit = { _, _ -> },
 ) {
     val overlap = MemoBookSpacing.overlayCornerRadius
     val shape = RoundedCornerShape(topStart = overlap, topEnd = overlap)
@@ -258,6 +318,7 @@ private fun Canopy(
                 onOpenStep = { step -> onIntent(TripIntent.OpenStep(detail.trip.id, step.id)) },
                 onValidateStep = model::validateStep,
                 onDeleteStep = onDeleteStep,
+                onStepTop = onStepTop,
             )
         } else if (state.errorMessage == null) {
             LoadingHeader(Modifier.padding(horizontal = MemoBookSpacing.screenMargin))
