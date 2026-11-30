@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,7 +59,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -92,6 +95,7 @@ import com.memobook.design.BrandChatBubble
 import com.memobook.design.BrandMark
 import com.memobook.design.BrandMarkDrawing
 import com.memobook.design.BrandText
+import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandWaveform
 import com.memobook.design.MemoBookColor
 import com.memobook.design.MemoBookFont
@@ -206,6 +210,22 @@ private fun BubbleAndActions(
 ) {
     val isTraveller = message.author.isTraveller
     val actions = actions(message)
+    // **L'appui long ouvre les gestes de la bulle** (T270, T321) : la feuille
+    // se pose sur la bulle, et non sur la rangée — les deux commandes à côté
+    // ont déjà leur geste, et un appui pris par la rangée volerait le leur.
+    val gestures = ChatMessageMenu.gestures(message, model)
+    var showsMenu by remember(message.id) { mutableStateOf(false) }
+    var confirmsDeletion by remember(message.id) { mutableStateOf(false) }
+    // Les mêmes gestes au rotor d'actions de TalkBack, où rien ne se touche
+    // longuement : « Déplacer » y est plat, une action par étape d'arrivée.
+    val rotor = remember(message.id, gestures) {
+        ChatMessageMenu.accessibilityGestures(message, model).map { gesture ->
+            CustomAccessibilityAction(gesture.label) {
+                perform(gesture, model, message) { confirmsDeletion = true }
+                true
+            }
+        }
+    }
     // **Un appui simple choisit la bulle** (T286) : le liseré se dessine sur
     // la forme de la bulle, queue comprise — un rectangle arrondi lui
     // couperait sa pointe — et en bleu soutenu, parce que le fond d'une bulle
@@ -213,10 +233,20 @@ private fun BubbleAndActions(
     val bubble: @Composable () -> Unit = {
         Box(
             Modifier
-                .clickable(
+                .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                ) { model.select(message.id) }
+                    onLongClick = if (gestures.isEmpty()) null else { { showsMenu = true } },
+                    // L'appui long ne s'annonce pas tout seul : TalkBack
+                    // complète « appuyer deux fois et maintenir pour… ».
+                    onLongClickLabel = ChatCopy.Menu.longPressLabel,
+                    onClick = { model.select(message.id) },
+                )
+                // Le rotor d'actions : les mêmes gestes, là où rien ne se
+                // touche longuement. ⚠️ **Pas de `stateDescription` ici** —
+                // la bulle s'en sert déjà pour dire qu'elle attend le réseau,
+                // et la seconde écraserait la première.
+                .semantics { if (rotor.isNotEmpty()) customActions = rotor }
                 .then(
                     if (row.isSelected) {
                         Modifier.border(
@@ -268,6 +298,56 @@ private fun BubbleAndActions(
                 Spacer(Modifier.weight(1f))
             }
         }
+    }
+
+    // Le `contextMenu` d'iOS, dans la forme de la maison — voir
+    // [ChatMessageMenu].
+    BrandSheetHost(isPresented = showsMenu, onDismissRequest = { showsMenu = false }) {
+        ChatMessageMenu(gestures) { gesture ->
+            showsMenu = false
+            perform(gesture, model, message) { confirmsDeletion = true }
+        }
+    }
+
+    // Le menu ne supprime jamais directement : le souvenir quitte le carnet,
+    // et pour tout le monde.
+    val photos = message.body is ChatMessageBody.Photos
+    BrandAlert(
+        isPresented = confirmsDeletion,
+        title = if (photos) ChatCopy.Menu.deletePhotosTitle else ChatCopy.Menu.deleteTitle,
+        message = if (photos) ChatCopy.Menu.deletePhotosBody else ChatCopy.Menu.deleteBody,
+        actions = listOf(
+            BrandAlert.Action(ChatCopy.Menu.deleteConfirm, BrandAlert.Role.Destructive) {
+                confirmsDeletion = false
+                model.delete(message)
+            },
+            BrandAlert.Action(ChatCopy.Menu.deleteKeep, BrandAlert.Role.Cancel) { confirmsDeletion = false },
+        ),
+        onDismissRequest = { confirmsDeletion = false },
+    )
+}
+
+/**
+ * Ce qu'un geste du menu fait. Au même endroit pour la feuille et pour le
+ * rotor TalkBack : deux listes de gestes qui se répondraient finiraient par
+ * diverger.
+ *
+ * « Supprimer » ne supprime pas : il demande. C'est le seul geste du menu
+ * qui ne se défait pas.
+ */
+private fun perform(
+    gesture: ChatMessageGesture,
+    model: ChatModel,
+    message: ChatMessage,
+    onAskDeletion: () -> Unit,
+) {
+    when (gesture) {
+        ChatMessageGesture.Copy -> model.copy(message)
+        ChatMessageGesture.Share -> model.share(message)
+        // Elle n'agit pas : c'est elle qui ouvre le choix de l'étape.
+        is ChatMessageGesture.Move -> Unit
+        is ChatMessageGesture.MoveTo -> model.move(message, gesture.step.id)
+        ChatMessageGesture.Delete -> onAskDeletion()
     }
 }
 

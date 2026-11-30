@@ -777,4 +777,67 @@ object ChatCopy {
 
         fun photos(count: Int): String = if (count == 1) "Une photo" else "$count photos"
     }
+
+    /**
+     * **Le menu d'un appui long sur une bulle** (T270) — `ChatMessageMenu`.
+     * Jumeau de `ChatCopy.Menu` (`ChatCopy.swift`), mot pour mot.
+     *
+     * Des verbes à l'infinitif, comme tout menu du système : c'est une liste
+     * de gestes possibles, pas une phrase qu'on adresse à quelqu'un. D'où le
+     * seul endroit de l'app où le tutoiement ne s'entend pas — la
+     * confirmation, elle, parle bien au voyageur.
+     *
+     * ⚠️ **Les libellés des deux étoiles et des quatre gestes de fiche ne
+     * sont pas encore ici** : leurs routes n'existent pas côté Android, et
+     * une ligne de menu sans geste derrière vaut moins que pas de ligne. Ils
+     * arrivent avec leur tranche de T321.
+     */
+    object Menu {
+        const val copy = "Copier"
+        const val share = "Partager"
+        const val move = "Déplacer dans une autre étape"
+        const val delete = "Supprimer"
+
+        /**
+         * L'action du rotor TalkBack, où « Déplacer » n'a pas de sous-menu :
+         * « Déplacer dans Étape 2 · Trastevere ».
+         */
+        fun moveTo(step: String): String = "Déplacer dans $step"
+
+        /**
+         * La confirmation. Elle dit ce qu'on perd — le carnet, pas seulement
+         * le fil : c'est la différence avec « Supprimer » sous une bulle qui
+         * n'est pas encore partie ([DiscardWaiting]), qui ne retire qu'un
+         * envoi du téléphone.
+         */
+        const val deleteTitle = "Supprimer ce souvenir ?"
+        const val deletePhotosTitle = "Supprimer ces photos ?"
+        const val deleteBody =
+            "Il quitte la conversation et ton carnet, pour tous les voyageurs. C’est sans retour."
+        const val deletePhotosBody =
+            "Elles quittent la conversation et ton carnet, pour tous les voyageurs. C’est sans retour."
+        const val deleteConfirm = "Supprimer"
+        const val deleteKeep = "Annuler"
+
+        /**
+         * Ce que TalkBack dit d'une bulle qui a un menu : il complète sa
+         * propre phrase, « appuyer deux fois et maintenir pour… ».
+         *
+         * ⚠️ **Ce n'est pas le `hint` d'iOS**, qui est une phrase entière
+         * (« Appui long pour copier, partager ou supprimer ») parce que
+         * VoiceOver la lit telle quelle. Deux lecteurs d'écran, deux
+         * tournures ; la même chose dite.
+         */
+        const val longPressLabel = "voir ce qu’on peut faire de ce souvenir"
+
+        /**
+         * Le titre de la feuille, que le menu du système d'iOS n'a pas : là-bas
+         * la bulle elle-même se soulève et dit de quoi on parle, ici la feuille
+         * monte du bas et doit le dire en mots.
+         */
+        const val title = "Ce souvenir"
+
+        /** Le second temps de la même feuille : où le souvenir s'en va. */
+        const val moveTitle = "Dans quelle étape ?"
+    }
 }

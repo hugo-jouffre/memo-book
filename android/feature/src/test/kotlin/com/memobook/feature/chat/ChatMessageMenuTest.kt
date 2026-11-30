@@ -15,6 +15,7 @@ import com.memobook.core.ChatThreadUpdate
 import com.memobook.core.ChatTurnStatus
 import com.memobook.core.PhotoAttachment
 import com.memobook.core.TranscriptCard
+import com.memobook.core.VoiceNote
 import com.memobook.networking.ApiError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,11 +41,11 @@ import kotlin.test.assertTrue
  * **Les gestes de l'appui long sur une bulle** — déplacer et supprimer (T270,
  * porté par T321). Jumeau de `ChatMessageMenuTests.swift`, cas pour cas.
  *
- * ⚠️ **Le menu lui-même n'est pas là.** Android n'a aucun menu contextuel du
- * système qui tienne la règle « pas de Material » de la maison, donc son
- * dessin est une décision qui attend Hugo. Ce qui se teste ici est ce que le
- * menu appellera : qui a le droit à quel geste, et ce que chaque geste fait.
- * C'est aussi la moitié qui ne se juge pas à l'œil.
+ * ⚠️ **Le menu est une feuille par le bas** (choix de Hugo, 30/11/2026) :
+ * Android n'a aucun menu contextuel du système qui tienne la règle « pas de
+ * Material » de la maison. Son dessin se juge à l'œil ; ce qui se teste ici
+ * est la règle qu'il lit — qui a droit à quel geste, et ce que chaque geste
+ * fait.
  */
 class ChatMessageMenuTest {
     private val dispatcher = StandardTestDispatcher()
@@ -327,6 +328,136 @@ class ChatMessageMenuTest {
             "À sa place, et non à la fin : trois bulles plus bas, elle se lirait comme un nouveau message.",
         )
         assertNotNull(model.state.value.errorMessage)
+    }
+
+    // endregion
+
+    // region Ce que la feuille offre
+
+    @Test
+    fun `un recit offre les quatre gestes, dans l'ordre d'iOS`() = runTest(dispatcher) {
+        val model = ready(Script(thread(listOf(saidText()))))
+
+        val gestes = ChatMessageMenu.gestures(model.messages[0], model)
+
+        assertEquals(
+            listOf("Copier", "Partager", "Déplacer dans une autre étape", "Supprimer"),
+            gestes.map { it.label },
+        )
+    }
+
+    @Test
+    fun `des photos se partagent mais ne se copient pas`() = runTest(dispatcher) {
+        // Il n'y a pas de texte à mettre dans le presse-papiers, et une ligne
+        // de menu qui ne fait rien est pire que pas de ligne.
+        val model = ready(Script(thread(listOf(photos()))))
+
+        val gestes = ChatMessageMenu.gestures(model.messages[0], model)
+
+        assertFalse(gestes.contains(ChatMessageGesture.Copy))
+        assertTrue(gestes.contains(ChatMessageGesture.Share))
+    }
+
+    @Test
+    fun `une photo qui attend le reseau ne se partage pas`() = runTest(dispatcher) {
+        // Rien à envoyer ailleurs tant qu'elle n'est nulle part : son
+        // `displayUrl` est vide.
+        val attendue = ChatMessage(
+            id = "bulle-attente",
+            author = ChatAuthor.Traveller,
+            body = ChatMessageBody.Photos(listOf(PhotoAttachment(id = "photo-1"))),
+            sentAt = Instant.now(),
+            stepId = "step-1",
+            delivery = ChatDelivery.Sending,
+            seq = 2,
+            disposition = ChatDisposition.Memory,
+        )
+        val model = ready(Script(thread(listOf(attendue))))
+
+        assertFalse(ChatMessageMenu.isShareable(model.messages[0]))
+    }
+
+    @Test
+    fun `une bulle de MEMO se copie et se partage, elle ne se supprime pas`() = runTest(dispatcher) {
+        val reponse = ChatMessage(
+            id = "memo-1",
+            author = ChatAuthor.Memo,
+            body = ChatMessageBody.Text("Quel beau programme !"),
+            sentAt = Instant.now(),
+            seq = 3,
+        )
+        val model = ready(Script(thread(listOf(reponse))))
+
+        val gestes = ChatMessageMenu.gestures(model.messages[0], model)
+
+        assertEquals(listOf("Copier", "Partager"), gestes.map { it.label })
+    }
+
+    @Test
+    fun `le rotor met une action par etape d'arrivee`() = runTest(dispatcher) {
+        // Rien ne s'ouvre en second temps au rotor de TalkBack : « Déplacer »
+        // s'y défait en une action nommée en entier par étape.
+        val model = ready(Script(thread(listOf(saidText()))))
+
+        val rotor = ChatMessageMenu.accessibilityGestures(model.messages[0], model)
+
+        assertEquals(
+            listOf("Copier", "Partager", "Déplacer dans Étape 2", "Supprimer"),
+            rotor.map { it.label },
+            "Une seule destination ici : l'étape où la bulle est déjà n'en est pas une.",
+        )
+        assertFalse(rotor.any { it is ChatMessageGesture.Move }, "Le second temps n'existe pas au rotor.")
+    }
+
+    @Test
+    fun `partager un texte rend son texte`() = runTest(dispatcher) {
+        val model = ready(Script(thread(listOf(saidText()))))
+        var partage: ChatSharing? = null
+        model.onShare = { partage = it }
+
+        model.share(model.messages[0])
+        advanceUntilIdle()
+
+        assertEquals("On a marché jusqu'au Janicule.", partage?.text)
+        assertTrue(partage?.photos.orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `partager des photos rend leurs octets, pas leur adresse`() = runTest(dispatcher) {
+        // On partage une photo pour qu'elle soit regardée ailleurs : c'est
+        // l'image qui part, et non un lien que personne d'autre ne peut ouvrir.
+        val model = ready(Script(thread(listOf(photos()))))
+        var partage: ChatSharing? = null
+        model.onShare = { partage = it }
+
+        model.share(model.messages[0])
+        advanceUntilIdle()
+
+        assertEquals(2, partage?.photos?.size)
+        assertEquals(null, partage?.text)
+    }
+
+    @Test
+    fun `un vocal ne se partage pas`() = runTest(dispatcher) {
+        // Partager un fichier audio sans son souvenir n'a pas de sens ; sa
+        // fiche, elle, se partage.
+        val vocal = ChatMessage(
+            id = "bulle-vocal",
+            author = ChatAuthor.Traveller,
+            body = ChatMessageBody.Voice(VoiceNote(id = "vocal-1", duration = 4.0)),
+            sentAt = Instant.now(),
+            stepId = "step-1",
+            delivery = ChatDelivery.Sent,
+            seq = 1,
+            disposition = ChatDisposition.Memory,
+            entryId = "entry-1",
+        )
+        val model = ready(Script(thread(listOf(vocal))))
+
+        val gestes = ChatMessageMenu.gestures(model.messages[0], model)
+
+        assertFalse(gestes.contains(ChatMessageGesture.Share))
+        assertFalse(gestes.contains(ChatMessageGesture.Copy))
     }
 
     // endregion

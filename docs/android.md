@@ -182,7 +182,7 @@ régénérer avec elle (deux tests le vérifient).
 | `NewNotebookSheet` et son second temps `JoinTripStep` (Polarsteps reste « à venir ») | ✅ |
 | `TripCreationView` : six étapes, création hors ligne, code d'accès, invitation par la feuille de partage | ✅ |
 | `TripHomeView` : en-tête, étapes, validation, suppression d'étape | ✅ |
-| `ChatView` : texte, vocal, photos, suggestions, appels à l'action, lecture à voix haute, photo plein écran, contexte du voyage, fil hors ligne | ✅ — **sauf le menu d'un appui long** sur une bulle (T270, T288), voir plus bas |
+| `ChatView` : texte, vocal, photos, suggestions, appels à l'action, lecture à voix haute, photo plein écran, contexte du voyage, fil hors ligne | ✅ — **le menu d'un appui long** est arrivé le 30/11 (T321), sauf les deux étoiles et les quatre gestes de fiche, voir plus bas |
 | `RecordingSheet` : forme d'onde, pause, crédit du jour (30 s, 5 s, zéro) — **forme d'onde seule**, sans transcription en direct (voir les risques) | ✅ |
 | `RecordingOutbox`, `PendingRecordingStore`, `PendingTripStore`, vidés aussi app fermée par WorkManager | ✅ |
 | `PhotoFlow` : sélecteur de photos du système (sans permission), appareil photo | ✅ |
@@ -373,8 +373,8 @@ dans le vrai `PhotoFlow`.
 ### Ce qui n'est pas porté non plus — l'appui long sur une bulle
 
 > **C'est T321** (ouvert le 29/11/2026). Il porte T270 et T288 ensemble.
-> **Première tranche faite le 30/11/2026** : déplacer et supprimer, de la
-> route au modèle. Le menu lui-même, non — voir le blocage ci-dessous.
+> **Deux tranches faites le 30/11/2026** : déplacer et supprimer de la route au
+> modèle, puis l'hôte — la feuille, le partage, la confirmation, le rotor.
 
 ⚠️ **Le menu d'un appui long dans la conversation manque en entier**
 (constaté le 26/11/2026). `ChatView` est marqué ✅ plus haut, et il l'est pour
@@ -383,8 +383,8 @@ tous les gestes que T270 a posés sur iOS :
 
 | iOS (`ChatMessageMenu.swift`) | Android |
 |---|---|
-| T270 (19/11) : copier, partager, « déplacer dans une autre étape », les deux étoiles de photo principale, supprimer (avec confirmation) | absent — rien ne réagit à l'appui long |
-| T288 (26/11) : les cinq gestes d'une fiche de MEMO — ré-analyser, modifier à la main, changer les dates, changer le nom du lieu, supprimer | **sans support** : il n'y a pas de menu où les poser |
+| T270 (19/11) : copier, partager, « déplacer dans une autre étape », les deux étoiles de photo principale, supprimer (avec confirmation) | ✅ **le 30/11**, sauf les deux étoiles (deux routes à ajouter) |
+| T288 (26/11) : les cinq gestes d'une fiche de MEMO — ré-analyser, modifier à la main, changer les dates, changer le nom du lieu, supprimer | la feuille existe maintenant ; les quatre gestes de fiche, non |
 
 Ce que T288 a quand même porté, parce que ça ne dépend d'aucun menu :
 `EntryEdit.livedDays` / `EntryEdit.place` (le contrat d'envoi, testé cas pour
@@ -405,19 +405,36 @@ bac à sable, `deleteMemory` et `moveMessage` sur le transport, puis `memories`,
 `canDelete`, `canMove`, `destinations`, `move` et `delete` sur le modèle. Douze
 cas portés de `ChatMessageMenuTests.swift`, cas pour cas.
 
-🔴 **Et voici le vrai blocage, qui n'est pas un portage mais une décision.** Sur
-iOS, le menu d'appui long est celui du **système** : l'aperçu de la bulle qui se
-soulève, le flou derrière, le placement selon la place. Android n'a aucun
-équivalent qui tienne la règle « **pas de Material** » du design system — un
-`DropdownMenu` en est un. Le menu doit donc être **dessiné** : c'est un
-composant `Brand…` de plus, et son dessin appartient à Hugo. Tant qu'il
-n'existe pas, les gestes posés le 30/11 n'ont pas d'endroit où s'offrir.
+**Seconde tranche faite le 30/11 : l'hôte.** Sur iOS, le menu d'appui long est
+celui du **système** : l'aperçu de la bulle qui se soulève, le flou derrière,
+le placement selon la place. Android n'a aucun équivalent qui tienne la règle
+« **pas de Material** » du design system — un `DropdownMenu` en est un. Le menu
+est donc **dessiné**, et Hugo a tranché sa forme le 30/11 : **une feuille par
+le bas**, une `BrandSheet` et des `BrandRowGroup`, plutôt qu'un panneau collé à
+la bulle. Les deux composants existent déjà, ils tiennent à toutes les tailles
+de texte, et TalkBack les lit sans rien ajouter ; imiter le menu d'iOS aurait
+demandé un nouveau composant de marque — placement près des bords,
+débordement en texte très gros — pour une convention qui n'est pas celle d'ici.
 
-Restent ensuite : les deux étoiles (deux routes à ajouter), les quatre gestes de
-fiche de T288 avec leurs deux feuilles (`ChatFactsSheets.swift`), la feuille de
-partage du système, la confirmation de suppression, et le rotor d'actions de
-TalkBack. **C'est T321**, et il porte T270 et T288 ensemble : les séparer ferait
-écrire deux fois le même menu.
+⚠️ **C'est le seul endroit où les deux apps ne se ressemblent pas**, et c'est
+écrit à l'endroit où ça diffère (`ChatMessageMenu.kt`).
+
+Ce que la tranche pose : l'appui long sur la bulle (et non sur la rangée, dont
+les deux commandes ont déjà leur geste), la feuille et ses lignes, « déplacer »
+en **second temps de la même feuille** — une feuille ne s'empile pas —, la
+confirmation de suppression en `BrandAlert`, la feuille de partage du système
+(`ACTION_SEND`, les photos prêtées par le `FileProvider` depuis
+`cache/chat-photos/`), et le **rotor d'actions de TalkBack**, où « déplacer »
+se défait en une action par étape d'arrivée.
+
+⚠️ **Une règle, trois lecteurs.** `ChatMessageMenu.gestures(…)` rend la liste
+des gestes ; la feuille la dessine, le rotor la lit, les tests la vérifient. Sur
+iOS la même règle vit dans le `body` de la vue et ne se teste pas sans écran :
+c'est une divergence assumée, et le seul moyen d'avoir des tests ici.
+
+Restent : les deux étoiles de photo principale (deux routes à ajouter), et les
+quatre gestes de fiche de T288 avec leurs deux feuilles
+(`ChatFactsSheets.swift`). **C'est toujours T321.**
 
 ### Ce qui ne se porte pas
 

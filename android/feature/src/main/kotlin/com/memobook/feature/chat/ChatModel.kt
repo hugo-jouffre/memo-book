@@ -376,6 +376,13 @@ class ChatModel(
     /** Le presse-papiers — `UIPasteboard.general.string` sur iOS. */
     var onCopy: ((String) -> Unit)? = null
 
+    /**
+     * **Ce qu'une bulle partage**, posé par [share] : la vue ouvre la feuille
+     * du système dessus. Le pendant d'[onCopy], pour la même raison —
+     * l'intention appartient à la vue.
+     */
+    internal var onShare: ((ChatSharing) -> Unit)? = null
+
     /** La page de MemoBook dans les Paramètres du téléphone — `UIApplication.openSettingsURLString`. */
     var onOpenSettings: (() -> Unit)? = null
 
@@ -2283,6 +2290,36 @@ class ChatModel(
             delay(1.seconds)
             if (current.copiedMessageId == id) change { copy(copiedMessageId = null) }
         }
+    }
+
+    /**
+     * **« Partager »** : le texte d'une bulle, ou ses photos. C'est la feuille
+     * du système qui s'ouvre — elle seule connaît les apps installées et les
+     * habitudes de l'utilisateur.
+     *
+     * Les photos partent **à leur taille d'écran** et non en vignette du fil :
+     * on partage une photo pour qu'elle soit regardée ailleurs.
+     *
+     * ⚠️ **Le modèle rend les octets, il n'ouvre rien.** C'est le chemin
+     * d'[onCopy] : une intention Android demande un `Context` et un
+     * `FileProvider`, qui appartiennent à la vue. Sur iOS, le modèle pose un
+     * `ChatSharing` que la vue présente ; ici il le passe, et la vue le
+     * présente pareil.
+     */
+    internal fun share(message: ChatMessage) {
+        val body = message.body
+        if (body is ChatMessageBody.Photos) {
+            val urls = body.attachments.mapNotNull { it.displayUrl }
+            if (urls.isEmpty()) return
+            viewModelScope.launch {
+                val images = urls.mapNotNull { imageData(it) }
+                if (images.isNotEmpty()) onShare?.invoke(ChatSharing(photos = images))
+            }
+            return
+        }
+        val text = message.spokenText
+        if (text.isNullOrEmpty()) return
+        onShare?.invoke(ChatSharing(text = text))
     }
 
     /**

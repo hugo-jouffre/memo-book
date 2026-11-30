@@ -4,8 +4,11 @@
        (`PhotoFlow`) ;
      - `books/`, où l'aperçu écrit le PDF du carnet qu'on partage
        (`BookPreviewModel.exportPdf`, la feuille de partage du système).
+     - `chat-photos/`, où le partage d'une bulle réécrit ses photos le temps
+       du geste (`ChatShareSheet`).
      Le PDF que l'aperçu lit, lui (`book-pages/`), n'est prêté à personne. -->
 <paths>
     <cache-path name="camera" path="camera/" />
     <cache-path name="books" path="books/" />
+    <cache-path name="chat-photos" path="chat-photos/" />
 </paths>

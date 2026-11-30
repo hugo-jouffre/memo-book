@@ -396,6 +396,12 @@ private fun ChatDeviceBridge(model: ChatModel, openSettings: () -> Unit) {
         model.onCopy = { text ->
             context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(text, text))
         }
+        // La feuille de partage du système, ouverte sur ce que la bulle dit.
+        // Le modèle rend les octets, la vue tient le `Context` — comme pour la
+        // copie juste au-dessus.
+        model.onShare = { sharing ->
+            ChatShareSheet.chooser(context, sharing)?.let { context.startActivity(it) }
+        }
         model.onOpenSettings = openSettings
         model.isScreenReaderOn = {
             context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
@@ -406,6 +412,7 @@ private fun ChatDeviceBridge(model: ChatModel, openSettings: () -> Unit) {
             model.onFeedback = null
             model.onAnnouncement = null
             model.onCopy = null
+            model.onShare = null
             model.onOpenSettings = null
             model.isScreenReaderOn = { false }
             model.audio.requestPermission = null
