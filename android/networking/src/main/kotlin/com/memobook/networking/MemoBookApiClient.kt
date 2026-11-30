@@ -533,6 +533,10 @@ class MemoBookApiClient(
         // doit pas changer de place en arrivant.
         form.addField("postedAt", MemoBookDate.format(turn.postedAt))
         turn.stepId?.let { form.addField("stepId", it) }
+        // **Ce ne sont que des aperçus** (T309, porté par T320) : le serveur le
+        // note, et ne juge pas la netteté d'une photo de 1200 px sur un barème
+        // calibré pour 2400. La pleine définition suit, photo par photo.
+        if (turn.photos.any { it.isPreview }) form.addField("lightweight", "1")
         for (photo in turn.photos) {
             form.addFile(name = "file", filename = photo.filename, mimeType = photo.mimeType, data = photo.data)
         }
@@ -546,6 +550,12 @@ class MemoBookApiClient(
 
     override suspend fun clearChat(tripId: String) {
         sendIgnoringResponse("DELETE", "/v1/trips/$tripId/chat")
+    }
+
+    override suspend fun replacePhoto(entryId: String, data: ByteArray, filename: String, mimeType: String): Entry {
+        val form = MultipartFormData()
+        form.addFile(name = "file", filename = filename, mimeType = mimeType, data = data)
+        return send("PUT", "/v1/entries/$entryId/photo", Body(form.finalized(), form.contentType), Credential.Session)
     }
 
     override suspend fun entryMedia(id: String): ByteArray =

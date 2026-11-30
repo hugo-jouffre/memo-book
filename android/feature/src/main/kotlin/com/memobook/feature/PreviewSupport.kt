@@ -905,6 +905,17 @@ internal class PreviewApi(
 
     override suspend fun clearChat(tripId: String) = sandboxClearChat(tripId)
 
+    /**
+     * Le bac à sable garde l'aperçu : il rend le souvenir tel quel, et la file
+     * oublie sa fiche comme après une vraie montée. Jumeau de
+     * `PreviewSupport.swift`.
+     */
+    override suspend fun replacePhoto(entryId: String, data: ByteArray, filename: String, mimeType: String): Entry =
+        synchronized(lock) {
+            memosById.values.flatMap { it.entries }.firstOrNull { it.id == entryId }
+                ?: throw ApiError.Server(statusCode = 404, code = "not_found", message = "Entrée introuvable.")
+        }
+
     override suspend fun entryMedia(id: String): ByteArray =
         throw ApiError.Server(statusCode = 404, code = "not_found", message = "Média introuvable.")
 

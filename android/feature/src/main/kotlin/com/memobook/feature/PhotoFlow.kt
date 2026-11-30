@@ -184,6 +184,43 @@ class PhotoFlow {
          */
         const val MAX_SIDE = 2_400
 
+        /**
+         * **Le grand côté d'un aperçu**, celui qui part le premier (T309,
+         * porté par T320) — le `PhotoEncoding.previewSide` d'iOS.
+         *
+         * Mesuré côté iOS le 26/11/2026 sur une vraie photo du carnet
+         * (2400 × 1602, 1,22 Mo) : 1000 px à qualité 60 pèsent 108 ko,
+         * **1200 px à 70 en pèsent 228**, 1400 px à 70 en pèsent 280. Six
+         * photos en pleine définition font 7,3 Mo, soit 58 s à 1 Mb/s — le
+         * délai d'abandon du client, après quoi le tour retombe dans la file
+         * et recommence. Les mêmes six en aperçu font 1,4 Mo.
+         *
+         * 1200 et non 1000 : la vignette du fil, et surtout la visionneuse
+         * plein écran qui montre **cet aperçu-là** tant que la vraie photo
+         * n'est pas montée. À 1000 px elle est visiblement molle.
+         */
+        const val PREVIEW_SIDE = 1_200
+
+        /**
+         * La qualité d'un aperçu : plus basse que celle d'une photo de carnet
+         * — il ne s'imprime pas, il se regarde quelques minutes.
+         */
+        const val PREVIEW_QUALITY = 70
+
+        /**
+         * **L'aperçu léger d'une photo**, à envoyer tout de suite ; la pleine
+         * définition suit en arrière-plan.
+         *
+         * Rend `null` quand les octets ne sont pas une image lisible, ou quand
+         * l'aperçu ne pèse pas moins que l'original — l'appelant envoie alors
+         * la photo entière : mieux vaut un envoi long qu'un envoi en deux
+         * temps pour rien.
+         */
+        internal fun previewJpeg(data: ByteArray): ByteArray? {
+            val apercu = runCatching { reencodedAsJpeg(data, PREVIEW_SIDE, PREVIEW_QUALITY) }.getOrNull() ?: return null
+            return if (apercu.size < data.size) apercu else null
+        }
+
         /** Le fichier que l'app photo du système remplit — toujours le même, pour le retrouver après une mort du processus. */
         internal fun captureFile(context: Context): File =
             File(File(context.cacheDir, "camera").apply { mkdirs() }, "capture.jpg")
@@ -250,15 +287,15 @@ class PhotoFlow {
          * échanger largeur et hauteur ; mesurer avant de tourner donnerait la
          * bonne borne sur le mauvais côté pour une photo prise à la verticale.
          */
-        private fun Bitmap.scaledToMaxSide(): Bitmap {
-            val (w, h) = scaledSize(width, height)
+        private fun Bitmap.scaledToMaxSide(maxSide: Int = MAX_SIDE): Bitmap {
+            val (w, h) = scaledSize(width, height, maxSide)
             if (w == width && h == height) return this
             return Bitmap.createScaledBitmap(this, w, h, true)
         }
 
-        private fun Bitmap.asJpeg(): ByteArray =
+        private fun Bitmap.asJpeg(quality: Int = JPEG_QUALITY): ByteArray =
             ByteArrayOutputStream().use { out ->
-                compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                compress(Bitmap.CompressFormat.JPEG, quality, out)
                 out.toByteArray()
             }
 
@@ -323,18 +360,22 @@ class PhotoFlow {
             if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth to bounds.outHeight else null
         }.getOrNull()
 
-        private fun reencodedAsJpeg(data: ByteArray): ByteArray? {
+        private fun reencodedAsJpeg(
+            data: ByteArray,
+            maxSide: Int = MAX_SIDE,
+            quality: Int = JPEG_QUALITY,
+        ): ByteArray? {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
             val decoded = BitmapFactory.decodeByteArray(
                 data,
                 0,
                 data.size,
-                BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight) },
+                BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSide) },
             ) ?: return null
 
             val exif = runCatching { ExifInterface(ByteArrayInputStream(data)) }.getOrNull()
-            return decoded.applyingOrientation(exif).scaledToMaxSide().asJpeg()
+            return decoded.applyingOrientation(exif).scaledToMaxSide(maxSide).asJpeg(quality)
         }
 
         private fun isJpeg(data: ByteArray): Boolean =

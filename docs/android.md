@@ -319,7 +319,7 @@ servait qu'aux HEIC.
 |---|---|
 | T275 (19/11) : 2400 px au choix de la photo, parce que c'est ce que le serveur garde | **fait le 30/11** — `PhotoFlow.MAX_SIDE`, sur la galerie comme sur l'appareil photo |
 | T295 (25/11) : ce qui **sort** de la file repasse par la même borne | absent |
-| T309 (26/11) : un aperçu de 1 200 px part d'abord, la pleine définition suit | absent |
+| T309 (26/11) : un aperçu de 1 200 px part d'abord, la pleine définition suit | **les pièces sont là** (30/11), la bascule non — voir ci-dessous |
 
 ⚠️ **La réduction se fait en deux temps ici, en un seul sur iOS.**
 `kCGImageSourceThumbnailMaxPixelSize` sait décoder à la taille exacte ;
@@ -336,6 +336,24 @@ C'est moins grave depuis le 30/11 — six photos de 12 Mpx font environ 7 Mo au
 lieu de 17 — mais sans l'aperçu de T309, il n'y a toujours rien pour faire
 patienter. Le serveur, lui, ne voit rien d'anormal : une photo sans
 `lightweight` est traitée comme une pleine définition, ce qu'elle est.
+
+**Les pièces de l'aperçu sont posées le 30/11**, sans qu'aucun comportement
+change encore : `ChatPhotoUpload.isPreview`, le champ `lightweight` de l'envoi,
+la route `PUT /v1/entries/:id/photo` (`replacePhoto`) et son double de bac à
+sable, `PhotoFlow.previewJpeg` à 1200 px et qualité 70, et le genre
+`PendingTurn.Kind.FullPhoto`. Rien ne les appelle : la bascule est la PR
+suivante, et elle arrive ainsi en diff courte sur la boucle d'envoi, qui est
+l'endroit à relire de près.
+
+🔴 **Un piège trouvé en les posant, et qui vaut d'être noté.** Dans
+`RecordingOutbox.flush`, un tour que `turn()` ne sait pas reconstruire est
+**effacé** (`store.remove(record)`) : c'est juste pour un fichier disparu. Mais
+une fiche `FullPhoto` ne passe pas par le fil, donc `turn()` rend `null` pour
+elle — et sans garde, le premier vidage aurait jeté la pleine définition de
+chaque photo, sans un bruit. C'est exactement l'échec que la règle des deux
+formats sur le disque décrit. Le vidage la **saute** désormais au lieu de la
+supprimer : une fiche gardée est une photo récupérable, une fiche effacée ne
+l'est pas.
 
 ⚠️ **Rien de tout ça n'a encore été mesuré sur un vrai téléphone.** Les
 chiffres viennent d'une loi ajustée sur deux photos du dépôt, et le décodage
