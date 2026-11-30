@@ -418,6 +418,18 @@ interface MemoBookApi {
     suspend fun clearChat(tripId: String)
 
     /**
+     * **« Déplacer dans une autre étape »** — l'appui long sur une bulle
+     * (T270, porté par T321). Le sujet est la **bulle** : des photos envoyées
+     * ensemble partagent leur étape, et partent ensemble.
+     *
+     * Un souvenir seulement — un récit, un vocal, des photos : le serveur
+     * refuse le reste (400). Une photo suit l'étape de sa bulle ; un récit
+     * reçoit `entries.pinnedStepId`, sans quoi le découpage le rendrait à son
+     * étape d'origine au prochain recalcul.
+     */
+    suspend fun moveChatMessage(tripId: String, messageId: String, toStepId: String)
+
+    /**
      * Le fichier d'un souvenir — un vocal à réécouter, une photo —, servi avec
      * la session : une URL nue ne suffirait pas.
      */

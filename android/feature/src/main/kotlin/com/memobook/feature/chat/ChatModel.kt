@@ -9,6 +9,8 @@ import com.memobook.core.ChatCallToAction
 import com.memobook.core.ChatCallToActionState
 import com.memobook.core.ChatCopy
 import com.memobook.core.ChatDelivery
+import com.memobook.core.ChatDisposition
+import com.memobook.core.ChatContextStep
 import com.memobook.core.ChatMessage
 import com.memobook.core.ChatMessageBody
 import com.memobook.core.ChatPhotoUpload
@@ -2339,6 +2341,143 @@ class ChatModel(
             }
         }
         composer = ChatComposerMode.Writing
+    }
+
+    // MARK: - Les gestes de l'appui long sur une bulle (T270, porté par T321)
+
+    /**
+     * **Les souvenirs que cette bulle porte** — ce que « Supprimer »
+     * supprimerait. Jumeau de `ChatModel.memories(of:)`.
+     *
+     * Une bulle de photos en porte autant que de photos ; une fiche, le
+     * souvenir qu'elle raconte ; un récit ou un vocal, le sien.
+     *
+     * ⚠️ **Un vocal du contexte du voyage, ou une correction dictée, n'en est
+     * pas un** : il vise une fiche sans être elle, et le serveur refuserait de
+     * le supprimer comme un souvenir. Il a raison, donc on ne le propose pas.
+     * `null` compte **comme** un souvenir, comme dans
+     * [ChatThread.storyMessage] : un serveur d'avant ne servait pas cette
+     * clé, et ses bulles sont bien des souvenirs.
+     */
+    fun memories(message: ChatMessage): List<String> = when (val body = message.body) {
+        is ChatMessageBody.Photos -> body.attachments.map { it.id }
+        is ChatMessageBody.Transcript -> listOfNotNull(body.card.entryId)
+        else -> {
+            if (!message.author.isTraveller) {
+                emptyList()
+            } else if (message.disposition != ChatDisposition.Memory && message.disposition != null) {
+                emptyList()
+            } else {
+                listOfNotNull(message.entryId)
+            }
+        }
+    }
+
+    /**
+     * « Supprimer » se propose-t-il ? Seulement sur une bulle qui **est** un
+     * souvenir, et seulement quand elle est arrivée chez nous : une bulle qui
+     * attend le réseau se retire par « Supprimer » de sa mention, qui parle à
+     * la file et non au serveur.
+     */
+    fun canDelete(message: ChatMessage): Boolean =
+        message.delivery == ChatDelivery.Sent && memories(message).isNotEmpty()
+
+    /**
+     * « Déplacer dans une autre étape » se propose-t-il ?
+     *
+     * **Ce qu'on a dit soi-même, et qui est un souvenir** : un récit, un
+     * vocal, des photos. Pas la fiche de MEMO, qui parle du souvenir sans
+     * être la bulle qui l'a apporté — le serveur la refuserait. Pas une
+     * précision non plus : « en fait c'était mardi » vise la fiche d'un autre
+     * souvenir, elle n'a pas d'étape à elle ([memories] les écarte).
+     *
+     * Et il faut une **autre** étape où aller : un voyage d'une seule étape
+     * n'offre pas un menu qui ne mène qu'à elle-même.
+     */
+    fun canMove(message: ChatMessage): Boolean {
+        if (!message.author.isTraveller || message.delivery != ChatDelivery.Sent) return false
+        if (memories(message).isEmpty()) return false
+        return destinations(message).isNotEmpty()
+    }
+
+    /** Les étapes où cette bulle peut aller : celles du voyage, sauf la sienne. */
+    fun destinations(message: ChatMessage): List<ChatContextStep> =
+        current.thread?.context?.steps.orEmpty().filter { it.id != message.stepId }
+
+    /**
+     * **Déplace la bulle, et la montre déplacée tout de suite.** Le serveur
+     * pose l'épingle qui tiendra au recalcul ; ici, la bulle change d'étape
+     * sans attendre la relecture, pour que le menu ne paraisse pas sans effet.
+     *
+     * Un échec remet l'étape d'avant et le dit : mieux vaut une bulle qui
+     * revient en place avec un bandeau qu'une bulle déplacée pour de faux.
+     */
+    fun move(message: ChatMessage, toStepId: String) {
+        val thread = current.thread ?: return
+        val index = thread.messages.indexOfFirst { it.id == message.id }
+        if (index < 0) return
+        val before = thread.messages[index].stepId
+        changeThread { it.withStepId(message.id, toStepId) }
+
+        viewModelScope.launch {
+            try {
+                transport.moveMessage(message.id, toStepId)
+                // Le découpage a peut-être bougé derrière (une étape vidée
+                // disparaît) : on relit le fil plutôt que de deviner.
+                load()
+            } catch (cause: Throwable) {
+                if (cause is CancellationException) throw cause
+                changeThread { it.withStepId(message.id, before) }
+                change { copy(errorMessage = describe(cause)) }
+            }
+        }
+    }
+
+    /**
+     * **Supprime les souvenirs de cette bulle, et la retire tout de suite.**
+     *
+     * Un échec la remet **à sa place**, et non à la fin : un souvenir réapparu
+     * trois bulles plus bas se lirait comme un nouveau message.
+     */
+    fun delete(message: ChatMessage) {
+        val ids = memories(message)
+        if (ids.isEmpty()) return
+        val thread = current.thread ?: return
+        val index = thread.messages.indexOfFirst { it.id == message.id }
+        if (index < 0) return
+        val removed = thread.messages[index]
+        changeThread { it.copy(messages = it.messages.filterIndexed { rang, _ -> rang != index }) }
+
+        viewModelScope.launch {
+            try {
+                ids.forEach { transport.deleteMemory(it) }
+                load()
+            } catch (cause: Throwable) {
+                if (cause is CancellationException) throw cause
+                changeThread {
+                    if (it.messages.any { autre -> autre.id == removed.id }) {
+                        it
+                    } else {
+                        val messages = it.messages.toMutableList()
+                        messages.add(minOf(index, messages.size), removed)
+                        it.copy(messages = messages)
+                    }
+                }
+                change { copy(errorMessage = describe(cause)) }
+            }
+        }
+    }
+
+    /**
+     * La même conversation, une bulle rattachée à une autre étape. Rend le fil
+     * inchangé quand la bulle n'y est plus — elle a pu partir entre-temps.
+     */
+    private fun ChatThread.withStepId(messageId: String, stepId: String?): ChatThread {
+        val index = messages.indexOfFirst { it.id == messageId }
+        if (index < 0) return this
+        val suite = messages.toMutableList()
+        suite[index] = suite[index].copy(stepId = stepId)
+        return copy(messages = suite)
     }
 
     // MARK: - Le bouton sous une bulle de MEMO

@@ -280,6 +280,16 @@ internal class PreviewChatBox : ChatTransport.LocalBox {
         }
     }
 
+    /** Le jumeau de `PreviewChatBox.move` : la bulle change d'étape, rien d'autre. */
+    fun move(messageId: String, toStepId: String, tripId: String): Unit = synchronized(lock) {
+        val thread = thread(tripId)
+        val index = thread.messages.indexOfFirst { it.id == messageId }
+        if (index < 0) return
+        val messages = thread.messages.toMutableList()
+        messages[index] = messages[index].copy(stepId = toStepId)
+        threads[tripId] = thread.copy(messages = messages)
+    }
+
     fun clear(tripId: String): Unit = synchronized(lock) {
         val thread = thread(tripId).cleared()
         val now = Instant.now()
@@ -413,6 +423,10 @@ internal suspend fun PreviewApi.sandboxValidateEntry(id: String): EntryValidatio
 
 internal fun PreviewApi.sandboxClearChat(tripId: String) {
     chat.clear(tripId)
+}
+
+internal fun PreviewApi.sandboxMoveChatMessage(tripId: String, messageId: String, toStepId: String) {
+    chat.move(messageId, toStepId, tripId)
 }
 
 // endregion

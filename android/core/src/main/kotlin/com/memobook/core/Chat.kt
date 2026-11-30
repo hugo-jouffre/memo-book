@@ -980,6 +980,29 @@ data class ChatGreeting(
 )
 
 /**
+ * Une étape du voyage, telle que le menu « Déplacer dans une autre étape » la
+ * nomme (T270, porté par T321). Jumeau de `ChatContextStep` (`Chat.swift`).
+ */
+@Serializable
+data class ChatContextStep(
+    val id: String,
+    /**
+     * Son rang dans le voyage. C'est lui qui la nomme tant qu'elle n'a pas de
+     * lieu — comme sur l'écran du voyage.
+     */
+    val number: Int,
+    /** Le lieu tel qu'on le dirait : « Trastevere ». */
+    val placeName: String? = null,
+) {
+    /**
+     * « Étape 3 · Trastevere », ou « Étape 3 » tant que l'étape n'a pas de
+     * lieu. Le même ordre que la carte de l'étape, qui dit le numéro d'abord.
+     */
+    val label: String
+        get() = if (placeName.isNullOrEmpty()) "Étape $number" else "Étape $number · $placeName"
+}
+
+/**
  * Ce que MEMO sait du voyage quand il répond. C'est **tout** son contexte : il
  * n'a accès à rien d'autre, ce qui rend ses réponses testables une par une.
  */
@@ -1026,6 +1049,12 @@ data class ChatContext(
      * d'essai qui ne le dit pas décode `1`.
      */
     val memberCount: Int = 1,
+    /**
+     * Les étapes du voyage, pour « Déplacer dans une autre étape » (T270).
+     * Vide quand le serveur ne les sert pas : le menu ne propose alors rien,
+     * plutôt que de proposer une liste fausse.
+     */
+    val steps: List<ChatContextStep> = emptyList(),
 ) {
     /** L'avatar se lit avec tolérance : une adresse illisible vaut `null`. */
     @Serializable
@@ -1041,6 +1070,7 @@ data class ChatContext(
         val stepId: String? = null,
         val prompt: String? = null,
         val memberCount: Int? = null,
+        val steps: List<ChatContextStep>? = null,
     )
 
     internal object Serializer : ChatSurrogateSerializer<ChatContext, Surrogate>(
@@ -1049,7 +1079,7 @@ data class ChatContext(
             Surrogate(
                 it.tripId, it.tripTitle, it.travellerFirstName, it.travellerInitials,
                 it.travellerAvatarUrl?.let { url -> JsonPrimitive(url.toString()) },
-                it.placeName, it.stepNumber, it.stepId, it.prompt, it.memberCount,
+                it.placeName, it.stepNumber, it.stepId, it.prompt, it.memberCount, it.steps,
             )
         },
         {
@@ -1064,6 +1094,7 @@ data class ChatContext(
                 stepId = it.stepId,
                 prompt = it.prompt,
                 memberCount = it.memberCount ?: 1,
+                steps = it.steps ?: emptyList(),
             )
         },
     )

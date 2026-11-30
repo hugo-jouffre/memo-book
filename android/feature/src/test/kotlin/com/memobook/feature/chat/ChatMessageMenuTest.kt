@@ -1,0 +1,327 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
+package com.memobook.feature.chat
+
+import android.content.ContextWrapper
+import com.memobook.core.ChatAuthor
+import com.memobook.core.ChatContext
+import com.memobook.core.ChatContextStep
+import com.memobook.core.ChatDelivery
+import com.memobook.core.ChatDisposition
+import com.memobook.core.ChatMessage
+import com.memobook.core.ChatMessageBody
+import com.memobook.core.ChatThread
+import com.memobook.core.ChatThreadUpdate
+import com.memobook.core.ChatTurnStatus
+import com.memobook.core.PhotoAttachment
+import com.memobook.core.TranscriptCard
+import com.memobook.networking.ApiError
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import java.io.File
+import java.net.URI
+import java.nio.file.Files
+import java.time.Instant
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * **Les gestes de l'appui long sur une bulle** — déplacer et supprimer (T270,
+ * porté par T321). Jumeau de `ChatMessageMenuTests.swift`, cas pour cas.
+ *
+ * ⚠️ **Le menu lui-même n'est pas là.** Android n'a aucun menu contextuel du
+ * système qui tienne la règle « pas de Material » de la maison, donc son
+ * dessin est une décision qui attend Hugo. Ce qui se teste ici est ce que le
+ * menu appellera : qui a le droit à quel geste, et ce que chaque geste fait.
+ * C'est aussi la moitié qui ne se juge pas à l'œil.
+ */
+class ChatMessageMenuTest {
+    private val dispatcher = StandardTestDispatcher()
+    private lateinit var cacheDirectory: File
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        cacheDirectory = Files.createTempDirectory("chat-menu").toFile()
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+        cacheDirectory.deleteRecursively()
+    }
+
+    /** Un transport qui note ce qu'on lui demande, et qui sait refuser. */
+    private class Script(val thread: ChatThread) {
+        val deleted = mutableListOf<String>()
+        val moved = mutableListOf<Pair<String, String>>()
+        var failsDeleting: Throwable? = null
+        var failsMoving: Throwable? = null
+
+        fun delete(entryId: String) {
+            failsDeleting?.let { throw it }
+            deleted += entryId
+        }
+
+        fun move(messageId: String, stepId: String) {
+            failsMoving?.let { throw it }
+            moved += messageId to stepId
+        }
+    }
+
+    private fun transport(script: Script): ChatTransport = ChatTransport(
+        load = { script.thread },
+        poll = { ChatThreadUpdate(messages = emptyList(), turn = ChatTurnStatus.Idle, now = Instant.now()) },
+        send = { ChatSendOutcome.Queued },
+        editTranscript = { _, _ -> throw ApiError.Server(statusCode = 0, code = null, message = "non") },
+        media = { ByteArray(0) },
+        deleteMemory = { entryId -> script.delete(entryId) },
+        moveMessage = { messageId, stepId -> script.move(messageId, stepId) },
+    )
+
+    private fun model(script: Script): ChatModel = ChatModel(
+        transport(script),
+        ChatAudio(ContextWrapper(null), cacheDirectory),
+        callToActionMemory = ChatCallToActionMemory.inMemory(),
+        io = dispatcher,
+    )
+
+    private val steps = listOf(
+        ChatContextStep(id = "step-1", number = 1, placeName = "Trastevere"),
+        ChatContextStep(id = "step-2", number = 2, placeName = null),
+    )
+
+    private fun thread(messages: List<ChatMessage>, steps: List<ChatContextStep>? = null): ChatThread = ChatThread(
+        id = "trip",
+        title = "Rome 2026",
+        context = ChatContext(tripId = "trip", steps = steps ?: this.steps),
+        messages = messages,
+        now = Instant.now(),
+    )
+
+    private fun photos(
+        id: String = "bulle-photos",
+        ids: List<String> = listOf("photo-1", "photo-2"),
+        stepId: String? = "step-1",
+        delivery: ChatDelivery = ChatDelivery.Sent,
+    ): ChatMessage = ChatMessage(
+        id = id,
+        author = ChatAuthor.Traveller,
+        body = ChatMessageBody.Photos(ids.map { PhotoAttachment(id = it, remoteUrl = URI("https://x/$it/media")) }),
+        sentAt = Instant.now(),
+        stepId = stepId,
+        delivery = delivery,
+        seq = 2,
+        disposition = ChatDisposition.Memory,
+        entryId = ids.firstOrNull(),
+    )
+
+    private fun saidText(
+        id: String = "bulle-texte",
+        entryId: String? = "entry-1",
+        disposition: ChatDisposition? = ChatDisposition.Memory,
+    ): ChatMessage = ChatMessage(
+        id = id,
+        author = ChatAuthor.Traveller,
+        body = ChatMessageBody.Text("On a marché jusqu'au Janicule."),
+        sentAt = Instant.now(),
+        stepId = "step-1",
+        delivery = ChatDelivery.Sent,
+        seq = 1,
+        disposition = disposition,
+        entryId = entryId,
+    )
+
+    private suspend fun ChatModel.ready(): ChatModel {
+        load()
+        advanceUntilIdle()
+        return this
+    }
+
+    private val ChatModel.messages: List<ChatMessage> get() = state.value.thread?.messages.orEmpty()
+
+    // region Ce que chaque bulle propose
+
+    @Test
+    fun `une bulle de photos porte un souvenir par image`() = runTest(dispatcher) {
+        val model = model(Script(thread(listOf(photos())))).ready()
+
+        val bulle = model.messages.first()
+
+        assertEquals(listOf("photo-1", "photo-2"), model.memories(bulle))
+        assertTrue(model.canDelete(bulle))
+    }
+
+    @Test
+    fun `une bulle de MEMO ne se supprime pas`() = runTest(dispatcher) {
+        val reponse = ChatMessage(
+            id = "memo-1",
+            author = ChatAuthor.Memo,
+            body = ChatMessageBody.Text("Quel beau programme !"),
+            sentAt = Instant.now(),
+            seq = 3,
+        )
+        val model = model(Script(thread(listOf(reponse)))).ready()
+
+        val bulle = model.messages.first()
+
+        assertEquals(emptyList(), model.memories(bulle), "La réponse de MEMO n'est pas un souvenir.")
+        assertFalse(model.canDelete(bulle))
+        assertFalse(model.canMove(bulle))
+    }
+
+    @Test
+    fun `une precision ne se supprime pas`() = runTest(dispatcher) {
+        // « En fait c'était mardi » se rattache au souvenir en cours sans en
+        // être un : la supprimer n'a pas de sens, et le serveur refuserait.
+        val model = model(Script(thread(listOf(saidText(disposition = ChatDisposition.Context))))).ready()
+
+        assertEquals(emptyList(), model.memories(model.messages[0]))
+    }
+
+    @Test
+    fun `une bulle sans disposition compte comme un souvenir`() = runTest(dispatcher) {
+        // Un serveur d'avant ne servait pas `disposition` : ses bulles du
+        // voyageur sont bien des souvenirs, comme ailleurs dans l'app.
+        val model = model(Script(thread(listOf(saidText(disposition = null))))).ready()
+
+        assertEquals(listOf("entry-1"), model.memories(model.messages[0]))
+    }
+
+    @Test
+    fun `un souvenir se deplace mais pas une precision`() = runTest(dispatcher) {
+        val messages = listOf(
+            saidText(),
+            photos(),
+            saidText("bulle-precision", disposition = ChatDisposition.Context),
+        )
+        val model = model(Script(thread(messages))).ready()
+
+        assertTrue(model.canMove(model.messages[0]), "Un récit, oui.")
+        assertTrue(model.canMove(model.messages[1]), "Des photos, aussi.")
+        assertFalse(model.canMove(model.messages[2]), "Une précision, non.")
+    }
+
+    @Test
+    fun `la fiche ne se deplace pas`() = runTest(dispatcher) {
+        // Elle parle du souvenir sans être la bulle qui l'a apporté : elle se
+        // supprime, elle ne se déplace pas — le serveur n'accepte que les
+        // bulles du voyageur.
+        val fiche = ChatMessage(
+            id = "fiche-1",
+            author = ChatAuthor.Memo,
+            body = ChatMessageBody.Transcript(
+                TranscriptCard(
+                    title = "Retranscription étape 1",
+                    capturedAt = Instant.now(),
+                    text = "Le Janicule.",
+                    entryId = "entry-1",
+                    phase = TranscriptCard.Phase.Ready,
+                ),
+            ),
+            sentAt = Instant.now(),
+            stepId = "step-1",
+            seq = 2,
+        )
+        val model = model(Script(thread(listOf(fiche)))).ready()
+
+        assertTrue(model.canDelete(model.messages[0]))
+        assertFalse(model.canMove(model.messages[0]))
+    }
+
+    @Test
+    fun `pas de deplacement sans autre etape`() = runTest(dispatcher) {
+        // Un voyage d'une seule étape n'offre pas un déplacement qui ne mène
+        // qu'à l'étape où l'on est déjà.
+        val seule = listOf(ChatContextStep(id = "step-1", number = 1, placeName = "Trastevere"))
+        val model = model(Script(thread(listOf(photos()), steps = seule))).ready()
+
+        assertEquals(emptyList(), model.destinations(model.messages[0]))
+        assertFalse(model.canMove(model.messages[0]))
+    }
+
+    @Test
+    fun `une bulle qui attend ne se supprime pas par le menu`() = runTest(dispatcher) {
+        // C'est « Supprimer » de sa mention qui parle à la file, pas le menu.
+        val attend = photos(delivery = ChatDelivery.WaitingForUnlimited)
+        val model = model(Script(thread(listOf(attend)))).ready()
+
+        assertFalse(model.canDelete(model.messages[0]))
+        assertFalse(model.canMove(model.messages[0]))
+    }
+
+    // endregion
+
+    // region Déplacer
+
+    @Test
+    fun `deplacer change l'etape tout de suite puis appelle le serveur`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(photos())))
+        val model = model(script).ready()
+
+        model.move(model.messages[0], "step-2")
+
+        assertEquals("step-2", model.messages[0].stepId, "La bulle est déplacée avant la réponse.")
+        advanceUntilIdle()
+        assertEquals(listOf("bulle-photos" to "step-2"), script.moved)
+    }
+
+    @Test
+    fun `un deplacement refuse remet l'etape d'avant`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(photos())))
+        script.failsMoving = ApiError.Server(statusCode = 400, code = null, message = "Seules des photos se déplacent.")
+        val model = model(script).ready()
+
+        model.move(model.messages[0], "step-2")
+        advanceUntilIdle()
+
+        assertEquals("step-1", model.messages[0].stepId)
+        assertNotNull(model.state.value.errorMessage, "Un déplacement qui échoue se dit.")
+    }
+
+    // endregion
+
+    // region Supprimer
+
+    @Test
+    fun `supprimer retire la bulle et efface chaque photo`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(saidText(), photos())))
+        val model = model(script).ready()
+
+        model.delete(model.messages[1])
+
+        assertEquals(listOf("bulle-texte"), model.messages.map { it.id }, "La bulle part de l'écran tout de suite.")
+        advanceUntilIdle()
+        assertEquals(listOf("photo-1", "photo-2"), script.deleted)
+    }
+
+    @Test
+    fun `une suppression refusee remet la bulle au meme endroit`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(saidText(), photos(), saidText("bulle-trois", entryId = "entry-3"))))
+        script.failsDeleting = ApiError.Server(statusCode = 500, code = null, message = "Rien n'a été supprimé.")
+        val model = model(script).ready()
+
+        model.delete(model.messages[1])
+        assertEquals(2, model.messages.size)
+
+        advanceUntilIdle()
+        assertEquals(
+            listOf("bulle-texte", "bulle-photos", "bulle-trois"),
+            model.messages.map { it.id },
+            "À sa place, et non à la fin : trois bulles plus bas, elle se lirait comme un nouveau message.",
+        )
+        assertNotNull(model.state.value.errorMessage)
+    }
+
+    // endregion
+}
