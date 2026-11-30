@@ -107,6 +107,48 @@ Deux choses que ce tableau rend visibles :
 | Modération | — | **gratuite** (Moderation 2) | non publiée | non publiée |
 | Repli de MEMO (1 tour) | — | 0,54 ¢ (Medium 3.5) | 0,27 ¢ (3.8 Flash) | 0,72 ¢ (GPT-6 Sol) |
 
+### Vérifier que le metteur en page n'a pas réécrit (30/11/2026, T319)
+
+Le prompt du metteur en page lui interdit la paraphrase en toutes lettres :
+« reprends le récit **au mot près** », « découper n'est pas réécrire »,
+« une étape corrigée par le voyageur est intouchable ». Jusqu'au 30/11,
+**aucun code ne le vérifiait** — alors que tout le montage repose dessus.
+
+Ce qu'on perdait sans le voir, dans l'ordre de gravité : le texte que le
+voyageur a relu et corrigé au clavier, réécrit à l'impression sans que
+personne ne s'en aperçoive ; et les prénoms de T317, qui sont reposés en
+retrouvant chaque paragraphe dans les souvenirs — une paraphrase les fait
+**disparaître en silence**, et le sens de l'échec est le bon, mais rien ne le
+signale.
+
+`services/fideliteDuRecit.ts` compare chaque paragraphe composé au texte des
+souvenirs, aux espaces et à la typographie près. Trois verdicts :
+
+| Verdict | Ce que ça veut dire |
+|---|---|
+| **fidèle** | le paragraphe se retrouve tel quel dans un souvenir. Le cas normal, y compris pour un souvenir découpé en plusieurs paragraphes |
+| **recomposé** | chaque phrase se retrouve, le paragraphe entier non : le modèle a réuni deux souvenirs. Rien n'est réécrit, mais T317 ne saura plus nommer ce paragraphe |
+| **introuvable** | aucun souvenir ne le contient, phrase par phrase non plus. C'est une réécriture |
+
+Le coût est nul : aucun appel de modèle, de la comparaison de chaînes sur un
+texte déjà en mémoire.
+
+⚠️ **Ça mesure, ça ne corrige rien, et c'est délibéré.** Relancer le modèle
+sur un paragraphe introuvable coûterait un rendu de plus à **chaque**
+composition, pour un phénomène dont on ne connaît pas encore la fréquence. La
+part des paragraphes introuvables part donc dans les journaux
+(`jobs/structure.ts`, en `warn` dès qu'il y en a un). À zéro sur de vrais
+carnets, un garde-fou suffira ; si ça arrive vraiment, c'est le repli
+déterministe ou le prompt qu'il faut reprendre.
+
+**Deux limites de la mesure, écrites ici pour qu'on ne les redécouvre pas.**
+La page d'introduction n'est pas mesurée : `intro_title` et `intro_text` sont
+la seule prose que le metteur en page compose lui-même, et le prompt l'y
+autorise. Et une phrase de moins de quatre mots ne compte pas comme preuve :
+« On repart. » se retrouve dans n'importe quel souvenir, et l'accepter
+masquerait une paraphrase autour d'elle. La mesure penche donc du côté du
+faux négatif : elle peut rater une réécriture, elle n'en invente pas.
+
 ### Reconnaître les voix d'un même téléphone : ce que ça coûterait (28/11/2026, T317)
 
 T317 demande de dire qui raconte, et ajoute : « l'IA devrait aussi

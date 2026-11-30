@@ -4,6 +4,7 @@ import { bookCoversOf, coverPhotoEntryIds } from "../services/bookCovers.js";
 import { currentBookFingerprint } from "../services/bookFingerprint.js";
 import { applyBookSettings, keepsPhotos } from "../services/bookSettings.js";
 import { firstNameOf } from "../services/conversationThread.js";
+import { mesurerLaFidelite, resumeDeFidelite } from "../services/fideliteDuRecit.js";
 import { calendarDate } from "../services/localCalendar.js";
 import { validatePayload } from "../services/payloadValidator.js";
 import {
@@ -364,6 +365,25 @@ export async function structureRender(
       entries: structuringEntries,
       tripContext: parseTripContext(memo.tripContext),
     });
+
+    // **Le metteur en page a-t-il réécrit le texte du voyageur ?** (T319)
+    //
+    // Son prompt le lui interdit en toutes lettres, et rien ne le vérifiait.
+    // ⚠️ **On mesure, on ne corrige pas** : le ticket demande de compter
+    // d'abord sur de vrais carnets. À zéro, un garde-fou suffira ; si ça
+    // arrive vraiment, c'est le repli déterministe ou le prompt qu'il faut
+    // reprendre. Décider avant de mesurer coûterait un rendu de plus à chaque
+    // composition.
+    const fidelite = mesurerLaFidelite(compose, structuringEntries);
+    const resume = resumeDeFidelite(fidelite);
+    if (resume) {
+      const trace = { renderId, memoId: memo.id, fidelite: { ...fidelite, introuvables: undefined } };
+      if (fidelite.introuvables.length > 0) {
+        logger.warn({ ...trace, introuvables: fidelite.introuvables }, resume);
+      } else {
+        logger.info(trace, resume);
+      }
+    }
     // Les réglages de personnalisation qui touchent le gabarit : pointillés,
     // décorations, et ce qui resterait de photos à 0 %.
     // Et la première étape s'ouvre sur une page de gauche.
