@@ -346,6 +346,8 @@ dans le vrai `PhotoFlow`.
 ### Ce qui n'est pas porté non plus — l'appui long sur une bulle
 
 > **C'est T321** (ouvert le 29/11/2026). Il porte T270 et T288 ensemble.
+> **Première tranche faite le 30/11/2026** : déplacer et supprimer, de la
+> route au modèle. Le menu lui-même, non — voir le blocage ci-dessous.
 
 ⚠️ **Le menu d'un appui long dans la conversation manque en entier**
 (constaté le 26/11/2026). `ChatView` est marqué ✅ plus haut, et il l'est pour
@@ -363,11 +365,32 @@ cas), les deux drapeaux `TranscriptCard.livedDaysByHand` / `placeByHand` et
 `TranscriptCard.situated(…)`. La route serveur, elle, est commune aux deux
 apps : elle est déjà là.
 
-Ce qu'il reste à écrire est donc l'**hôte** : le menu, la feuille de partage du
-système, le sous-menu des étapes, la confirmation de suppression, le rotor
-d'actions de TalkBack — et seulement ensuite les deux feuilles de T288
-(`ChatFactsSheets.swift`). **C'est T321**, et il porte T270 et T288
-ensemble : les séparer ferait écrire deux fois le même menu.
+⚠️ **« Il ne reste que l'hôte » était faux** (mesuré le 30/11/2026). Le manque
+traversait quatre couches, pas une : `:core` n'avait ni `ChatContextStep` ni
+`ChatContext.steps` ; `:networking` n'avait pas `moveChatMessage` ;
+`ChatTransport` n'avait aucun des huit champs que ces gestes appellent ; et
+`ChatModel` n'avait que `copy` et `edit`.
+
+**Faite le 30/11** : la première tranche, déplacer et supprimer, de la route au
+modèle — `ChatContextStep` et son libellé (aligné mot pour mot sur iOS, « Étape
+3 · Trastevere »), `POST /v1/trips/:id/chat/:messageId/step` et son double de
+bac à sable, `deleteMemory` et `moveMessage` sur le transport, puis `memories`,
+`canDelete`, `canMove`, `destinations`, `move` et `delete` sur le modèle. Douze
+cas portés de `ChatMessageMenuTests.swift`, cas pour cas.
+
+🔴 **Et voici le vrai blocage, qui n'est pas un portage mais une décision.** Sur
+iOS, le menu d'appui long est celui du **système** : l'aperçu de la bulle qui se
+soulève, le flou derrière, le placement selon la place. Android n'a aucun
+équivalent qui tienne la règle « **pas de Material** » du design system — un
+`DropdownMenu` en est un. Le menu doit donc être **dessiné** : c'est un
+composant `Brand…` de plus, et son dessin appartient à Hugo. Tant qu'il
+n'existe pas, les gestes posés le 30/11 n'ont pas d'endroit où s'offrir.
+
+Restent ensuite : les deux étoiles (deux routes à ajouter), les quatre gestes de
+fiche de T288 avec leurs deux feuilles (`ChatFactsSheets.swift`), la feuille de
+partage du système, la confirmation de suppression, et le rotor d'actions de
+TalkBack. **C'est T321**, et il porte T270 et T288 ensemble : les séparer ferait
+écrire deux fois le même menu.
 
 ### Ce qui ne se porte pas
 

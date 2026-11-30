@@ -548,6 +548,14 @@ class MemoBookApiClient(
         sendIgnoringResponse("DELETE", "/v1/trips/$tripId/chat")
     }
 
+    override suspend fun moveChatMessage(tripId: String, messageId: String, toStepId: String) {
+        sendIgnoringResponse(
+            "POST",
+            "/v1/trips/$tripId/chat/$messageId/step",
+            stringsBody(mapOf("stepId" to toStepId)),
+        )
+    }
+
     override suspend fun entryMedia(id: String): ByteArray =
         performRaw(makeRequest("GET", "/v1/entries/$id/media"), Credential.Session)
 
