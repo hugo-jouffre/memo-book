@@ -446,6 +446,42 @@ quatre gestes de fiche de T288 avec leurs deux feuilles
   l'import Polarsteps, le Tricount, les six connecteurs, l'ouverture d'un carnet
   de la galerie.
 
+## Compiler Android depuis une session cloud
+
+**Le conteneur d'une session cloud n'a ni SDK Android ni accès au dépôt Maven
+de Google**, donc Gradle n'y compilait rien : chaque ticket Android partait à
+la CI sans avoir été compilé une fois. Réglé le 30/11/2026, en deux pièces
+posées sur l'environnement cloud **memo-book** (personnel, pour ce dépôt) :
+
+1. **`dl.google.com` est autorisé** sur son réseau. C'est le seul hôte qui
+   manquait : `maven.google.com` redirige vers lui, et Maven Central comme le
+   portail de plugins Gradle passaient déjà.
+2. **Un script de démarrage** installe le SDK dans `/opt/android-sdk` —
+   `cmdline-tools`, `platform-tools`, `platforms;android-37.0`,
+   `build-tools;37.0.0` — et écrit `android/local.properties`. Il ne refait
+   rien si le SDK est déjà là.
+
+⚠️ **`compileSdk = 37` se sert du paquet `platforms;android-37.0`**, avec sa
+version mineure : `platforms;android-37` n'existe pas, et `sdkmanager` répond
+« Failed to find package » sans autre explication.
+
+⚠️ **Le conteneur démarre en locale POSIX**, et Roborazzi y échoue sur les
+noms de fichiers accentués de ses captures (« Failed to create MD5 hash for
+file: …Bandeau_de_limite_?_ses_trois_?tats… »). Ce n'est pas une régression
+des images : `LANG` et `LC_ALL` sont posés à `C.UTF-8` sur l'environnement, et
+en attendant qu'une session reparte dessus, préfixer la commande
+(`LC_ALL=C.UTF-8 ./gradlew …`).
+
+La ligne de la CI tourne alors en entier dans le conteneur :
+
+```bash
+LC_ALL=C.UTF-8 ./gradlew assembleDebug assembleRelease testDebugUnitTest \
+  :core:test :tools:test lintDebug :design:verifyRoborazziDebug
+```
+
+Ce qui reste hors de portée : **l'émulateur**. Un écran Android se regarde
+toujours sur la machine de Hugo.
+
 ## Les décisions
 
 Validées par Clara et Hugo le 22/10/2026 :
