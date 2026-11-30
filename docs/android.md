@@ -319,7 +319,7 @@ servait qu'aux HEIC.
 |---|---|
 | T275 (19/11) : 2400 px au choix de la photo, parce que c'est ce que le serveur garde | **fait le 30/11** — `PhotoFlow.MAX_SIDE`, sur la galerie comme sur l'appareil photo |
 | T295 (25/11) : ce qui **sort** de la file repasse par la même borne | absent |
-| T309 (26/11) : un aperçu de 1 200 px part d'abord, la pleine définition suit | **les pièces sont là** (30/11), la bascule non — voir ci-dessous |
+| T309 (26/11) : un aperçu de 1 200 px part d'abord, la pleine définition suit | **fait le 30/11** |
 
 ⚠️ **La réduction se fait en deux temps ici, en un seul sur iOS.**
 `kCGImageSourceThumbnailMaxPixelSize` sait décoder à la taille exacte ;
@@ -337,13 +337,22 @@ lieu de 17 — mais sans l'aperçu de T309, il n'y a toujours rien pour faire
 patienter. Le serveur, lui, ne voit rien d'anormal : une photo sans
 `lightweight` est traitée comme une pleine définition, ce qu'elle est.
 
-**Les pièces de l'aperçu sont posées le 30/11**, sans qu'aucun comportement
-change encore : `ChatPhotoUpload.isPreview`, le champ `lightweight` de l'envoi,
-la route `PUT /v1/entries/:id/photo` (`replacePhoto`) et son double de bac à
-sable, `PhotoFlow.previewJpeg` à 1200 px et qualité 70, et le genre
-`PendingTurn.Kind.FullPhoto`. Rien ne les appelle : la bascule est la PR
-suivante, et elle arrive ainsi en diff courte sur la boucle d'envoi, qui est
-l'endroit à relire de près.
+**T320 est fini le 30/11/2026**, en trois PR. La borne de 2400 px au choix de
+la photo, puis les pièces de l'aperçu, puis la bascule — ce découpage parce que
+la boucle d'envoi est l'endroit où une erreur coûte des souvenirs, et qu'aucun
+compilateur Kotlin ne tourne dans le conteneur qui l'écrit.
+
+**La bascule, en un paragraphe.** `RecordingOutbox.deliver` remplace les photos
+par leurs aperçus avant l'envoi (`previewingPhotos`), lit le reçu pour associer
+chaque fichier au souvenir que le serveur a créé, et enfile la pleine
+définition sous le genre `FullPhoto` (`queueFullPhotos`). Le vidage la monte par
+`PUT /v1/entries/:id/photo` (`uploadFullPhoto`). Posé dans `deliver` et non aux
+deux appelants : l'envoi immédiat et le vidage de la file y passent tous les
+deux.
+
+⚠️ **Les fiches `FullPhoto` ne comptent pas dans « ce qui attend »**, comme sur
+iOS : la bulle est déjà dans le fil, son aperçu avec. Les compter ferait dire à
+l'accueil que six souvenirs n'ont pas été envoyés alors qu'ils y sont tous.
 
 🔴 **Un piège trouvé en les posant, et qui vaut d'être noté.** Dans
 `RecordingOutbox.flush`, un tour que `turn()` ne sait pas reconstruire est

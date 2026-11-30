@@ -2,6 +2,7 @@ package com.memobook.feature
 
 import com.memobook.core.ChatDelivery
 import com.memobook.core.ChatPhotoUpload
+import com.memobook.core.ChatMessageBody
 import com.memobook.core.ChatTurnReceipt
 import com.memobook.core.ChatTurnStatus
 import com.memobook.core.CreatedTrip
@@ -111,6 +112,20 @@ class RecordingOutbox(
     private val createTrip: suspend (TripDraft) -> CreatedTrip = { draft ->
         CreatedTrip(trip = Trip.local(draft, id = draft.id ?: UUID.randomUUID().toString().lowercase()), accessCode = "JHKFDA")
     },
+    /**
+     * **La pleine définition d'une photo déjà posée** (T309, porté par T320) —
+     * `PUT /v1/entries/:id/photo`. Sans effet par défaut, comme sur iOS : un
+     * double qui ne la pose pas garde l'aperçu, ce qui est une photo un peu
+     * douce et non une photo perdue.
+     */
+    private val replacePhoto: suspend (entryId: String, data: ByteArray, filename: String, mimeType: String) -> Unit =
+        { _, _, _, _ -> },
+    /**
+     * **L'aperçu léger d'une photo**, ou `null` quand il n'y a rien à gagner.
+     * Reçu plutôt que cherché, pour que les cas puissent le piloter :
+     * `BitmapFactory` ne décode rien sur la JVM.
+     */
+    private val previewOf: (ByteArray) -> ByteArray? = { PhotoFlow.previewJpeg(it) },
     private val scope: CoroutineScope,
     private val onPending: (until: Instant?) -> Unit = {},
 ) {
@@ -530,18 +545,17 @@ class RecordingOutbox(
                 // Son voyage attend encore : il partira au prochain vidage, après lui.
                 if (isWaitingForServer(record.tripId)) continue
 
-                // 🔴 **La pleine définition d'une photo se saute ici, elle ne
-                // s'efface pas** (T309, porté par T320). Elle ne passe pas par
-                // le fil — `turn()` rend donc `null` pour elle —, et le
-                // `turn == null` juste en dessous **supprime la fiche**. Sans
-                // ce saut, la vraie photo partirait à la corbeille sans un
-                // bruit, ce que la règle des deux formats sur le disque
-                // nomme précisément comme le pire des échecs.
-                //
-                // Tant que sa montée n'est pas écrite, elle attend ici : une
-                // fiche gardée est une photo récupérable, une fiche effacée ne
-                // l'est pas.
-                if (record.kind == PendingTurn.Kind.FullPhoto) continue
+                // 🔴 **La pleine définition monte par sa propre route, et
+                // surtout elle ne tombe pas dans le `turn == null` ci-dessous**
+                // (T309, porté par T320). Elle ne passe pas par le fil, donc
+                // `turn()` rend `null` pour elle, et ce `null`-là **supprime la
+                // fiche** — sans ce détour, la vraie photo partirait à la
+                // corbeille sans un bruit, ce que la règle des deux formats
+                // sur le disque nomme précisément comme le pire des échecs.
+                if (record.kind == PendingTurn.Kind.FullPhoto) {
+                    uploadFullPhoto(record)
+                    continue
+                }
 
                 val turn = attempt { store.files(record) }?.let { turn(record, it) }
                 if (turn == null) {
@@ -629,7 +643,12 @@ class RecordingOutbox(
     /** Recompte la file : ce qui attend le réseau, ce qui attend le crédit, ce qui attend l'illimité. */
     private suspend fun refreshCounts() {
         val now = Instant.now()
-        val all = store.all()
+        // **Les pleines définitions ne comptent pas** (T309, porté par T320) :
+        // la bulle est déjà dans le fil, son aperçu avec, et rien n'attend plus
+        // côté voyageur. Les annoncer « en attente du réseau » ferait dire à
+        // l'accueil que six souvenirs n'ont pas été envoyés alors qu'ils y
+        // sont tous.
+        val all = store.all().filter { it.kind != PendingTurn.Kind.FullPhoto }
         val unlimited = all.count { it.waitingForUnlimited }
         val credit = all.count { !it.waitingForUnlimited && it.isWaitingForCredit(now) }
         mutableWaitingForUnlimited.value = unlimited
@@ -699,7 +718,14 @@ class RecordingOutbox(
 
     private suspend fun deliver(turn: OutgoingTurn, tripId: String): Outcome =
         try {
-            Outcome.Sent(send(turn, tripId))
+            // **L'aperçu part d'abord** (T309, porté par T320), et la pleine
+            // définition s'enfile derrière une fois le reçu lu. Posé ici et
+            // non aux deux appelants : l'envoi immédiat et le vidage de la
+            // file passent tous les deux par là.
+            val allege = previewingPhotos(turn)
+            val receipt = send(allege, tripId)
+            if (allege !== turn) queueFullPhotos(turn, tripId, receipt)
+            Outcome.Sent(receipt)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -712,6 +738,106 @@ class RecordingOutbox(
                 outcome
             }
         }
+
+    /**
+     * **Le même tour, ses photos ramenées à la taille d'un aperçu** (T309,
+     * porté par T320) — ou le tour lui-même, **à l'identique**, quand il n'y a
+     * rien à gagner.
+     *
+     * ⚠️ L'appelant compare par **identité** (`!==`) pour savoir s'il doit
+     * enfiler la pleine définition. Rendre une copie égale mais distincte
+     * ferait monter deux fois chaque photo.
+     *
+     * Sans objet pour un texte ou un vocal. Une photo qu'on ne sait pas
+     * décoder part entière : mieux vaut un envoi lourd qu'un souvenir jeté.
+     */
+    private fun previewingPhotos(turn: OutgoingTurn): OutgoingTurn {
+        val body = turn.body
+        if (body !is OutgoingTurn.Body.Photos) return turn
+
+        var allege = false
+        val photos = body.photos.map { photo ->
+            val apercu = previewOf(photo.data)
+            if (apercu == null) {
+                photo
+            } else {
+                allege = true
+                photo.copy(data = apercu, isPreview = true)
+            }
+        }
+        if (!allege) return turn
+        return turn.copy(body = OutgoingTurn.Body.Photos(photos, capturedAt = body.capturedAt))
+    }
+
+    /**
+     * **Range la pleine définition des photos qu'on vient de poser** (T309,
+     * porté par T320).
+     *
+     * Le reçu rend la bulle du serveur, et ses pièces jointes portent
+     * l'identifiant du souvenir de chaque photo, **dans l'ordre des fichiers**
+     * : c'est ce qui permet d'associer chaque fichier au souvenir qu'il
+     * complète. Sans reçu lisible — une bulle qu'on ne retrouve pas, un
+     * serveur d'avant —, on ne range rien : l'aperçu restera, et c'est une
+     * photo un peu douce, pas une photo perdue.
+     */
+    private suspend fun queueFullPhotos(turn: OutgoingTurn, tripId: String, receipt: ChatTurnReceipt) {
+        val body = turn.body
+        if (body !is OutgoingTurn.Body.Photos) return
+        val bulle = receipt.messages.firstOrNull { it.id == turn.id } ?: return
+        val attachments = (bulle.body as? ChatMessageBody.Photos)?.attachments ?: return
+
+        var posee = false
+        attachments.forEachIndexed { index, attachment ->
+            val photo = body.photos.getOrNull(index) ?: return@forEachIndexed
+            // L'aperçu et la pleine définition sont les mêmes octets quand la
+            // photo était déjà petite : rien à remonter.
+            if (previewOf(photo.data) == null) return@forEachIndexed
+
+            val record = PendingTurn(
+                id = "full-${attachment.id}",
+                tripId = tripId,
+                kind = PendingTurn.Kind.FullPhoto,
+                entryId = attachment.id,
+                filenames = listOf(photo.filename),
+                mimeTypes = listOf(photo.mimeType),
+                recordedAt = body.capturedAt,
+            )
+            if (attempt { store.enqueue(record, listOf(photo.data)) } != null) posee = true
+        }
+        if (posee) {
+            refreshCounts()
+            onPending(null)
+        }
+    }
+
+    /**
+     * Monte la pleine définition d'une photo, et oublie la fiche une fois
+     * qu'elle est passée. Un échec la **laisse en place** : elle repartira au
+     * prochain vidage, comme tout le reste.
+     */
+    private suspend fun uploadFullPhoto(record: PendingTurn) {
+        val entryId = record.entryId
+        val filename = record.filenames.firstOrNull()
+        val mimeType = record.mimeTypes.firstOrNull()
+        val data = attempt { store.files(record) }?.firstOrNull()
+        if (entryId == null || filename == null || mimeType == null || data == null) {
+            // La fiche ne dit plus ce qu'elle promettait : elle ne mènera à
+            // rien, et la garder ferait boucler le vidage à chaque passage.
+            store.remove(record)
+            return
+        }
+
+        try {
+            replacePhoto(entryId, data, filename, mimeType)
+            store.remove(record)
+            refreshCounts()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Gardée : le réseau reviendra, et l'aperçu tient la place en
+            // attendant. Rien à dire au voyageur — sa photo est dans le fil.
+        }
+    }
 
     private suspend fun queue(
         turn: OutgoingTurn,
