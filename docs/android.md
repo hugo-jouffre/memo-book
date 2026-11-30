@@ -304,26 +304,44 @@ plateforme :
 
 ### Ce qui n'est pas porté, et qui mord — les photos et leur taille
 
-> **C'est T320** (ouvert le 29/11/2026), avec son chiffrage : la relecture du
-> code a montré pire que ce qui est écrit ci-dessous — `galleryJpeg` rend un
-> JPEG **inchangé**, donc pour une photo de galerie il n'y a aucun traitement
-> du tout, pas même le réencodage en qualité 85.
+> **C'est T320** (ouvert le 29/11/2026). **Le premier tiers est fait le
+> 30/11/2026** ; les deux autres restent, et la table ci-dessous dit où en est
+> chacun.
 
-⚠️ **Toute la chaîne de la taille des photos manque** (constaté le
-26/11/2026). `PhotoFlow` réécrit en JPEG qualité 85 et **ne réduit rien** —
-seul un garde-fou mémoire à 8 000 px. Trois choses d'iOS n'y sont donc pas :
+⚠️ **La chaîne de la taille des photos n'est portée qu'au premier maillon.**
+Au constat du 26/11/2026, rien n'était porté : `galleryJpeg` rendait un JPEG
+**inchangé**, donc pour le cas courant — une photo prise avec le téléphone et
+choisie dans la galerie — il n'y avait aucun traitement du tout, pas même le
+réencodage en qualité 85, seulement un garde-fou mémoire à 8 000 px qui ne
+servait qu'aux HEIC.
 
 | iOS | Android |
 |---|---|
-| T275 (19/11) : 2400 px au choix de la photo, parce que c'est ce que le serveur garde | absent — une photo d'iPhone Android part à sa taille d'origine |
-| T295 (25/11) : ce qui **sort** de la file repasse par la même borne | absent, faute de borne |
+| T275 (19/11) : 2400 px au choix de la photo, parce que c'est ce que le serveur garde | **fait le 30/11** — `PhotoFlow.MAX_SIDE`, sur la galerie comme sur l'appareil photo |
+| T295 (25/11) : ce qui **sort** de la file repasse par la même borne | absent |
 | T309 (26/11) : un aperçu de 1 200 px part d'abord, la pleine définition suit | absent |
 
-Les conséquences sont celles qu'iOS a connues : un envoi de plusieurs
+⚠️ **La réduction se fait en deux temps ici, en un seul sur iOS.**
+`kCGImageSourceThumbnailMaxPixelSize` sait décoder à la taille exacte ;
+`inSampleSize` ne divise que par des puissances de deux, et demander 2400 px à
+partir de 4032 donnerait 2016 — sous ce que le serveur garde, donc de la
+matière perdue. Android décode donc au premier palier qui reste **au-dessus**
+de la borne (`PhotoFlow.sampleSize`), puis met à l'échelle exactement
+(`scaledSize`). Effet de bord utile : le côté décodé ne dépasse plus 4 800 px,
+ce qui remplace le garde-fou mémoire d'avant.
+
+Ce qui reste coûte encore ce qu'iOS a connu : un envoi de plusieurs
 mégaoctets qui dépasse les 60 s du client, retombe dans la file et recommence.
-Le serveur, lui, ne voit rien d'anormal — une photo sans `lightweight` est
-traitée comme une pleine définition, ce qu'elle est. **C'est T320**, et il se
-mesure avant de se corriger, comme le 26/11 côté iOS.
+C'est moins grave depuis le 30/11 — six photos de 12 Mpx font environ 7 Mo au
+lieu de 17 — mais sans l'aperçu de T309, il n'y a toujours rien pour faire
+patienter. Le serveur, lui, ne voit rien d'anormal : une photo sans
+`lightweight` est traitée comme une pleine définition, ce qu'elle est.
+
+⚠️ **Rien de tout ça n'a encore été mesuré sur un vrai téléphone.** Les
+chiffres viennent d'une loi ajustée sur deux photos du dépôt, et le décodage
+lui-même appartient à Android : les tests de la JVM ne couvrent que
+l'arithmétique. À refaire comme le 26/11 côté iOS, une photo réelle passée
+dans le vrai `PhotoFlow`.
 
 ### Ce qui n'est pas porté non plus — l'appui long sur une bulle
 
