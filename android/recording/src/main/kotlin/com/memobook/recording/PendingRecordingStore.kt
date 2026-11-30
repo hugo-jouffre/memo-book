@@ -100,6 +100,19 @@ data class PendingTurn(
         @SerialName("voice") Voice,
         @SerialName("text") Text,
         @SerialName("photos") Photos,
+
+        /**
+         * **La pleine définition d'une photo déjà posée** (T309, porté par
+         * T320). Ce n'est pas un tour du fil : la conversation a déjà reçu
+         * l'aperçu, et cette fiche-ci ne fait que monter les vrais octets par
+         * `PUT /v1/entries/:id/photo`. Son `entryId` dit laquelle.
+         *
+         * ⚠️ **Ajouté, jamais renommé.** Les fiches qu'une version d'avant a
+         * écrites ne portent que les trois premiers genres et se relisent
+         * telles quelles — c'est la règle de ces deux formats sur le disque,
+         * que `VersionUpgradeDataTest` fige octet pour octet.
+         */
+        @SerialName("fullPhoto") FullPhoto,
     }
 
     /** Le tour attend encore le crédit du jour à cet instant. */

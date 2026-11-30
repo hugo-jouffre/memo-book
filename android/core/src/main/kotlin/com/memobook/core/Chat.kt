@@ -1573,13 +1573,22 @@ data class ChatPhotoUpload(
     val data: ByteArray,
     val filename: String,
     val mimeType: String,
+    /**
+     * **Ce ne sont que des octets d'aperçu** (T309, porté par T320).
+     *
+     * Le serveur le note et **ne juge pas la netteté** d'une photo de 1200 px
+     * sur un barème calibré pour 2400 : une photo nette passerait pour floue
+     * et la page du carnet n'en voudrait plus. La pleine définition suit,
+     * photo par photo.
+     */
+    val isPreview: Boolean = false,
 ) {
     // Les octets se comparent par contenu, comme les `Data` d'iOS.
     override fun equals(other: Any?): Boolean =
         other is ChatPhotoUpload && data.contentEquals(other.data) &&
-            filename == other.filename && mimeType == other.mimeType
+            filename == other.filename && mimeType == other.mimeType && isPreview == other.isPreview
 
-    override fun hashCode(): Int = listOf(data.contentHashCode(), filename, mimeType).hashCode()
+    override fun hashCode(): Int = listOf(data.contentHashCode(), filename, mimeType, isPreview).hashCode()
 }
 
 data class ChatPhotosTurn(

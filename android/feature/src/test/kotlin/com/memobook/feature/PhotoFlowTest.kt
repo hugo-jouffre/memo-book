@@ -2,6 +2,7 @@ package com.memobook.feature
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -91,6 +92,29 @@ class PhotoFlowTest {
         // 800. L'agrandir ne rendrait aucun détail et coûterait des octets.
         assertEquals(800 to 600, PhotoFlow.scaledSize(800, 600))
         assertEquals(2_400 to 1_000, PhotoFlow.scaledSize(2_400, 1_000))
+    }
+
+    @Test
+    fun `l'apercu vise 1200 px, pas 2400`() {
+        // La borne de l'aperçu est la moitié de celle du carnet : c'est ce qui
+        // fait passer six photos de 7 Mo à 1,4 (T309).
+        assertEquals(1_200 to 900, PhotoFlow.scaledSize(4_032, 3_024, maxSide = PhotoFlow.PREVIEW_SIDE))
+    }
+
+    @Test
+    fun `l'apercu d'une image illisible n'est pas invente`() {
+        // ⚠️ `null` et non les octets d'origine, à la différence de
+        // `galleryJpeg` : l'appelant doit pouvoir distinguer « voici un aperçu
+        // plus léger » de « il n'y en a pas », pour envoyer la photo entière
+        // sans annoncer `lightweight` au serveur.
+        assertNull(PhotoFlow.previewJpeg("ni une image ni rien du tout".toByteArray()))
+    }
+
+    @Test
+    fun `une photo deja plus legere que son apercu reste entiere`() {
+        // Un JPEG minuscule : décoder puis réencoder ne gagnerait rien, et
+        // ferait payer un envoi en deux temps pour rien.
+        assertNull(PhotoFlow.previewJpeg(jpeg))
     }
 
     @Test

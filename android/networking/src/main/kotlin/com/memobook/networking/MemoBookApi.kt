@@ -430,6 +430,13 @@ interface MemoBookApi {
     suspend fun moveChatMessage(tripId: String, messageId: String, toStepId: String)
 
     /**
+     * **La pleine définition d'une photo déjà posée** (T309, porté par T320) :
+     * la conversation a reçu l'aperçu, celle-ci le remplace.
+     * `PUT /v1/entries/:id/photo`.
+     */
+    suspend fun replacePhoto(entryId: String, data: ByteArray, filename: String, mimeType: String): Entry
+
+    /**
      * Le fichier d'un souvenir — un vocal à réécouter, une photo —, servi avec
      * la session : une URL nue ne suffirait pas.
      */

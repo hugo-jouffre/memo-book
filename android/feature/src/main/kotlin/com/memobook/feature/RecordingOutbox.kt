@@ -530,6 +530,19 @@ class RecordingOutbox(
                 // Son voyage attend encore : il partira au prochain vidage, après lui.
                 if (isWaitingForServer(record.tripId)) continue
 
+                // 🔴 **La pleine définition d'une photo se saute ici, elle ne
+                // s'efface pas** (T309, porté par T320). Elle ne passe pas par
+                // le fil — `turn()` rend donc `null` pour elle —, et le
+                // `turn == null` juste en dessous **supprime la fiche**. Sans
+                // ce saut, la vraie photo partirait à la corbeille sans un
+                // bruit, ce que la règle des deux formats sur le disque
+                // nomme précisément comme le pire des échecs.
+                //
+                // Tant que sa montée n'est pas écrite, elle attend ici : une
+                // fiche gardée est une photo récupérable, une fiche effacée ne
+                // l'est pas.
+                if (record.kind == PendingTurn.Kind.FullPhoto) continue
+
                 val turn = attempt { store.files(record) }?.let { turn(record, it) }
                 if (turn == null) {
                     // Le fichier a disparu sous la fiche : elle ne sert plus à rien.
@@ -1210,6 +1223,9 @@ class RecordingOutbox(
         private fun turn(record: PendingTurn, files: List<ByteArray>, now: Instant = Instant.now()): OutgoingTurn? {
             val waitingForCreditUntil = if (record.isWaitingForCredit(now)) record.waitingForCreditUntil else null
             val body: OutgoingTurn.Body = when (record.kind) {
+                // Ce n'en est pas un : la pleine définition monte par sa
+                // propre route, pas par le fil (T309, porté par T320).
+                PendingTurn.Kind.FullPhoto -> return null
                 PendingTurn.Kind.Text -> OutgoingTurn.Body.Text(
                     text = record.text ?: return null,
                     suggestionId = record.suggestionId,
