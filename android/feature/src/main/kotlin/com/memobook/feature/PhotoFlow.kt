@@ -40,6 +40,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import kotlin.math.roundToInt
 
 /**
  * Où vivent les photos jointes, le temps qu'on les regarde. Jumeau de
@@ -163,6 +164,26 @@ class PhotoFlow {
          */
         const val JPEG_QUALITY = 85
 
+        /**
+         * **Le plus grand côté d'une photo envoyée** (T320, 30/11/2026) — le
+         * `PhotoEncoding.maxSide` d'iOS, porté ici (T275).
+         *
+         * 2400 px, parce que c'est **exactement ce que le serveur garde** :
+         * `RENDER_MAX_SIDE` réduit chaque photo à 2400 px pour le carnet
+         * (`backend/src/services/photoDownscale.ts`), où une pleine page A4
+         * est encore tirée à 290 dpi. Tout ce qu'Android envoyait au-delà
+         * était monté, payé par le voyageur en temps et en données, puis
+         * **jeté à l'arrivée**.
+         *
+         * Ce que ça change : un téléphone de 12 Mpx (4032 × 3024) envoyait
+         * environ 2,3 fois les octets nécessaires, un 50 Mpx environ 7 fois.
+         * Six photos en un envoi passaient de ~17 Mo à ~7 — la différence
+         * entre un envoi qui aboutit et un envoi qui dépasse les 60 secondes
+         * du client, retombe dans la file et recommence (T295, les photos de
+         * Maÿlis restées des jours en attente).
+         */
+        const val MAX_SIDE = 2_400
+
         /** Le fichier que l'app photo du système remplit — toujours le même, pour le retrouver après une mort du processus. */
         internal fun captureFile(context: Context): File =
             File(File(context.cacheDir, "camera").apply { mkdirs() }, "capture.jpg")
@@ -171,8 +192,8 @@ class PhotoFlow {
         internal fun authority(context: Context): String = "${context.packageName}.photos"
 
         /**
-         * La photo prise, redressée et réécrite en JPEG à [JPEG_QUALITY] — le
-         * `jpegData(compressionQuality: 0.85)` d'iOS, sur l'image entière.
+         * La photo prise, **ramenée à [MAX_SIDE]**, redressée et réécrite en
+         * JPEG à [JPEG_QUALITY] — le `PhotoEncoding.jpeg(from:)` d'iOS.
          * L'orientation EXIF est appliquée : une photo prise en portrait ne
          * doit pas se coucher. `null` si le fichier n'est pas une image lisible.
          */
@@ -180,19 +201,66 @@ class PhotoFlow {
             if (!file.isFile || file.length() == 0L) return null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, bounds)
-            // Un garde-fou, que l'UIImage d'iOS n'a pas : au-delà de 8 000 px
-            // de côté, l'image entière ne tiendrait pas en mémoire.
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_DECODED_SIDE) sample *= 2
-            val decoded = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-            val upright = decoded.applyingOrientation(runCatching { ExifInterface(file.path) }.getOrNull())
-            return ByteArrayOutputStream().use { out ->
-                upright.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-                out.toByteArray()
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight)
             }
+            val decoded = BitmapFactory.decodeFile(file.path, options) ?: return null
+            val upright = decoded.applyingOrientation(runCatching { ExifInterface(file.path) }.getOrNull())
+            return upright.scaledToMaxSide().asJpeg()
         }
 
-        private const val MAX_DECODED_SIDE = 8_000
+        /**
+         * Le `inSampleSize` qui décode **au plus près au-dessus** de [maxSide].
+         *
+         * `inSampleSize` ne divise que par des puissances de deux : demander
+         * directement 2400 px à partir de 4032 donnerait 2016 — en dessous de
+         * ce que le serveur garde, donc de la matière perdue pour rien. On
+         * décode donc au premier palier qui reste **au-dessus** de la borne
+         * (ici 4032 tel quel), puis [scaledToMaxSide] amène exactement à 2400.
+         *
+         * C'est l'équivalent en deux temps du
+         * `kCGImageSourceThumbnailMaxPixelSize` d'iOS, qui sait réduire à la
+         * taille exacte en une passe.
+         *
+         * Le côté décodé reste donc sous `2 × maxSide`, soit 4800 px : ça
+         * remplace le garde-fou mémoire à 8000 px d'avant, qui ne servait
+         * qu'aux HEIC et laissait passer tout le reste entier.
+         */
+        internal fun sampleSize(width: Int, height: Int, maxSide: Int = MAX_SIDE): Int {
+            if (width <= 0 || height <= 0 || maxSide <= 0) return 1
+            var sample = 1
+            while (maxOf(width, height) / (sample * 2) >= maxSide) sample *= 2
+            return sample
+        }
+
+        /**
+         * La taille d'arrivée : grand côté ramené à [maxSide], rapport
+         * conservé. Une image qui y tient déjà revient telle quelle — on ne
+         * **grandit** jamais une photo.
+         */
+        internal fun scaledSize(width: Int, height: Int, maxSide: Int = MAX_SIDE): Pair<Int, Int> {
+            val longest = maxOf(width, height)
+            if (longest <= maxSide || longest <= 0) return width to height
+            val ratio = maxSide.toDouble() / longest
+            return maxOf(1, (width * ratio).roundToInt()) to maxOf(1, (height * ratio).roundToInt())
+        }
+
+        /**
+         * ⚠️ **Réduire vient après avoir redressé.** Le drapeau EXIF peut
+         * échanger largeur et hauteur ; mesurer avant de tourner donnerait la
+         * bonne borne sur le mauvais côté pour une photo prise à la verticale.
+         */
+        private fun Bitmap.scaledToMaxSide(): Bitmap {
+            val (w, h) = scaledSize(width, height)
+            if (w == width && h == height) return this
+            return Bitmap.createScaledBitmap(this, w, h, true)
+        }
+
+        private fun Bitmap.asJpeg(): ByteArray =
+            ByteArrayOutputStream().use { out ->
+                compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                out.toByteArray()
+            }
 
         private fun Bitmap.applyingOrientation(exif: ExifInterface?): Bitmap {
             val orientation = exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
@@ -225,35 +293,48 @@ class PhotoFlow {
          * compose le carnet ne décode pas le HEIC, et la photo manquait au
          * livre sans que rien ne le dise.
          *
-         * Un JPEG revient **inchangé** : le réencoder perdrait de la matière
-         * pour rien. Un format que ce téléphone ne sait pas décoder — le HEIF
-         * avant Android 9 — revient tel quel aussi : le serveur convertit de
-         * son côté (`services/photoFormat.ts`), mieux vaut une photo envoyée
-         * qu'une photo perdue ici.
+         * **Et elle part à [MAX_SIDE]** (T320, 30/11/2026). Un JPEG qui tient
+         * déjà dans la borne revient **inchangé** : le réencoder perdrait de
+         * la matière pour rien. Un JPEG plus grand est réduit — c'était le
+         * défaut, et il était total : pour le cas courant, une photo prise
+         * avec le téléphone et choisie dans la galerie, il n'y avait aucun
+         * traitement du tout.
+         *
+         * Un format que ce téléphone ne sait pas décoder — le HEIF avant
+         * Android 9 — revient tel quel : le serveur convertit de son côté
+         * (`services/photoFormat.ts`), mieux vaut une photo lourde qu'une
+         * photo perdue ici. Même repli quand le décodage échoue.
          */
         internal fun galleryJpeg(data: ByteArray): ByteArray {
-            if (isJpeg(data)) return data
+            val bounds = boundsOf(data)
+            val tooBig = bounds != null && maxOf(bounds.first, bounds.second) > MAX_SIDE
+            if (!tooBig && isJpeg(data)) return data
             return runCatching { reencodedAsJpeg(data) }.getOrNull() ?: data
         }
+
+        /**
+         * La définition d'une image sans la décoder, ou `null` si ces octets
+         * ne sont pas une image que ce téléphone sait lire. Un HEIC sur un
+         * Android 8 tombe ici, et [galleryJpeg] le laisse alors au serveur.
+         */
+        private fun boundsOf(data: ByteArray): Pair<Int, Int>? = runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth to bounds.outHeight else null
+        }.getOrNull()
 
         private fun reencodedAsJpeg(data: ByteArray): ByteArray? {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_DECODED_SIDE) sample *= 2
             val decoded = BitmapFactory.decodeByteArray(
                 data,
                 0,
                 data.size,
-                BitmapFactory.Options().apply { inSampleSize = sample },
+                BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight) },
             ) ?: return null
 
             val exif = runCatching { ExifInterface(ByteArrayInputStream(data)) }.getOrNull()
-            val upright = decoded.applyingOrientation(exif)
-            return ByteArrayOutputStream().use { out ->
-                upright.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-                out.toByteArray()
-            }
+            return decoded.applyingOrientation(exif).scaledToMaxSide().asJpeg()
         }
 
         private fun isJpeg(data: ByteArray): Boolean =
