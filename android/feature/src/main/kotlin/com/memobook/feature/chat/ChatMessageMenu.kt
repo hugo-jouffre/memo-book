@@ -17,6 +17,7 @@ import com.memobook.core.ChatCopy
 import com.memobook.core.ChatDelivery
 import com.memobook.core.ChatMessage
 import com.memobook.core.ChatMessageBody
+import com.memobook.core.PhotoAttachment
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandRow
 import com.memobook.design.BrandRowGroup
@@ -132,6 +133,21 @@ internal sealed interface ChatMessageGesture {
         override val label = ChatCopy.Menu.moveTo(step.label)
     }
 
+    /**
+     * **L'étoile verte** : cette photo illustre son étape. Le même geste la
+     * décroche, d'où le libellé qui change.
+     */
+    data class StepCover(val photo: PhotoAttachment) : ChatMessageGesture {
+        override val label =
+            if (photo.isStepCover) ChatCopy.Menu.unsetStepCover else ChatCopy.Menu.stepCover
+    }
+
+    /** **L'étoile lime** : cette photo est la couverture du voyage. */
+    data class TripCover(val photo: PhotoAttachment) : ChatMessageGesture {
+        override val label =
+            if (photo.isTripCover) ChatCopy.Menu.unsetTripCover else ChatCopy.Menu.tripCover
+    }
+
     data object Delete : ChatMessageGesture {
         override val label = ChatCopy.Menu.delete
     }
@@ -144,10 +160,9 @@ internal object ChatMessageMenu {
      * Ce qui ne s'applique pas n'y figure pas — un menu de quatre lignes dont
      * deux ne font rien apprend à ne plus être ouvert.
      *
-     * ⚠️ **Les quatre gestes d'une fiche de MEMO (T288) et les deux étoiles
-     * (T270) manquent encore** : leurs routes n'existent pas côté Android. Ils
-     * s'ajoutent ici, en tête pour les premiers et avant « Supprimer » pour les
-     * secondes, quand leur tranche de T321 arrive.
+     * ⚠️ **Les quatre gestes d'une fiche de MEMO (T288) manquent encore** :
+     * leurs routes n'existent pas côté Android. Ils s'ajoutent ici, en tête,
+     * quand leur tranche de T321 arrive.
      */
     fun gestures(message: ChatMessage, model: ChatModel): List<ChatMessageGesture> = buildList {
         if (!message.spokenText.isNullOrEmpty()) add(ChatMessageGesture.Copy)
@@ -155,6 +170,17 @@ internal object ChatMessageMenu {
         if (model.canMove(message)) {
             val steps = model.destinations(message)
             if (steps.isNotEmpty()) add(ChatMessageGesture.Move(steps))
+        }
+        // **Les deux étoiles** (T270), sur une bulle qui ne porte **qu'une**
+        // photo : sur une bulle qui en porte quatre, « cette photo » ne veut
+        // rien dire. Pour les autres, c'est la photo ouverte en plein écran
+        // qui porte le geste — là, il n'y a aucun doute sur laquelle.
+        singlePhoto(message)?.let { only ->
+            // L'étape seulement si la bulle en a une : une photo qui n'est
+            // rangée nulle part n'a pas d'étape à illustrer, et une ligne de
+            // menu qui ne fait rien est pire que pas de ligne.
+            if (message.stepId != null) add(ChatMessageGesture.StepCover(only))
+            add(ChatMessageGesture.TripCover(only))
         }
         if (model.canDelete(message)) add(ChatMessageGesture.Delete)
     }

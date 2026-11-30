@@ -114,7 +114,16 @@ enum class ChatComposerMode {
 }
 
 /** Les photos d'une bulle ouvertes en plein écran — [ChatModel.viewedPhotos]. */
-data class ChatPhotoViewing(val attachments: List<PhotoAttachment>, val index: Int) {
+data class ChatPhotoViewing(
+    val attachments: List<PhotoAttachment>,
+    val index: Int,
+    /**
+     * La bulle d'où ces photos viennent (T270). Les photos de [attachments]
+     * sont **figées à l'ouverture** : l'étoile qu'on vient de poser n'y serait
+     * pas, et l'étape dont la photo est la principale se lit sur la bulle.
+     */
+    val messageId: String? = null,
+) {
     val id: String get() = attachments.joinToString("|") { it.id } + "#$index"
 }
 
@@ -2208,10 +2217,14 @@ class ChatModel(
     // MARK: La photo en plein écran
 
     /** Ouvre les photos d'une bulle, sur celle qu'on a touchée. */
-    fun viewPhotos(attachments: List<PhotoAttachment>, index: Int) {
+    fun viewPhotos(attachments: List<PhotoAttachment>, index: Int, from: String? = null) {
         if (index !in attachments.indices) return
-        viewedPhotos = ChatPhotoViewing(attachments, index)
+        viewedPhotos = ChatPhotoViewing(attachments, index, from)
     }
+
+    /** La bulle que le visionneur regarde, **vivante** — voir [ChatPhotoViewing.messageId]. */
+    internal fun message(id: String?): ChatMessage? =
+        id?.let { wanted -> current.thread?.messages?.firstOrNull { it.id == wanted } }
 
     /**
      * La photo **à sa taille d'écran**, et non la vignette du fil : relue par
@@ -2465,6 +2478,73 @@ class ChatModel(
             } catch (cause: Throwable) {
                 if (cause is CancellationException) throw cause
                 changeThread { it.withStepId(message.id, before) }
+                change { copy(errorMessage = describe(cause)) }
+            }
+        }
+    }
+
+    /**
+     * **« Définir comme photo principale de l'étape »** — l'étoile verte
+     * (T270, porté par T321). Le même geste la décroche.
+     */
+    internal fun electStepCover(photo: PhotoAttachment, message: ChatMessage) {
+        val stepId = message.stepId ?: return
+        // ⚠️ Le fil d'avant se garde **avant** de poser l'étoile : pris après,
+        // il rendrait l'étoile au lieu de l'enlever quand l'appel échoue.
+        val before = current.thread?.messages
+        val elected = !photo.isStepCover
+        applyStepCover(if (elected) photo.id else null, stepId)
+        sendElection(before) { transport.electStepCover(stepId, if (elected) photo.id else null) }
+    }
+
+    /** **« Définir comme photo principale du voyage »** — l'étoile lime. */
+    internal fun electTripCover(photo: PhotoAttachment) {
+        val before = current.thread?.messages
+        val elected = !photo.isTripCover
+        applyTripCover(if (elected) photo.id else null)
+        sendElection(before) { transport.electTripCover(if (elected) photo.id else null) }
+    }
+
+    /** L'étoile verte du fil : une par étape, et aucune si [entryId] est nul. */
+    private fun applyStepCover(entryId: String?, stepId: String) {
+        updatePhotos { message, photo ->
+            if (message.stepId != stepId) photo else photo.copy(isStepCover = photo.id == entryId)
+        }
+    }
+
+    /** L'étoile lime : une par voyage. */
+    private fun applyTripCover(entryId: String?) {
+        updatePhotos { _, photo -> photo.copy(isTripCover = photo.id == entryId) }
+    }
+
+    /**
+     * Parcourt les photos du fil et laisse [change] les retoucher. Ne réécrit
+     * que les bulles qui bougent : un état réécrit redessine le fil, et ce
+     * serait tout le fil pour une étoile.
+     */
+    private fun updatePhotos(change: (ChatMessage, PhotoAttachment) -> PhotoAttachment) {
+        changeThread { thread ->
+            val messages = thread.messages.map { message ->
+                val body = message.body
+                if (body !is ChatMessageBody.Photos) return@map message
+                val updated = body.attachments.map { change(message, it) }
+                if (updated == body.attachments) message else message.copy(body = ChatMessageBody.Photos(updated))
+            }
+            if (messages == thread.messages) thread else thread.copy(messages = messages)
+        }
+    }
+
+    /** Envoie une élection, et remet le fil tel qu'il était si elle échoue. */
+    private fun sendElection(before: List<ChatMessage>?, call: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                call()
+                // Le voyage a changé d'image : l'accueil et l'en-tête du fil la
+                // lisent, on relit donc le fil pour les mettre d'accord.
+                load()
+            } catch (cause: Throwable) {
+                if (cause is CancellationException) throw cause
+                if (before != null) changeThread { it.copy(messages = before) }
                 change { copy(errorMessage = describe(cause)) }
             }
         }

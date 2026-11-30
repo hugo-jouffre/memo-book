@@ -64,11 +64,14 @@ class ChatMessageMenuTest {
     }
 
     /** Un transport qui note ce qu'on lui demande, et qui sait refuser. */
-    private class Script(val thread: ChatThread) {
+    private class Script(var thread: ChatThread) {
         val deleted = mutableListOf<String>()
         val moved = mutableListOf<Pair<String, String>>()
+        val electedStepCovers = mutableListOf<Pair<String, String?>>()
+        val electedTripCovers = mutableListOf<String?>()
         var failsDeleting: Throwable? = null
         var failsMoving: Throwable? = null
+        var failsElecting: Throwable? = null
 
         fun delete(entryId: String) {
             failsDeleting?.let { throw it }
@@ -78,6 +81,39 @@ class ChatMessageMenuTest {
         fun move(messageId: String, stepId: String) {
             failsMoving?.let { throw it }
             moved += messageId to stepId
+        }
+
+        fun electStepCover(stepId: String, entryId: String?) {
+            failsElecting?.let { throw it }
+            electedStepCovers += stepId to entryId
+            mark { message, photo ->
+                if (message.stepId != stepId) photo else photo.copy(isStepCover = photo.id == entryId)
+            }
+        }
+
+        fun electTripCover(entryId: String?) {
+            failsElecting?.let { throw it }
+            electedTripCovers += entryId
+            mark { _, photo -> photo.copy(isTripCover = photo.id == entryId) }
+        }
+
+        /**
+         * ⚠️ **Le double garde l'étoile**, comme le serveur. Sans ça, la
+         * relecture qui suit chaque élection rendrait le fil d'origine, la
+         * photo perdrait son étoile, et le geste suivant la **reposerait** au
+         * lieu de la décrocher.
+         */
+        private fun mark(change: (ChatMessage, PhotoAttachment) -> PhotoAttachment) {
+            thread = thread.copy(
+                messages = thread.messages.map { message ->
+                    val body = message.body
+                    if (body !is ChatMessageBody.Photos) {
+                        message
+                    } else {
+                        message.copy(body = ChatMessageBody.Photos(body.attachments.map { change(message, it) }))
+                    }
+                },
+            )
         }
     }
 
@@ -89,6 +125,8 @@ class ChatMessageMenuTest {
         media = { ByteArray(0) },
         deleteMemory = { entryId -> script.delete(entryId) },
         moveMessage = { messageId, stepId -> script.move(messageId, stepId) },
+        electStepCover = { stepId, entryId -> script.electStepCover(stepId, entryId) },
+        electTripCover = { entryId -> script.electTripCover(entryId) },
     )
 
     private fun model(script: Script): ChatModel = ChatModel(
@@ -458,6 +496,120 @@ class ChatMessageMenuTest {
 
         assertFalse(gestes.contains(ChatMessageGesture.Share))
         assertFalse(gestes.contains(ChatMessageGesture.Copy))
+    }
+
+    // endregion
+
+    // region Les deux étoiles
+
+    private fun ChatMessage.photos(): List<PhotoAttachment> =
+        (body as? ChatMessageBody.Photos)?.attachments.orEmpty()
+
+    @Test
+    fun `l'etoile de l'etape se pose avant la reponse`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(photos())))
+        val model = ready(script)
+
+        model.electStepCover(model.messages[0].photos()[0], model.messages[0])
+
+        assertTrue(model.messages[0].photos()[0].isStepCover, "Posée tout de suite.")
+        advanceUntilIdle()
+        assertEquals(listOf<Pair<String, String?>>("step-1" to "photo-1"), script.electedStepCovers)
+    }
+
+    @Test
+    fun `une seule etoile par etape`() = runTest(dispatcher) {
+        // Élire la seconde photo enlève l'étoile de la première, et dans le
+        // même mouvement.
+        val model = ready(Script(thread(listOf(photos()))))
+        model.electStepCover(model.messages[0].photos()[0], model.messages[0])
+
+        model.electStepCover(model.messages[0].photos()[1], model.messages[0])
+
+        assertEquals(listOf(false, true), model.messages[0].photos().map { it.isStepCover })
+    }
+
+    @Test
+    fun `l'etoile se defait par le meme geste`() = runTest(dispatcher) {
+        // C'est `null` qui part : le serveur décroche l'étoile.
+        val script = Script(thread(listOf(photos())))
+        val model = ready(script)
+        model.electTripCover(model.messages[0].photos()[0])
+        advanceUntilIdle()
+
+        model.electTripCover(model.messages[0].photos()[0])
+        advanceUntilIdle()
+
+        assertFalse(model.messages[0].photos()[0].isTripCover)
+        assertEquals(listOf("photo-1", null), script.electedTripCovers)
+    }
+
+    @Test
+    fun `une seule etoile de voyage dans tout le fil`() = runTest(dispatcher) {
+        // L'étoile du voyage ne connaît pas les étapes : une seule dans tout
+        // le fil, d'une bulle à l'autre.
+        val ailleurs = photos(id = "autre-bulle", ids = listOf("photo-3"), stepId = "step-2")
+        val model = ready(Script(thread(listOf(photos(), ailleurs))))
+        model.electTripCover(model.messages[0].photos()[0])
+
+        model.electTripCover(model.messages[1].photos()[0])
+
+        assertEquals(listOf(false, false), model.messages[0].photos().map { it.isTripCover })
+        assertEquals(listOf(true), model.messages[1].photos().map { it.isTripCover })
+    }
+
+    @Test
+    fun `une election refusee enleve l'etoile`() = runTest(dispatcher) {
+        val script = Script(thread(listOf(photos())))
+        script.failsElecting = ApiError.Server(statusCode = 500, code = null, message = "Rien n'a été enregistré.")
+        val model = ready(script)
+
+        model.electTripCover(model.messages[0].photos()[0])
+        assertTrue(model.messages[0].photos()[0].isTripCover, "Posée d'abord.")
+
+        advanceUntilIdle()
+        assertFalse(model.messages[0].photos()[0].isTripCover, "Puis reprise.")
+        assertNotNull(model.state.value.errorMessage)
+    }
+
+    @Test
+    fun `les deux etoiles ne paraissent que sur une bulle d'une seule photo`() = runTest(dispatcher) {
+        // Sur une bulle qui en porte deux, « cette photo » ne veut rien dire :
+        // c'est le plein écran qui porte le geste.
+        val seule = photos(id = "bulle-une", ids = listOf("photo-9"))
+        val model = ready(Script(thread(listOf(photos(), seule))))
+
+        val deux = ChatMessageMenu.gestures(model.messages[0], model).map { it.label }
+        val une = ChatMessageMenu.gestures(model.messages[1], model).map { it.label }
+
+        assertFalse(deux.any { it.startsWith("Photo principale") })
+        assertEquals(
+            listOf("Photo principale de l’étape", "Photo principale du voyage"),
+            une.filter { it.startsWith("Photo principale") },
+        )
+    }
+
+    @Test
+    fun `une photo rangee nulle part n'a pas d'etape a illustrer`() = runTest(dispatcher) {
+        val orpheline = photos(id = "bulle-orpheline", ids = listOf("photo-9"), stepId = null)
+        val model = ready(Script(thread(listOf(orpheline))))
+
+        val gestes = ChatMessageMenu.gestures(model.messages[0], model).map { it.label }
+
+        assertFalse(gestes.contains("Photo principale de l’étape"))
+        assertTrue(gestes.contains("Photo principale du voyage"))
+    }
+
+    @Test
+    fun `une photo deja elue propose de la decrocher`() = runTest(dispatcher) {
+        val seule = photos(id = "bulle-une", ids = listOf("photo-9"))
+        val model = ready(Script(thread(listOf(seule))))
+        model.electTripCover(model.messages[0].photos()[0])
+
+        val gestes = ChatMessageMenu.gestures(model.messages[0], model).map { it.label }
+
+        assertTrue(gestes.contains("Ne plus être la photo du voyage"))
+        assertFalse(gestes.contains("Photo principale du voyage"))
     }
 
     // endregion

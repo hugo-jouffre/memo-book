@@ -347,6 +347,8 @@ private fun perform(
         // Elle n'agit pas : c'est elle qui ouvre le choix de l'étape.
         is ChatMessageGesture.Move -> Unit
         is ChatMessageGesture.MoveTo -> model.move(message, gesture.step.id)
+        is ChatMessageGesture.StepCover -> model.electStepCover(gesture.photo, message)
+        is ChatMessageGesture.TripCover -> model.electTripCover(gesture.photo)
         ChatMessageGesture.Delete -> onAskDeletion()
     }
 }
@@ -437,7 +439,7 @@ private fun BubbleBody(
         }
         is ChatMessageBody.Voice -> ChatVoiceBubble(body.note, message.author, row.portrait, model, row.levels)
         is ChatMessageBody.Transcript -> ChatTranscriptBubble(body.card, isExpanded, onToggleExpansion)
-        is ChatMessageBody.Photos -> ChatPhotosBubble(body.attachments, message.author, model)
+        is ChatMessageBody.Photos -> ChatPhotosBubble(body.attachments, message.author, model, message.id)
     }
 }
 
@@ -865,7 +867,12 @@ private fun ChatActionButton(action: ChatMessageAction, isActive: Boolean, isCon
  * bulle vit déjà dans la liste du fil, qui ne se laisse pas imbriquer.
  */
 @Composable
-fun ChatPhotosBubble(attachments: List<PhotoAttachment>, author: ChatAuthor, model: ChatModel) {
+fun ChatPhotosBubble(
+    attachments: List<PhotoAttachment>,
+    author: ChatAuthor,
+    model: ChatModel,
+    messageId: String? = null,
+) {
     val thumbnail = scaled(76.dp)
     val shown = attachments.take(ChatMetrics.visiblePhotoCount)
     val hidden = max(0, attachments.size - ChatMetrics.visiblePhotoCount)
@@ -874,8 +881,10 @@ fun ChatPhotosBubble(attachments: List<PhotoAttachment>, author: ChatAuthor, mod
         author,
         Modifier.clearAndSetSemantics {
             contentDescription = ChatCopy.Voice.photos(count = attachments.size)
+            // TalkBack ne voit pas l'étoile : elle se dit.
+            spokenCoverValue(attachments).takeIf { it.isNotEmpty() }?.let { stateDescription = it }
             role = Role.Button
-            onClick(label = ChatCopy.PhotoViewer.hint) { model.viewPhotos(attachments, 0); true }
+            onClick(label = ChatCopy.PhotoViewer.hint) { model.viewPhotos(attachments, 0, messageId); true }
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2)) {
@@ -911,6 +920,7 @@ fun ChatPhotosBubble(attachments: List<PhotoAttachment>, author: ChatAuthor, mod
                             height = height.toFloat().dp,
                             attachments = attachments,
                             model = model,
+                            messageId = messageId,
                         )
                     }
                 }
@@ -937,6 +947,7 @@ private fun ChatPhoto(
     height: Dp,
     attachments: List<PhotoAttachment>,
     model: ChatModel,
+    messageId: String?,
     modifier: Modifier = Modifier,
 ) {
     val url = attachment.displayUrl
@@ -954,7 +965,7 @@ private fun ChatPhoto(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-            ) { model.viewPhotos(attachments, index) },
+            ) { model.viewPhotos(attachments, index, messageId) },
     ) {
         val image = url?.let { chatImage(model, it) }
         if (image != null) {
@@ -964,6 +975,15 @@ private fun ChatPhoto(
             // doit pas laisser un trou de la couleur du fond.
             TripCoverPlaceholder(seed = attachment.id, modifier = Modifier.matchParentSize())
         }
+
+        // **Les étoiles, en haut à droite** (T270) : celle de l'étape, celle
+        // du voyage, ou les deux — une photo peut être les deux.
+        ChatCoverStars(
+            attachment,
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(MemoBookSpacing.xs / 2),
+        )
     }
 }
 

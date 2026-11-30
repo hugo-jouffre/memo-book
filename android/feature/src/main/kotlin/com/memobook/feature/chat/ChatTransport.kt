@@ -280,6 +280,18 @@ data class ChatTransport(
     val moveMessage: suspend (messageId: String, stepId: String) -> Unit = { _, _ ->
         throw ApiError.Server(statusCode = 0, code = null, message = "Déplacement indisponible ici.")
     },
+    /**
+     * **L'étoile verte** (T270, porté par T321), `PUT
+     * /v1/trips/:id/steps/:stepId/cover-photo`. `entryId` nul la décroche :
+     * c'est le même geste qui pose et qui défait.
+     */
+    val electStepCover: suspend (stepId: String, entryId: String?) -> Unit = { _, _ ->
+        throw ApiError.Server(statusCode = 0, code = null, message = "Photo principale indisponible ici.")
+    },
+    /** **L'étoile lime** (T270, porté par T321), `PUT /v1/trips/:id/cover-photo`. */
+    val electTripCover: suspend (entryId: String?) -> Unit = {
+        throw ApiError.Server(statusCode = 0, code = null, message = "Photo principale indisponible ici.")
+    },
 ) {
     /**
      * Ce que [local] demande au fil en mémoire du bac à sable — la
@@ -340,6 +352,8 @@ data class ChatTransport(
             },
             deleteMemory = { entryId -> api.deleteEntry(entryId) },
             moveMessage = { messageId, stepId -> api.moveChatMessage(tripId, messageId, stepId) },
+            electStepCover = { stepId, entryId -> api.setStepCoverPhoto(tripId, stepId, entryId) },
+            electTripCover = { entryId -> api.setTripCoverPhoto(tripId, entryId) },
         )
 
         /**

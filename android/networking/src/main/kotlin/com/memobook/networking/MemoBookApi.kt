@@ -430,6 +430,22 @@ interface MemoBookApi {
     suspend fun moveChatMessage(tripId: String, messageId: String, toStepId: String)
 
     /**
+     * **La photo principale d'une étape** (T270) — l'étoile verte.
+     * `PUT /v1/trips/:id/steps/:stepId/cover-photo`.
+     *
+     * [entryId] nul la décroche : c'est le même geste qui pose et qui défait,
+     * et le serveur n'en garde qu'une par étape.
+     */
+    suspend fun setStepCoverPhoto(tripId: String, stepId: String, entryId: String?)
+
+    /**
+     * **La photo principale du voyage** (T270) — l'étoile lime.
+     * `PUT /v1/trips/:id/cover-photo`. Une seule dans tout le carnet,
+     * [entryId] nul la décroche.
+     */
+    suspend fun setTripCoverPhoto(tripId: String, entryId: String?)
+
+    /**
      * **La pleine définition d'une photo déjà posée** (T309, porté par T320) :
      * la conversation a reçu l'aperçu, celle-ci le remplace.
      * `PUT /v1/entries/:id/photo`.

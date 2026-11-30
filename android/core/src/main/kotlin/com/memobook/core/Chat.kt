@@ -394,6 +394,17 @@ data class PhotoAttachment(
      */
     val widthPx: Int? = null,
     val heightPx: Int? = null,
+    /**
+     * **Cette photo illustre son étape** — l'étoile verte (T270). Une seule
+     * par étape : en élire une autre décroche la précédente, côté serveur
+     * comme à l'écran.
+     */
+    val isStepCover: Boolean = false,
+    /**
+     * **Cette photo est la couverture du voyage** — l'étoile lime (T270).
+     * Une seule dans tout le fil.
+     */
+    val isTripCover: Boolean = false,
 ) {
     val displayUrl: URI? get() = localUrl ?: remoteUrl
 
@@ -412,12 +423,25 @@ data class PhotoAttachment(
         @Serializable(with = UriSerializer::class) val remoteUrl: URI? = null,
         val widthPx: Int? = null,
         val heightPx: Int? = null,
+        // Absents d'un serveur d'avant T270 : la photo n'y porte alors aucune
+        // étoile, ce qui est la vérité de ce serveur-là.
+        val isStepCover: Boolean = false,
+        val isTripCover: Boolean = false,
     )
 
     internal object Serializer : ChatSurrogateSerializer<PhotoAttachment, Surrogate>(
         Surrogate.serializer(),
-        { Surrogate(it.id, it.remoteUrl, it.widthPx, it.heightPx) },
-        { PhotoAttachment(it.id, it.remoteUrl, widthPx = it.widthPx, heightPx = it.heightPx) },
+        { Surrogate(it.id, it.remoteUrl, it.widthPx, it.heightPx, it.isStepCover, it.isTripCover) },
+        {
+            PhotoAttachment(
+                it.id,
+                it.remoteUrl,
+                widthPx = it.widthPx,
+                heightPx = it.heightPx,
+                isStepCover = it.isStepCover,
+                isTripCover = it.isTripCover,
+            )
+        },
     )
 }
 

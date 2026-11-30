@@ -182,7 +182,7 @@ régénérer avec elle (deux tests le vérifient).
 | `NewNotebookSheet` et son second temps `JoinTripStep` (Polarsteps reste « à venir ») | ✅ |
 | `TripCreationView` : six étapes, création hors ligne, code d'accès, invitation par la feuille de partage | ✅ |
 | `TripHomeView` : en-tête, étapes, validation, suppression d'étape | ✅ |
-| `ChatView` : texte, vocal, photos, suggestions, appels à l'action, lecture à voix haute, photo plein écran, contexte du voyage, fil hors ligne | ✅ — **le menu d'un appui long** est arrivé le 30/11 (T321), sauf les deux étoiles et les quatre gestes de fiche, voir plus bas |
+| `ChatView` : texte, vocal, photos, suggestions, appels à l'action, lecture à voix haute, photo plein écran, contexte du voyage, fil hors ligne | ✅ — **le menu d'un appui long** est arrivé le 30/11 (T321), sauf les quatre gestes de fiche de T288, voir plus bas |
 | `RecordingSheet` : forme d'onde, pause, crédit du jour (30 s, 5 s, zéro) — **forme d'onde seule**, sans transcription en direct (voir les risques) | ✅ |
 | `RecordingOutbox`, `PendingRecordingStore`, `PendingTripStore`, vidés aussi app fermée par WorkManager | ✅ |
 | `PhotoFlow` : sélecteur de photos du système (sans permission), appareil photo | ✅ |
@@ -373,8 +373,9 @@ dans le vrai `PhotoFlow`.
 ### Ce qui n'est pas porté non plus — l'appui long sur une bulle
 
 > **C'est T321** (ouvert le 29/11/2026). Il porte T270 et T288 ensemble.
-> **Deux tranches faites le 30/11/2026** : déplacer et supprimer de la route au
-> modèle, puis l'hôte — la feuille, le partage, la confirmation, le rotor.
+> **Trois tranches faites le 30/11/2026** : déplacer et supprimer de la route
+> au modèle, puis l'hôte — la feuille, le partage, la confirmation, le rotor —,
+> puis les deux étoiles.
 
 ⚠️ **Le menu d'un appui long dans la conversation manque en entier**
 (constaté le 26/11/2026). `ChatView` est marqué ✅ plus haut, et il l'est pour
@@ -383,7 +384,7 @@ tous les gestes que T270 a posés sur iOS :
 
 | iOS (`ChatMessageMenu.swift`) | Android |
 |---|---|
-| T270 (19/11) : copier, partager, « déplacer dans une autre étape », les deux étoiles de photo principale, supprimer (avec confirmation) | ✅ **le 30/11**, sauf les deux étoiles (deux routes à ajouter) |
+| T270 (19/11) : copier, partager, « déplacer dans une autre étape », les deux étoiles de photo principale, supprimer (avec confirmation) | ✅ **le 30/11**, en entier |
 | T288 (26/11) : les cinq gestes d'une fiche de MEMO — ré-analyser, modifier à la main, changer les dates, changer le nom du lieu, supprimer | la feuille existe maintenant ; les quatre gestes de fiche, non |
 
 Ce que T288 a quand même porté, parce que ça ne dépend d'aucun menu :
@@ -432,8 +433,31 @@ des gestes ; la feuille la dessine, le rotor la lit, les tests la vérifient. Su
 iOS la même règle vit dans le `body` de la vue et ne se teste pas sans écran :
 c'est une divergence assumée, et le seul moyen d'avoir des tests ici.
 
-Restent : les deux étoiles de photo principale (deux routes à ajouter), et les
-quatre gestes de fiche de T288 avec leurs deux feuilles
+**Troisième tranche faite le 30/11 : les deux étoiles.** Elles traversaient
+cinq couches, pas deux routes : `PhotoAttachment` n'avait ni `isStepCover` ni
+`isTripCover` dans `:core`, donc le fil ne savait même pas qu'une photo en
+portait une. Posés : les deux drapeaux et leur décodage (absents d'un serveur
+d'avant T270 valent « aucune étoile », ce qui est la vérité de ce serveur-là),
+`setStepCoverPhoto` et `setTripCoverPhoto` dans `:networking`, les deux champs
+du transport, le double du bac à sable, `electStepCover` / `electTripCover` sur
+le modèle, les deux lignes du menu, et les pastilles sur les vignettes
+(`ChatCoverStars.kt`).
+
+⚠️ **L'étoile se pose avant la réponse, et se reprend si le serveur refuse.**
+Le fil d'avant se garde **avant** de la poser : pris après, il rendrait
+l'étoile au lieu de l'enlever quand l'appel échoue.
+
+⚠️ **Le plein écran porte le geste pour les bulles à plusieurs photos**, comme
+sur iOS : sur une bulle qui en porte quatre, « cette photo » ne veut rien dire.
+`ChatPhotoViewing` a donc gagné l'identifiant de sa bulle, sans quoi le
+visionneur ne pouvait ni relire la photo **vivante** ni connaître son étape.
+
+⚠️ **L'étoile de la marque est un contour, et il n'en existe pas de pleine** —
+iOS bascule là-bas entre les SF Symbols `star` et `star.fill`. Ici c'est le
+rond du bouton qui le dit : vert quand la photo porte déjà une étoile, encre
+translucide sinon.
+
+Restent les quatre gestes de fiche de T288 avec leurs deux feuilles
 (`ChatFactsSheets.swift`). **C'est toujours T321.**
 
 ### Ce qui ne se porte pas

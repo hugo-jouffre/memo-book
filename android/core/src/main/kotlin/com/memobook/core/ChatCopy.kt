@@ -715,6 +715,9 @@ object ChatCopy {
 
         /** « 2 / 5 » — la photo regardée, parmi celles de la bulle. */
         fun position(index: Int, of: Int): String = "$index / $of"
+
+        /** Le bouton des deux étoiles, en plein écran (T270). */
+        const val chooseCover = "Choisir cette photo comme principale"
     }
 
     object Voice {
@@ -787,16 +790,31 @@ object ChatCopy {
      * seul endroit de l'app où le tutoiement ne s'entend pas — la
      * confirmation, elle, parle bien au voyageur.
      *
-     * ⚠️ **Les libellés des deux étoiles et des quatre gestes de fiche ne
-     * sont pas encore ici** : leurs routes n'existent pas côté Android, et
-     * une ligne de menu sans geste derrière vaut moins que pas de ligne. Ils
-     * arrivent avec leur tranche de T321.
+     * ⚠️ **Les libellés des quatre gestes de fiche ne sont pas encore ici** :
+     * leurs routes n'existent pas côté Android, et une ligne de menu sans
+     * geste derrière vaut moins que pas de ligne. Ils arrivent avec leur
+     * tranche de T321.
      */
     object Menu {
         const val copy = "Copier"
         const val share = "Partager"
         const val move = "Déplacer dans une autre étape"
         const val delete = "Supprimer"
+
+        /**
+         * Les deux étoiles (T270). « Principale » et non « de couverture » :
+         * la photo sert à la carte de l'étape et à la mise en page autant
+         * qu'aux couvertures, et le mot doit valoir pour les trois.
+         */
+        const val stepCover = "Photo principale de l’étape"
+        const val unsetStepCover = "Ne plus être la photo de l’étape"
+        const val tripCover = "Photo principale du voyage"
+        const val unsetTripCover = "Ne plus être la photo du voyage"
+
+        /** Ce que TalkBack dit d'une bulle dont une photo porte une étoile. */
+        const val spokenStepCover = "Photo principale de l’étape"
+        const val spokenTripCover = "Photo principale du voyage"
+        const val spokenBothCovers = "Photo principale de l’étape et du voyage"
 
         /**
          * L'action du rotor TalkBack, où « Déplacer » n'a pas de sous-menu :
