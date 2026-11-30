@@ -261,6 +261,25 @@ data class ChatTransport(
     val isOnline: suspend () -> Boolean = { true },
     val discard: suspend (turnId: String) -> Boolean = { false },
     val remember: suspend (ChatThread) -> Unit = {},
+    /**
+     * **« Supprimer »** — l'appui long sur une bulle (T270, porté par T321),
+     * `DELETE /v1/entries/:id`. Un souvenir par appel : une bulle de quatre
+     * photos en supprime quatre.
+     *
+     * Le défaut refuse, plutôt que de ne rien faire : un double qui n'a pas
+     * posé la suppression ne doit pas faire croire qu'elle a marché.
+     */
+    val deleteMemory: suspend (entryId: String) -> Unit = {
+        throw ApiError.Server(statusCode = 0, code = null, message = "Suppression indisponible ici.")
+    },
+    /**
+     * **« Déplacer dans une autre étape »** (T270, porté par T321),
+     * `POST /v1/trips/:id/chat/:messageId/step`. Le sujet est la bulle : des
+     * photos envoyées ensemble partent ensemble.
+     */
+    val moveMessage: suspend (messageId: String, stepId: String) -> Unit = { _, _ ->
+        throw ApiError.Server(statusCode = 0, code = null, message = "Déplacement indisponible ici.")
+    },
 ) {
     /**
      * Ce que [local] demande au fil en mémoire du bac à sable — la
@@ -319,6 +338,8 @@ data class ChatTransport(
                     else -> throw ApiError.Server(statusCode = 0, code = null, message = "Média inconnu.")
                 }
             },
+            deleteMemory = { entryId -> api.deleteEntry(entryId) },
+            moveMessage = { messageId, stepId -> api.moveChatMessage(tripId, messageId, stepId) },
         )
 
         /**
