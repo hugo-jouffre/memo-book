@@ -161,6 +161,10 @@ class AppDependencies(
         trips = PendingTripStore.inLibrary(filesDirectory),
         connectivity = connectivity,
         send = { turn, tripId -> ChatTransport.sendNow(turn, tripId, api) },
+        // La pleine définition d'une photo déjà posée (T309, porté par T320).
+        replacePhoto = { entryId, data, filename, mimeType ->
+            api.replacePhoto(entryId, data, filename, mimeType)
+        },
         createTrip = { draft -> api.createTrip(draft) },
         scope = scope,
         onPending = scheduleBackgroundFlush,

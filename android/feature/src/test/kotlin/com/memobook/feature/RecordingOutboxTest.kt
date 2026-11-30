@@ -780,17 +780,114 @@ class RecordingOutboxTest {
         )
     }
 
+    // MARK: - L'aperçu part d'abord (T309, porté par T320)
+
+    @Test
+    fun thePreviewLeavesFirstAndTheFullPhotoFollows() = runTest(dispatcher) {
+        val sender = Sender()
+        val store = temporaryStore()
+        val photos = PhotoUploads.lighter()
+        val outbox = outbox(sender, store = store, photos = photos)
+
+        val entiere = byteArrayOf(1, 2, 3, 4)
+        val turn = OutgoingTurn(
+            body = OutgoingTurn.Body.Photos(
+                listOf(ChatPhotoUpload(entiere, "p.jpg", "image/jpeg")),
+                capturedAt = Instant.now(),
+            ),
+        )
+        outbox.submit(turn, "trip-1")
+
+        // Ce qui est parti dans le fil est l'aperçu, et il se dit tel quel.
+        val envoye = sender.lastPhotos.single()
+        assertTrue(envoye.isPreview, "Le serveur doit savoir que ce n'est qu'un aperçu.")
+        assertTrue(envoye.data.contentEquals(byteArrayOf(1)), "Ce sont les octets allégés qui partent.")
+
+        // La pleine définition attend sur le disque, et non dans le fil.
+        assertEquals(listOf("full-${turn.id}-0"), store.all().map { it.id })
+        assertEquals(listOf(turn.id), sender.sentIds, "Elle ne repasse pas par la conversation.")
+
+        // Elle monte au vidage suivant, sur le souvenir que le reçu nomme.
+        outbox.flush()
+        val (entryId, montee, filename) = photos.uploaded.single()
+        assertEquals("${turn.id}-0", entryId, "Celui que la pièce jointe du reçu nomme.")
+        assertTrue(montee.contentEquals(entiere), "Les vrais octets, pas l'aperçu.")
+        assertEquals("p.jpg", filename)
+        assertEquals(emptyList(), store.all().map { it.id }, "Montée, la fiche s'efface.")
+    }
+
+    @Test
+    fun aPhotoAlreadyLightEnoughLeavesWhole() = runTest(dispatcher) {
+        // Rien à gagner : elle part entière, sans se dire aperçu, et rien ne
+        // s'enfile derrière. Un envoi en deux temps pour rien coûterait un
+        // aller-retour de plus.
+        val sender = Sender()
+        val store = temporaryStore()
+        val photos = PhotoUploads.unchanged()
+        val outbox = outbox(sender, store = store, photos = photos)
+
+        val turn = OutgoingTurn(
+            body = OutgoingTurn.Body.Photos(
+                listOf(ChatPhotoUpload(byteArrayOf(7), "p.jpg", "image/jpeg")),
+                capturedAt = Instant.now(),
+            ),
+        )
+        outbox.submit(turn, "trip-1")
+
+        val envoye = sender.lastPhotos.single()
+        assertFalse(envoye.isPreview)
+        assertTrue(envoye.data.contentEquals(byteArrayOf(7)))
+        assertEquals(emptyList(), photos.uploaded.map { it.first })
+        assertEquals(emptyList(), store.all().map { it.id }, "Aucune fiche de pleine définition.")
+    }
+
+    @Test
+    fun aFailedFullPhotoUploadKeepsItsRecord() = runTest(dispatcher) {
+        // 🔴 Le cas qui compte. Une fiche effacée, c'est la vraie photo perdue
+        // sans un bruit ; gardée, elle repartira au prochain vidage.
+        val sender = Sender()
+        val store = temporaryStore()
+        val photos = PhotoUploads.lighter()
+        photos.fails = ApiError.Transport(IOException("hors ligne"), url = null)
+        val outbox = outbox(sender, store = store, photos = photos)
+
+        val turn = OutgoingTurn(
+            body = OutgoingTurn.Body.Photos(
+                listOf(ChatPhotoUpload(byteArrayOf(1, 2, 3, 4), "p.jpg", "image/jpeg")),
+                capturedAt = Instant.now(),
+            ),
+        )
+        outbox.submit(turn, "trip-1")
+        assertEquals(listOf("full-${turn.id}-0"), store.all().map { it.id }, "La fiche est posée.")
+
+        outbox.flush()
+        assertEquals(
+            listOf("full-${turn.id}-0"),
+            store.all().map { it.id },
+            "Une montée refusée laisse la fiche en place.",
+        )
+
+        // Le réseau revient : elle repart toute seule.
+        photos.fails = null
+        outbox.flush()
+        assertEquals(1, photos.uploaded.size, "Elle repart toute seule.")
+        assertEquals(emptyList(), store.all().map { it.id })
+    }
+
     // MARK: - Outils
 
     private fun TestScope.outbox(
         sender: Sender,
         store: PendingRecordingStore = temporaryStore(),
         connectivity: Connectivity = Connectivity.online,
+        photos: PhotoUploads = PhotoUploads.unchanged(),
     ): RecordingOutbox = RecordingOutbox(
         store = store,
         trips = PendingTripStore.temporary(Dispatchers.Unconfined),
         connectivity = connectivity,
         send = { turn, tripId -> sender.send(turn, tripId) },
+        replacePhoto = { entryId, data, filename, mimeType -> photos.replace(entryId, data, filename, mimeType) },
+        previewOf = { photos.preview(it) },
         scope = backgroundScope,
     )
 
@@ -875,6 +972,10 @@ private class Sender {
 
     /** Tous les tours présentés, refusés compris : ce qu'on n'a pas eu besoin d'essayer n'y est pas. */
     val attempts = mutableListOf<String>()
+
+    /** Les photos du dernier tour accepté, telles qu'elles sont arrivées ici (T320). */
+    var lastPhotos: List<ChatPhotoUpload> = emptyList()
+        private set
     var unreachable: Set<String> = emptySet()
     var refused: Set<String> = emptySet()
     var signedOut: Set<String> = emptySet()
@@ -927,6 +1028,7 @@ private class Sender {
         }
         sent += tripId
         sentIds += turn.id
+        (turn.body as? OutgoingTurn.Body.Photos)?.let { lastPhotos = it.photos }
 
         val body = when (val turnBody = turn.body) {
             is OutgoingTurn.Body.Text -> ChatMessageBody.Text(turnBody.text)
@@ -940,5 +1042,37 @@ private class Sender {
             turn = ChatTurnStatus.Idle,
             now = Instant.now(),
         )
+    }
+}
+
+
+/**
+ * **L'aperçu et la pleine définition**, pilotés par le cas (T309, porté par
+ * T320).
+ *
+ * ⚠️ L'encodeur est un double et non le vrai : `BitmapFactory` ne décode rien
+ * sur la JVM, et `PhotoFlow.previewJpeg` y rendrait `null` à tous les coups —
+ * les cas passeraient sans rien prouver.
+ */
+private class PhotoUploads(private val encode: (ByteArray) -> ByteArray?) {
+    /** Ce qui est monté en pleine définition : souvenir, octets, nom. */
+    val uploaded = mutableListOf<Triple<String, ByteArray, String>>()
+
+    /** La prochaine montée échoue. */
+    var fails: Throwable? = null
+
+    fun preview(data: ByteArray): ByteArray? = encode(data)
+
+    fun replace(entryId: String, data: ByteArray, filename: String, mimeType: String) {
+        fails?.let { throw it }
+        uploaded += Triple(entryId, data, filename)
+    }
+
+    companion object {
+        /** Rien à alléger : le cas ordinaire d'avant T320. */
+        fun unchanged() = PhotoUploads { null }
+
+        /** Un aperçu plus léger : le premier octet, et c'est tout. */
+        fun lighter() = PhotoUploads { data -> if (data.size > 1) data.copyOfRange(0, 1) else null }
     }
 }
