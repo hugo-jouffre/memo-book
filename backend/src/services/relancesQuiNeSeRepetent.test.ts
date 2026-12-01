@@ -11,10 +11,15 @@ import { writingReminderText } from "./notificationCopy.js";
  * silence, le lieu dit deux fois dans la même notification, et le rang qui
  * doit porter un ton et non un tirage au sort.
  */
-const rome = { city: "Rome", title: "Notre tour du monde" };
-const sansVille = { city: null, title: "Notre tour du monde" };
+interface Voyage {
+  city: string | null;
+  title: string;
+}
 
-const relance = (rank: number, hasStories: boolean, trip = rome) =>
+const rome: Voyage = { city: "Rome", title: "Notre tour du monde" };
+const sansVille: Voyage = { city: null, title: "Notre tour du monde" };
+
+const relance = (rank: number, hasStories: boolean, trip: Voyage = rome) =>
   writingReminderText({ trip, prompt: null, hasStories, rank });
 
 describe("les relances d'écriture", () => {
