@@ -331,6 +331,18 @@ fun ChatView(
             state.thread?.tripContext?.let { ChatTripContextSheet(it) }
         }
 
+        // **Les deux feuilles d'un geste de fiche** (T288) : « changer les
+        // dates », « changer le nom du lieu ».
+        BrandSheetHost(item = state.editedFacts, onDismissRequest = { model.dismissFactsEdit() }) { edit ->
+            when (edit) {
+                is ChatFactsEdit.Dates ->
+                    TranscriptDatesSheet(edit.card) { from, to -> model.saveLivedDays(from, to, edit.card) }
+
+                is ChatFactsEdit.Place ->
+                    TranscriptPlaceSheet(edit.card) { name -> model.savePlaceName(name, edit.card) }
+            }
+        }
+
         // La photo en plein écran, par-dessus tout — le `fullScreenCover` d'iOS.
         AnimatedVisibility(
             visible = state.viewedPhotos != null,
@@ -396,6 +408,12 @@ private fun ChatDeviceBridge(model: ChatModel, openSettings: () -> Unit) {
         model.onCopy = { text ->
             context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(text, text))
         }
+        // La feuille de partage du système, ouverte sur ce que la bulle dit.
+        // Le modèle rend les octets, la vue tient le `Context` — comme pour la
+        // copie juste au-dessus.
+        model.onShare = { sharing ->
+            ChatShareSheet.chooser(context, sharing)?.let { context.startActivity(it) }
+        }
         model.onOpenSettings = openSettings
         model.isScreenReaderOn = {
             context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
@@ -406,6 +424,7 @@ private fun ChatDeviceBridge(model: ChatModel, openSettings: () -> Unit) {
             model.onFeedback = null
             model.onAnnouncement = null
             model.onCopy = null
+            model.onShare = null
             model.onOpenSettings = null
             model.isScreenReaderOn = { false }
             model.audio.requestPermission = null

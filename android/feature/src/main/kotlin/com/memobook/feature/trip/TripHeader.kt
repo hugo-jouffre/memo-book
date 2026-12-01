@@ -63,6 +63,35 @@ import com.memobook.feature.home.TripStatsRow
  * @param isAwaitingServer le serveur n'a pas encore reçu ce voyage : les
  *   réglages, l'aperçu et l'invitation pâlissent — voir [TripAwaitingServer].
  */
+/**
+ * **Ce que cette couche dessine** (T290, 30/11/2026). Jumeau de
+ * `TripHeader.Layer` (`TripHeader.swift`).
+ *
+ * La couverture ne défile plus avec la page : elle reste posée derrière, et
+ * c'est le panneau crème qui vient la recouvrir. Le même en-tête sert donc
+ * trois fois, à trois profondeurs différentes.
+ */
+internal enum class TripHeaderLayer {
+    /** La photo, son voile et sa légende. **Fixe**, derrière le récit. */
+    Hero,
+
+    /**
+     * La même boîte, rien de dessiné : elle réserve dans le défilement la
+     * place exacte de la couverture.
+     *
+     * ⚠️ **Une copie mesurée plutôt qu'une hauteur calculée.** La couverture
+     * grandit avec sa légende aux grandes tailles de police
+     * ([TripHeaderMetrics.minimumHeight] est un plancher) ; un nombre écrit
+     * en dur laisserait le récit démarrer trop haut ou trop bas selon les
+     * réglages du téléphone. Et elle ne charge pas la photo, pour ne pas la
+     * télécharger deux fois.
+     */
+    Ghost,
+
+    /** Les trois commandes, **épinglées** par-dessus tout. */
+    Controls,
+}
+
 @Composable
 internal fun TripHeader(
     detail: TripDetail,
@@ -71,14 +100,27 @@ internal fun TripHeader(
     onSettings: () -> Unit,
     onInvite: () -> Unit,
     isAwaitingServer: Boolean = false,
+    layer: TripHeaderLayer = TripHeaderLayer.Hero,
 ) {
     val trip = detail.trip
+
+    if (layer == TripHeaderLayer.Controls) {
+        Controls(onBack, onSettings, onPrint, isAwaitingServer)
+        return
+    }
 
     // Une **pile**, et non des calques posés sur un cadre fixe : c'est le
     // contenu qui décide de la hauteur, et rien ne peut donc en sortir. La
     // photo et le voile se calent sur elle.
-    Box(Modifier.fillMaxWidth().clipToBounds()) {
-        Box(Modifier.matchParentSize().clearAndSetSemantics {}) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            // Le fantôme occupe la place et ne se dessine pas.
+            .then(if (layer == TripHeaderLayer.Ghost) Modifier.alpha(0f) else Modifier),
+    ) {
+        // Le fantôme ne charge pas la photo : il ne sert qu'à mesurer.
+        if (layer != TripHeaderLayer.Ghost) Box(Modifier.matchParentSize().clearAndSetSemantics {}) {
             // L'aplat d'abord, la photo par-dessus : il tient la place tant
             // qu'elle charge, et la remplace si elle ne vient pas — les deux
             // phases de l'`AsyncImage` d'iOS.
@@ -102,7 +144,10 @@ internal fun TripHeader(
             // entre elles, et ne descend jamais sous `xl`.
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Controls(onBack, onSettings, onPrint, isAwaitingServer)
+            // La place des commandes, qui vivent désormais au-dessus du
+            // défilement (T290). Gardée ici pour que la légende reste là où
+            // la maquette la pose.
+            Spacer(Modifier.height(TripHeaderMetrics.controlsHeight()))
             Spacer(Modifier.height(MemoBookSpacing.xl))
             Caption(detail, onInvite, isAwaitingServer)
         }
@@ -127,6 +172,14 @@ internal object TripHeaderMetrics {
      */
     @Composable
     fun minimumHeight(): Dp = DeviceScreen.width() / aspectRatio
+
+    /**
+     * La place que les commandes occupent en haut de la couverture. Elles n'y
+     * vivent plus (T290), mais la légende se cale toujours dessous.
+     */
+    @Composable
+    fun controlsHeight(): Dp =
+        DeviceScreen.topSafeInset() + MemoBookSpacing.xs + MemoBookSpacing.minimumTapTarget
 }
 
 /**
@@ -311,18 +364,10 @@ private fun TripHeaderButton(
  * chargement lent.
  */
 @Composable
-internal fun TripHeaderPlaceholder(onBack: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = TripHeaderMetrics.minimumHeight())
-            // Le gris de la couverture manquante, dans le même dégradé sombre
-            // que le voile du vrai en-tête : les barres claires s'y lisent, et
-            // la photo ne fera que remplacer un fond par un autre.
-            .background(Brush.verticalGradient(listOf(MemoBookColor.ink.copy(alpha = 0.55f), MemoBookColor.ink.copy(alpha = 0.75f))))
-            .clipToBounds(),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
+internal fun TripHeaderPlaceholder(onBack: () -> Unit, layer: TripHeaderLayer = TripHeaderLayer.Hero) {
+    // Les mêmes trois couches que le vrai en-tête (T290) : l'écran garde sa
+    // structure que le voyage soit chargé ou non.
+    if (layer == TripHeaderLayer.Controls) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -331,6 +376,23 @@ internal fun TripHeaderPlaceholder(onBack: () -> Unit) {
         ) {
             TripHeaderButton(icon = R.drawable.icon_arrow, label = "Retour", action = onBack)
         }
+        return
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = TripHeaderMetrics.minimumHeight())
+            // Le gris de la couverture manquante, dans le même dégradé sombre
+            // que le voile du vrai en-tête : les barres claires s'y lisent, et
+            // la photo ne fera que remplacer un fond par un autre.
+            .background(Brush.verticalGradient(listOf(MemoBookColor.ink.copy(alpha = 0.55f), MemoBookColor.ink.copy(alpha = 0.75f))))
+            .clipToBounds()
+            .then(if (layer == TripHeaderLayer.Ghost) Modifier.alpha(0f) else Modifier),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // La place des commandes, épinglées au-dessus du défilement (T290).
+        Spacer(Modifier.height(TripHeaderMetrics.controlsHeight()))
 
         Spacer(Modifier.height(MemoBookSpacing.xl))
 

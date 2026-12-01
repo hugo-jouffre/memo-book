@@ -205,7 +205,36 @@ donner au développement sa propre base.
 
 ---
 
-## 5. Les trois commandes qui répondent le plus vite
+## 5. Le back-end dans une session cloud
+
+**Le conteneur d'une session cloud n'a pas de grappe Postgres**, et sans elle
+`npm test` ne démarre pas : `memobook_test` manque, et 563 cas échouent d'un
+coup sur la même erreur. Réglé le 01/12/2026 par le script de démarrage de
+l'environnement cloud **memo-book**, qui monte la grappe sur le **port 5433**,
+crée `memobook` et `memobook_test`, applique les migrations aux deux, sème la
+première et écrit `backend/.env`.
+
+Une session qui y démarre peut donc, sans rien installer :
+
+```bash
+cd backend && npm test          # les 1632 cas, contre une vraie base
+npx tsx src/server.ts           # le serveur, en mode `fake`
+```
+
+⚠️ **Aucune clé n'y est posée**, et c'est voulu : `PIPELINE_MODE` reste au
+mode `fake`, qui suffit à tester et ne coûte rien. Ce qui demande un vrai
+modèle se mesure autrement.
+
+⚠️ **La grappe ne survit pas au conteneur.** Elle est remontée à chaque
+démarrage à neuf, jamais sur une reprise — si `psql -p 5433` ne répond pas
+dans une session reprise, c'est qu'elle a été relancée sans elle :
+`su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/memobook -o '-p 5433' -w start"`.
+
+C'est ce montage qui a permis de mesurer l'ouverture de la conversation
+(T269) : 40 ms côté serveur, 200 ko sur le fil, et une API qui ne compressait
+rien.
+
+## 6. Les trois commandes qui répondent le plus vite
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" localhost:3000/v1/showcases/welcome

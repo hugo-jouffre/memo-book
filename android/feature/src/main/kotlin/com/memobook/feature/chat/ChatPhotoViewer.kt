@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -62,8 +63,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.memobook.core.ChatCopy
+import com.memobook.core.ChatMessageBody
 import com.memobook.core.PhotoAttachment
 import com.memobook.design.ActivitySpinner
+import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandText
 import com.memobook.design.MemoBookColor
 import com.memobook.design.MemoBookFont
@@ -102,6 +105,8 @@ fun ChatPhotoViewer(viewing: ChatPhotoViewing, model: ChatModel, onClose: () -> 
     val dismissThreshold = with(density) { 140.dp.toPx() }
     val flingThreshold = with(density) { 1_200.dp.toPx() }
     val fadeDistance = with(density) { 600.dp.toPx() }
+
+    var showsCovers by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onClose)
     HideStatusBar()
@@ -148,17 +153,55 @@ fun ChatPhotoViewer(viewing: ChatPhotoViewing, model: ChatModel, onClose: () -> 
             )
         }
 
+        // **La photo qu'on regarde, relue sur la bulle vivante** : celles de
+        // `viewing` sont figées à l'ouverture, et l'étoile qu'on vient de
+        // poser n'y serait pas.
+        val message = model.message(viewing.messageId)
+        val live = (message?.body as? ChatMessageBody.Photos)?.attachments
+        val elected = live?.firstOrNull { it.id == viewing.attachments.getOrNull(pager.currentPage)?.id }
+
         ViewerHeader(
             position = pager.currentPage + 1,
             count = viewing.attachments.size,
             isVisible = dismissOffset.value == 0f,
             onClose = onClose,
+            elected = elected,
+            hasStep = message?.stepId != null,
+            onChooseCover = { showsCovers = true },
         )
+
+        // **Les deux étoiles, ici aussi** (T270). C'est même leur place
+        // naturelle : une bulle de quatre photos ne sait pas de laquelle on
+        // parle, celle qu'on regarde en plein écran, si. La feuille est celle
+        // de l'appui long, avec ces deux gestes seulement.
+        BrandSheetHost(isPresented = showsCovers, onDismissRequest = { showsCovers = false }) {
+            val gestures = buildList {
+                if (message?.stepId != null && elected != null) add(ChatMessageGesture.StepCover(elected))
+                if (elected != null) add(ChatMessageGesture.TripCover(elected))
+            }
+            ChatMessageMenu(gestures) { gesture ->
+                showsCovers = false
+                when (gesture) {
+                    is ChatMessageGesture.StepCover ->
+                        message?.let { model.electStepCover(gesture.photo, it) }
+                    is ChatMessageGesture.TripCover -> model.electTripCover(gesture.photo)
+                    else -> Unit
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun ViewerHeader(position: Int, count: Int, isVisible: Boolean, onClose: () -> Unit) {
+private fun ViewerHeader(
+    position: Int,
+    count: Int,
+    isVisible: Boolean,
+    onClose: () -> Unit,
+    elected: PhotoAttachment?,
+    hasStep: Boolean,
+    onChooseCover: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -200,6 +243,40 @@ private fun ViewerHeader(position: Int, count: Int, isVisible: Boolean, onClose:
                     .padding(horizontal = MemoBookSpacing.s, vertical = MemoBookSpacing.xs),
                 color = MemoBookColor.paper,
             )
+        }
+
+        if (elected != null) {
+            val carries = elected.isStepCover || elected.isTripCover
+            Spacer(Modifier.width(MemoBookSpacing.xs))
+            Box(
+                Modifier
+                    .size(MemoBookSpacing.minimumTapTarget)
+                    // ⚠️ **L'étoile de la marque est un contour, et il n'en
+                    // existe pas de pleine** — iOS bascule là-bas entre les
+                    // deux SF Symbols `star` et `star.fill`. Ici c'est le rond
+                    // qui le dit : vert quand la photo porte déjà une étoile,
+                    // encre translucide sinon. Le bouton dit donc où l'on en
+                    // est avant même d'ouvrir la feuille, comme sur iOS.
+                    .background(
+                        if (carries) MemoBookColor.action else MemoBookColor.ink.copy(alpha = 0.4f),
+                        CircleShape,
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = PlainButtonIndication,
+                        role = Role.Button,
+                        onClick = onChooseCover,
+                    )
+                    .semantics { contentDescription = ChatCopy.PhotoViewer.chooseCover },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.icon_star),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(MemoBookColor.paper),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }

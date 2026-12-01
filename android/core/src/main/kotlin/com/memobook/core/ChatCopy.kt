@@ -715,6 +715,9 @@ object ChatCopy {
 
         /** « 2 / 5 » — la photo regardée, parmi celles de la bulle. */
         fun position(index: Int, of: Int): String = "$index / $of"
+
+        /** Le bouton des deux étoiles, en plein écran (T270). */
+        const val chooseCover = "Choisir cette photo comme principale"
     }
 
     object Voice {
@@ -776,5 +779,118 @@ object ChatCopy {
         fun transcript(title: String, day: String): String = "$title, $day"
 
         fun photos(count: Int): String = if (count == 1) "Une photo" else "$count photos"
+    }
+
+    /**
+     * **Le menu d'un appui long sur une bulle** (T270) — `ChatMessageMenu`.
+     * Jumeau de `ChatCopy.Menu` (`ChatCopy.swift`), mot pour mot.
+     *
+     * Des verbes à l'infinitif, comme tout menu du système : c'est une liste
+     * de gestes possibles, pas une phrase qu'on adresse à quelqu'un. D'où le
+     * seul endroit de l'app où le tutoiement ne s'entend pas — la
+     * confirmation, elle, parle bien au voyageur.
+     *
+     * ⚠️ **Les libellés des quatre gestes de fiche ne sont pas encore ici** :
+     * leurs routes n'existent pas côté Android, et une ligne de menu sans
+     * geste derrière vaut moins que pas de ligne. Ils arrivent avec leur
+     * tranche de T321.
+     */
+    object Menu {
+        const val copy = "Copier"
+        const val share = "Partager"
+        const val move = "Déplacer dans une autre étape"
+        const val delete = "Supprimer"
+
+        /**
+         * Les deux étoiles (T270). « Principale » et non « de couverture » :
+         * la photo sert à la carte de l'étape et à la mise en page autant
+         * qu'aux couvertures, et le mot doit valoir pour les trois.
+         */
+        const val stepCover = "Photo principale de l’étape"
+        const val unsetStepCover = "Ne plus être la photo de l’étape"
+        const val tripCover = "Photo principale du voyage"
+        const val unsetTripCover = "Ne plus être la photo du voyage"
+
+        /** Ce que TalkBack dit d'une bulle dont une photo porte une étoile. */
+        const val spokenStepCover = "Photo principale de l’étape"
+        const val spokenTripCover = "Photo principale du voyage"
+        const val spokenBothCovers = "Photo principale de l’étape et du voyage"
+
+        /**
+         * L'action du rotor TalkBack, où « Déplacer » n'a pas de sous-menu :
+         * « Déplacer dans Étape 2 · Trastevere ».
+         */
+        fun moveTo(step: String): String = "Déplacer dans $step"
+
+        /**
+         * La confirmation. Elle dit ce qu'on perd — le carnet, pas seulement
+         * le fil : c'est la différence avec « Supprimer » sous une bulle qui
+         * n'est pas encore partie ([DiscardWaiting]), qui ne retire qu'un
+         * envoi du téléphone.
+         */
+        const val deleteTitle = "Supprimer ce souvenir ?"
+        const val deletePhotosTitle = "Supprimer ces photos ?"
+        const val deleteBody =
+            "Il quitte la conversation et ton carnet, pour tous les voyageurs. C’est sans retour."
+        const val deletePhotosBody =
+            "Elles quittent la conversation et ton carnet, pour tous les voyageurs. C’est sans retour."
+        const val deleteConfirm = "Supprimer"
+        const val deleteKeep = "Annuler"
+
+        /**
+         * Ce que TalkBack dit d'une bulle qui a un menu : il complète sa
+         * propre phrase, « appuyer deux fois et maintenir pour… ».
+         *
+         * ⚠️ **Ce n'est pas le `hint` d'iOS**, qui est une phrase entière
+         * (« Appui long pour copier, partager ou supprimer ») parce que
+         * VoiceOver la lit telle quelle. Deux lecteurs d'écran, deux
+         * tournures ; la même chose dite.
+         */
+        const val longPressLabel = "voir ce qu’on peut faire de ce souvenir"
+
+        /**
+         * Le titre de la feuille, que le menu du système d'iOS n'a pas : là-bas
+         * la bulle elle-même se soulève et dit de quoi on parle, ici la feuille
+         * monte du bas et doit le dire en mots.
+         */
+        const val title = "Ce souvenir"
+
+        /** Le second temps de la même feuille : où le souvenir s'en va. */
+        const val moveTitle = "Dans quelle étape ?"
+
+        /** **Les gestes d'une fiche de MEMO** (T288) : son appui long à elle. */
+        const val reanalyse = "Ré-analyser"
+        const val editByHand = "Modifier à la main"
+        const val changeDates = "Changer les dates"
+        const val changePlace = "Changer le nom du lieu"
+    }
+
+    /**
+     * **Les deux feuilles des gestes d'une fiche** (T288) — « changer les
+     * dates », « changer le nom du lieu ». Jumeau de `ChatCopy.Facts`.
+     */
+    object Facts {
+        const val datesTitle = "Les jours racontés"
+        const val datesLead =
+            "Ces dates sont déduites de ton récit. Si elles tombent à côté, pose " +
+                "les bonnes : ce sont elles que ton carnet portera."
+        const val from = "Le jour raconté"
+        const val to = "Jusqu’au, si ça couvre plusieurs jours"
+
+        /**
+         * Retirer la main : la rédaction reprend la parole. Proposé seulement
+         * quand une main est passée — sinon il ne ferait rien.
+         */
+        const val revertDates = "Revenir aux dates déduites"
+
+        const val placeTitle = "Le nom du lieu"
+        const val placeLead =
+            "Il vient de ce que ton récit nomme. Écris-le comme tu le dis : " +
+                "c’est ce nom qui titrera l’étape."
+        const val place = "Le lieu"
+        const val placePlaceholder = "Apollonas"
+        const val revertPlace = "Revenir au lieu deviné"
+
+        const val save = "Enregistrer"
     }
 }

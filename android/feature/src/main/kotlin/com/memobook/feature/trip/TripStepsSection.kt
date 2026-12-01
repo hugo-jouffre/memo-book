@@ -27,6 +27,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,14 +58,14 @@ import com.memobook.design.R
 import com.memobook.design.brandHorizontalFade
 import com.memobook.design.isAccessibilityTextSize
 import com.memobook.design.scaled
+import com.memobook.feature.home.CardPressStyle
 import com.memobook.feature.home.TripCoverPlaceholder
-import com.memobook.feature.home.homeCard
 import com.memobook.feature.home.TripDates
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.memobook.feature.home.homeCard
 import java.time.ZoneId
 import java.util.Locale
-import com.memobook.feature.home.CardPressStyle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Les étapes du voyage, et les deux filtres qui les trient. Jumeau de
@@ -90,6 +92,11 @@ internal fun TripStepsSection(
     onOpenStep: (TripStep) -> Unit,
     onValidateStep: (TripStep) -> Unit,
     onDeleteStep: (TripStep) -> Unit = {},
+    /**
+     * **Où le haut de chaque carte se trouve à l'écran** (T294), pour le rail
+     * des jours. Muet par défaut : les aperçus n'ont pas de rail.
+     */
+    onStepTop: (String, Float) -> Unit = { _, _ -> },
 ) {
     // Le voyage a au moins une étape. **Sans étape, pas de filtres** : deux
     // pastilles présentes mais inertes disaient « appuie ici » à quelqu'un qui
@@ -99,7 +106,7 @@ internal fun TripStepsSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.s)) {
         if (hasSteps) Filters(model, state)
-        Steps(model, state, onOpenStep, onValidateStep, onDeleteStep)
+        Steps(model, state, onOpenStep, onValidateStep, onDeleteStep, onStepTop)
     }
 }
 
@@ -228,6 +235,7 @@ private fun Steps(
     onOpenStep: (TripStep) -> Unit,
     onValidateStep: (TripStep) -> Unit,
     onDeleteStep: (TripStep) -> Unit,
+    onStepTop: (String, Float) -> Unit,
 ) {
     val visible = state.visibleSteps
 
@@ -263,6 +271,8 @@ private fun Steps(
                         onOpen = { onOpenStep(step) },
                         onValidate = { onValidateStep(step) },
                         onDelete = if (model.canDeleteMemories(step)) ({ onDeleteStep(step) }) else null,
+                        // Sa place à l'écran, pour le rail des jours (T294).
+                        modifier = Modifier.onGloballyPositioned { onStepTop(step.id, it.positionInRoot().y) },
                     )
                 }
             }
@@ -290,6 +300,7 @@ internal fun TripStepCard(
     onOpen: () -> Unit,
     onValidate: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val actions = buildList {
         if (onDelete != null) {
@@ -302,7 +313,7 @@ internal fun TripStepCard(
 
     BrandSwipeDrawer(actions) { accessibility ->
         Box(
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .homeCard()
                 .then(accessibility)

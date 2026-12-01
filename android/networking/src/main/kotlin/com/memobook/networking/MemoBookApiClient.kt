@@ -560,6 +560,25 @@ class MemoBookApiClient(
         )
     }
 
+    override suspend fun setStepCoverPhoto(tripId: String, stepId: String, entryId: String?) {
+        sendIgnoringResponse("PUT", "/v1/trips/$tripId/steps/$stepId/cover-photo", coverPhotoBody(entryId))
+    }
+
+    override suspend fun setTripCoverPhoto(tripId: String, entryId: String?) {
+        sendIgnoringResponse("PUT", "/v1/trips/$tripId/cover-photo", coverPhotoBody(entryId))
+    }
+
+    /**
+     * Le `CoverPhotoChoice` d'iOS. ⚠️ **`null` s'écrit**, il ne se tait pas :
+     * c'est lui qui décroche l'étoile, et un objet vide ne dirait rien au
+     * serveur.
+     */
+    private fun coverPhotoBody(entryId: String?): Body = jsonBody(
+        buildJsonObject {
+            if (entryId == null) put("entryId", JsonNull) else put("entryId", entryId)
+        },
+    )
+
     override suspend fun replacePhoto(entryId: String, data: ByteArray, filename: String, mimeType: String): Entry {
         val form = MultipartFormData()
         form.addFile(name = "file", filename = filename, mimeType = mimeType, data = data)

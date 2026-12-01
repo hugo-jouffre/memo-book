@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import java.net.URI
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -280,6 +281,37 @@ data class ChatTransport(
     val moveMessage: suspend (messageId: String, stepId: String) -> Unit = { _, _ ->
         throw ApiError.Server(statusCode = 0, code = null, message = "Déplacement indisponible ici.")
     },
+    /**
+     * **L'étoile verte** (T270, porté par T321), `PUT
+     * /v1/trips/:id/steps/:stepId/cover-photo`. `entryId` nul la décroche :
+     * c'est le même geste qui pose et qui défait.
+     */
+    val electStepCover: suspend (stepId: String, entryId: String?) -> Unit = { _, _ ->
+        throw ApiError.Server(statusCode = 0, code = null, message = "Photo principale indisponible ici.")
+    },
+    /**
+     * **« Ré-analyser »** (T288, porté par T321) : le serveur relit le vocal
+     * et réécrit le souvenir. `POST /v1/entries/:id/retry-redaction`.
+     */
+    val reanalyse: suspend (entryId: String) -> Entry = {
+        throw ApiError.Server(statusCode = 0, code = null, message = "Ré-analyse indisponible ici.")
+    },
+    /**
+     * **« Changer les dates »** (T288, porté par T321). Le serveur les écrit
+     * **à côté** de ce que la rédaction avait compris, puis remonte la
+     * correction sur l'étape — c'est elle que la fiche affiche.
+     */
+    val setLivedDays: suspend (entryId: String, from: LocalDate?, to: LocalDate?) -> Entry = { _, _, _ ->
+        throw ApiError.Server(statusCode = 0, code = null, message = "Dates indisponibles ici.")
+    },
+    /** **« Changer le nom du lieu »** (T288, porté par T321). */
+    val setPlaceName: suspend (entryId: String, name: String?) -> Entry = { _, _ ->
+        throw ApiError.Server(statusCode = 0, code = null, message = "Lieu indisponible ici.")
+    },
+    /** **L'étoile lime** (T270, porté par T321), `PUT /v1/trips/:id/cover-photo`. */
+    val electTripCover: suspend (entryId: String?) -> Unit = {
+        throw ApiError.Server(statusCode = 0, code = null, message = "Photo principale indisponible ici.")
+    },
 ) {
     /**
      * Ce que [local] demande au fil en mémoire du bac à sable — la
@@ -340,6 +372,16 @@ data class ChatTransport(
             },
             deleteMemory = { entryId -> api.deleteEntry(entryId) },
             moveMessage = { messageId, stepId -> api.moveChatMessage(tripId, messageId, stepId) },
+            reanalyse = { entryId -> api.retryRedaction(entryId) },
+            // ⚠️ **Le jour lu à l'écran**, et non l'instant qu'il représente
+            // ([CalendarDay]) : le 14 touché à Paris ne doit pas partir comme
+            // le 13.
+            setLivedDays = { entryId, from, to ->
+                api.updateEntry(entryId, EntryEdit.livedDays(from = from?.toString(), to = to?.toString()))
+            },
+            setPlaceName = { entryId, name -> api.updateEntry(entryId, EntryEdit.place(name)) },
+            electStepCover = { stepId, entryId -> api.setStepCoverPhoto(tripId, stepId, entryId) },
+            electTripCover = { entryId -> api.setTripCoverPhoto(tripId, entryId) },
         )
 
         /**
