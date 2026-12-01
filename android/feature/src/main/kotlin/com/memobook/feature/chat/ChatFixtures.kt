@@ -5,10 +5,12 @@ import com.memobook.core.ChatBookPreview
 import com.memobook.core.ChatCallToAction
 import com.memobook.core.ChatContext
 import com.memobook.core.ChatCopy
+import com.memobook.core.ChatDisposition
 import com.memobook.core.ChatDelivery
 import com.memobook.core.ChatGreeting
 import com.memobook.core.ChatMessage
 import com.memobook.core.ChatMessageBody
+import com.memobook.core.PhotoAttachment
 import com.memobook.core.ChatReaction
 import com.memobook.core.ChatSuggestion
 import com.memobook.core.ChatThread
@@ -229,6 +231,13 @@ private fun history(detail: TripDetail): List<ChatMessage> {
             body = ChatMessageBody.Voice(note),
             sentAt = day,
             stepId = step.id,
+            // **Le souvenir de ce vocal** — le même que celui de sa fiche.
+            // Sans lui, ni « Déplacer » ni « Supprimer » ne paraissent dans le
+            // menu de l'appui long (T270, porté par T321) : le geste déplace
+            // et efface un **souvenir**, pas une bulle, et une bulle qui n'en
+            // porte aucun n'a rien à déplacer ni à effacer.
+            disposition = ChatDisposition.Memory,
+            entryId = "${step.id}-entry",
             // **La pastille de MEMO** (T296) : sans elle, le bac à sable ne
             // montrerait ni le déplacement relevé ni le ✅, et les deux ne se
             // regarderaient qu'avec un serveur. Le libellé vient du serveur en
@@ -254,11 +263,34 @@ private fun history(detail: TripDetail): List<ChatMessage> {
                     duration = note.duration,
                     text = transcripts[index % transcripts.size],
                     isSimulated = true,
+                    // Sans identifiant de souvenir, la fiche n'offre aucun de
+                    // ses quatre gestes (T288) : ils agissent sur un souvenir
+                    // précis.
+                    entryId = "${step.id}-entry",
                     footnote = ChatCopy.transcriptFootnote,
                 ),
             ),
             sentAt = day,
             stepId = step.id,
+        )
+        // **Deux photos par étape** (T270) : sans bulle de photos dans le jeu
+        // d'essai, ni les deux étoiles ni « Déplacer dans une autre étape » ne
+        // se regardent sans serveur. Elles n'ont pas d'adresse : la trame de
+        // `TripCoverPlaceholder` les dessine, comme une photo qui n'est pas
+        // encore arrivée.
+        messages += ChatMessage(
+            id = "photos-${step.id}",
+            author = ChatAuthor.Traveller,
+            body = ChatMessageBody.Photos(
+                listOf(
+                    PhotoAttachment(id = "${step.id}-photo-1", isStepCover = index == 0),
+                    PhotoAttachment(id = "${step.id}-photo-2"),
+                ),
+            ),
+            sentAt = day,
+            stepId = step.id,
+            disposition = ChatDisposition.Memory,
+            entryId = "${step.id}-photo-1",
         )
         // **Validée d'un 👍 pour la première étape** (T296) : la bulle de MEMO
         // porte la pastille, et aucune bulle « Ça me convient » ne suit — c'est

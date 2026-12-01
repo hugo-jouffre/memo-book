@@ -63,7 +63,10 @@ internal fun ChatMessageMenu(
         Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.s)) {
             if (steps != null) {
                 BrandRowGroup {
-                    +steps.map { step -> BrandRow(step.label, action = { onGesture(ChatMessageGesture.MoveTo(step)) }) }
+                    +steps.map { step ->
+                        // Elle agit et referme : pas de chevron.
+                        BrandRow(step.label, leadsSomewhere = false, action = { onGesture(ChatMessageGesture.MoveTo(step)) })
+                    }
                 }
                 return@Column
             }
@@ -78,10 +81,15 @@ internal fun ChatMessageMenu(
                     is ChatMessageGesture.Delete -> null
                     // Elle n'est pas offerte telle quelle : c'est elle qui
                     // ouvre le second temps.
+                    // **La seule ligne qui garde son chevron** : elle mène
+                    // bien quelque part, au choix de l'étape.
                     is ChatMessageGesture.Move ->
                         BrandRow(ChatCopy.Menu.move, action = { destinations = gesture.steps })
                     is ChatMessageGesture.MoveTo -> null
-                    else -> BrandRow(gesture.label, action = { onGesture(gesture) })
+                    // ⚠️ **Sans chevron** : ces gestes agissent et
+                    // referment la feuille. Le chevron promet un écran ou une
+                    // feuille, et « Copier » ne mène nulle part.
+                    else -> BrandRow(gesture.label, leadsSomewhere = false, action = { onGesture(gesture) })
                 }
             }
 
