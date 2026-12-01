@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { writingReminderText } from "./notificationCopy.js";
+
+/**
+ * **Les relances ne se répètent pas** (T325, Hugo, 08/11/2026 — « ajouter plus
+ * de variantes dans les notifications iOS de relance, pour qu'elles ne se
+ * répètent pas et qu'elles suivent notre flow de relance. Et il faut vraiment
+ * éviter de se répéter entre le titre et la description »).
+ *
+ * Trois reproches, trois familles de cas : le même texte deux fois dans un
+ * silence, le lieu dit deux fois dans la même notification, et le rang qui
+ * doit porter un ton et non un tirage au sort.
+ */
+const rome = { city: "Rome", title: "Notre tour du monde" };
+const sansVille = { city: null, title: "Notre tour du monde" };
+
+const relance = (rank: number, hasStories: boolean, trip = rome) =>
+  writingReminderText({ trip, prompt: null, hasStories, rank });
+
+describe("les relances d'écriture", () => {
+  it("disent trois choses différentes dans un même silence", () => {
+    for (const hasStories of [true, false]) {
+      const textes = [1, 2, 3].map((rank) => relance(rank, hasStories));
+      const titres = new Set(textes.map((t) => t.title));
+      const corps = new Set(textes.map((t) => t.body));
+
+      expect(titres.size, `titres, hasStories=${hasStories}`).toBe(3);
+      expect(corps.size, `corps, hasStories=${hasStories}`).toBe(3);
+    }
+  });
+
+  /**
+   * ⚠️ **Le reproche nommé par le ticket.** Avant T325, le titre disait « ton
+   * carnet **à Rome** t'attend » et le texte « … pour ne rien oublier de
+   * **Rome** » : le lieu, deux fois, dans deux secondes de lecture.
+   */
+  it("ne redisent pas le lieu sous le titre", () => {
+    for (const hasStories of [true, false]) {
+      for (const rank of [1, 2, 3]) {
+        const { title, body } = relance(rank, hasStories);
+
+        expect(title, `rang ${rank}`).toContain("Rome");
+        expect(body, `rang ${rank}, hasStories=${hasStories}`).not.toContain("Rome");
+      }
+    }
+  });
+
+  /**
+   * ⚠️ **Un voyage sans ville** porte son titre entre guillemets, et chaque
+   * tournure doit se lire ainsi : « Il manque une voix « Notre tour du monde » »
+   * ne se dit pas, « Ton carnet « Notre tour du monde » t'attend » si.
+   */
+  it("se lisent aussi quand le voyage n'a qu'un titre", () => {
+    for (const hasStories of [true, false]) {
+      for (const rank of [1, 2, 3]) {
+        const { title } = relance(rank, hasStories, sansVille);
+
+        expect(title).toContain("« Notre tour du monde »");
+        expect(title).not.toContain("à «");
+      }
+    }
+  });
+
+  /** Le rang porte le ton : la première relance est la même d'un silence à l'autre. */
+  it("rendent le même texte pour le même rang", () => {
+    expect(relance(1, true)).toEqual(relance(1, true));
+    expect(relance(1, true).title).not.toBe(relance(1, false).title);
+  });
+
+  /**
+   * Le planificateur n'envoie jamais plus de trois relances par silence, mais
+   * la copie ne doit pas se casser si on l'appelle autrement : hors bornes,
+   * c'est la première qui sort — celle qui ne suppose rien.
+   */
+  it("retombent sur la première hors des bornes", () => {
+    expect(relance(0, true)).toEqual(relance(1, true));
+    expect(relance(9, true)).toEqual(relance(3, true));
+    expect(writingReminderText({ trip: rome, prompt: null, hasStories: true })).toEqual(relance(1, true));
+  });
+
+  /**
+   * ⚠️ **La relance du voyage passe devant** : écrite à partir de ce qui a
+   * déjà été raconté, elle est plus juste que n'importe quelle variante.
+   */
+  it("laissent la relance du voyage prendre la place du texte", () => {
+    const avecPrompt = writingReminderText({
+      trip: rome,
+      prompt: "Comment ça se passe à Trastevere ?",
+      hasStories: true,
+      rank: 2,
+    });
+
+    expect(avecPrompt.body).toBe("Comment ça se passe à Trastevere ?");
+    expect(avecPrompt.title).toBe(relance(2, true).title);
+  });
+});
