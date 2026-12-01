@@ -238,6 +238,15 @@ class BrandRow private constructor(
      *   (l'adresse postale).
      * @param action `null` fait une ligne de lecture, sans chevron ni retour
      *   tactile.
+     * @param leadsSomewhere `false` pour une ligne qui **agit** au lieu de
+     *   mener ailleurs : elle garde son retour tactile et perd son chevron.
+     *
+     *   ⚠️ **Android seulement.** Le chevron promet un écran ou une feuille,
+     *   et le tenir est tout son travail. La feuille de l'appui long d'une
+     *   bulle (T321) porte des gestes qui agissent et referment — « Copier »
+     *   ne mène nulle part —, et le chevron y mentait sur chaque ligne.
+     *   iOS n'en a pas besoin : son menu d'appui long est celui du système,
+     *   et ne passe pas par ce composant.
      */
     constructor(
         title: String,
@@ -250,6 +259,7 @@ class BrandRow private constructor(
         isValueLoading: Boolean = false,
         note: String? = null,
         isConfirmed: Boolean = false,
+        leadsSomewhere: Boolean = true,
         action: (() -> Unit)? = null,
     ) : this(
         title = title,
@@ -260,7 +270,7 @@ class BrandRow private constructor(
         titleIcon = titleIcon,
         badge = badge,
         isValueLoading = isValueLoading,
-        accessory = if (action == null) Accessory.None else Accessory.Disclosure,
+        accessory = if (action == null || !leadsSomewhere) Accessory.None else Accessory.Disclosure,
         footnote = note?.let { Footnote.Note(it) },
         isConfirmed = isConfirmed,
         action = action,
