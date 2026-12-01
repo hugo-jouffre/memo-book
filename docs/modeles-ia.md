@@ -339,6 +339,62 @@ portent-ils six photos par journée, ou moins ? À moins de six, la pertinence
 est déjà gratuite et il n'y a rien à décider. À six et plus, elle coûte le
 plein tarif annoncé, et c'est là qu'il faut trancher.
 
+#### La mesure, et ce qu'elle déplace (30/11/2026, T311 et T322)
+
+La requête ci-dessous a été lancée sur la production le 30/11/2026.
+⚠️ **La base de production est aussi celle du développement** : le jeu
+d'essai, les comptes de démo et les comptes de test automatique ont donc été
+écartés. Il ne reste que trois personnes avec de vraies photos, toutes de la
+maison, et 128 photos en tout. C'est peu, et la direction compte plus que le
+volume.
+
+| Compte | Journées avec photos | Photos | Journées à six et plus |
+|---|---|---|---|
+| Carnet « 100 jours de miel » | 7 | 109 | **4** (82, 8, 6, 6) |
+| Second carnet | 4 | 10 | 0 (5 au maximum) |
+| Troisième carnet | 1 | 9 | **1** |
+
+**Cinq journées sur douze passent le seuil, et elles portent 111 des 128
+photos, soit 87 %.** La réponse à la question du ticket est donc oui : les
+carnets atteignent six photos par jour, et la pertinence coûte le plein tarif
+annoncé.
+
+⚠️ **Une réserve sur la journée à 82 photos** : ses photos ont été envoyées
+sur quatre jours différents, c'est donc un rattrapage et non une journée de
+prise de vue. Même en l'écartant, il reste trois journées sur six au-dessus
+du seuil.
+
+**Mais le chiffre à trancher n'est pas celui-là.** Les 1,59 $ sont le produit
+de 5,1 ¢ par **31 compositions**. La production en montre **33** sur ce
+carnet, donc 1,69 $ : le multiplicateur est bien réel, et c'est lui qui fait
+le prix, pas le juge.
+
+Or la beauté d'une photo est **gardée** en base (`entries.photoBeauty`) ; la
+pertinence est recalculée à chaque composition et jetée.
+
+⚠️ **Et la clé n'est pas celle qu'on croit.** Le juge compare aujourd'hui une
+photo au texte de sa **page composée** (`texteDeLaPage` : titre, lieu,
+`body_html`), qui change à chaque composition puisque le metteur en page
+redécoupe. Garder la note sous cette clé ne servirait à rien. C'est contre le
+texte des **souvenirs de la journée** qu'il faut la garder, comme le ticket
+l'avait prévu : lui ne bouge pas d'une composition à l'autre.
+
+Et il ne bouge pas non plus dans le temps : sur 45 souvenirs de texte en
+production, **2 ont été corrigés à la main**, soit 4,4 %. On paie donc 33 fois
+pour une réponse qui change une fois sur vingt.
+
+| | Par carnet |
+|---|---|
+| Aujourd'hui, 109 photos × 33 compositions | **1,69 $** |
+| Avec la note gardée, un jugement par photo | **5,1 ¢** |
+| Plus les rares rejugements (4,4 % de corrections) | ~6 ¢ |
+
+**C'est un facteur 30, et il fait disparaître la décision** : à 6 ¢ par
+carnet, il n'y a plus d'arbitrage à rendre. C'est T322.
+
+La fourchette de 5 à 10 ¢ que T311 annonçait est donc confirmée par la mesure,
+et c'est son énoncé du levier qui était le bon.
+
 ```sql
 -- La part des photos qui tombe dans une journée de six photos ou plus.
 SELECT CASE WHEN photos >= 6 THEN 'six et plus' ELSE 'moins de six' END AS journee,
