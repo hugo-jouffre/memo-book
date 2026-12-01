@@ -114,7 +114,16 @@ enum class ChatComposerMode {
 }
 
 /** Les photos d'une bulle ouvertes en plein écran — [ChatModel.viewedPhotos]. */
-data class ChatPhotoViewing(val attachments: List<PhotoAttachment>, val index: Int) {
+data class ChatPhotoViewing(
+    val attachments: List<PhotoAttachment>,
+    val index: Int,
+    /**
+     * La bulle d'où ces photos viennent (T270). Les photos de [attachments]
+     * sont **figées à l'ouverture** : l'étoile qu'on vient de poser n'y serait
+     * pas, et l'étape dont la photo est la principale se lit sur la bulle.
+     */
+    val messageId: String? = null,
+) {
     val id: String get() = attachments.joinToString("|") { it.id } + "#$index"
 }
 
@@ -319,6 +328,12 @@ class ChatModel(
         val isEditingTranscript: Boolean = false,
         val returnsToWritingAfterRecording: Boolean = false,
         val viewedPhotos: ChatPhotoViewing? = null,
+        /**
+         * **La feuille d'un geste de fiche** (T288, porté par T321) :
+         * « changer les dates » ou « changer le nom du lieu ». `null` : rien
+         * d'ouvert.
+         */
+        val editedFacts: ChatFactsEdit? = null,
         internal val servedCredit: DailyCredit? = null,
         internal val unreceivedCosts: Map<String, Int> = emptyMap(),
         internal val queuedTurnIds: Set<String> = emptySet(),
@@ -375,6 +390,13 @@ class ChatModel(
 
     /** Le presse-papiers — `UIPasteboard.general.string` sur iOS. */
     var onCopy: ((String) -> Unit)? = null
+
+    /**
+     * **Ce qu'une bulle partage**, posé par [share] : la vue ouvre la feuille
+     * du système dessus. Le pendant d'[onCopy], pour la même raison —
+     * l'intention appartient à la vue.
+     */
+    internal var onShare: ((ChatSharing) -> Unit)? = null
 
     /** La page de MemoBook dans les Paramètres du téléphone — `UIApplication.openSettingsURLString`. */
     var onOpenSettings: (() -> Unit)? = null
@@ -2201,10 +2223,14 @@ class ChatModel(
     // MARK: La photo en plein écran
 
     /** Ouvre les photos d'une bulle, sur celle qu'on a touchée. */
-    fun viewPhotos(attachments: List<PhotoAttachment>, index: Int) {
+    fun viewPhotos(attachments: List<PhotoAttachment>, index: Int, from: String? = null) {
         if (index !in attachments.indices) return
-        viewedPhotos = ChatPhotoViewing(attachments, index)
+        viewedPhotos = ChatPhotoViewing(attachments, index, from)
     }
+
+    /** La bulle que le visionneur regarde, **vivante** — voir [ChatPhotoViewing.messageId]. */
+    internal fun message(id: String?): ChatMessage? =
+        id?.let { wanted -> current.thread?.messages?.firstOrNull { it.id == wanted } }
 
     /**
      * La photo **à sa taille d'écran**, et non la vignette du fil : relue par
@@ -2283,6 +2309,36 @@ class ChatModel(
             delay(1.seconds)
             if (current.copiedMessageId == id) change { copy(copiedMessageId = null) }
         }
+    }
+
+    /**
+     * **« Partager »** : le texte d'une bulle, ou ses photos. C'est la feuille
+     * du système qui s'ouvre — elle seule connaît les apps installées et les
+     * habitudes de l'utilisateur.
+     *
+     * Les photos partent **à leur taille d'écran** et non en vignette du fil :
+     * on partage une photo pour qu'elle soit regardée ailleurs.
+     *
+     * ⚠️ **Le modèle rend les octets, il n'ouvre rien.** C'est le chemin
+     * d'[onCopy] : une intention Android demande un `Context` et un
+     * `FileProvider`, qui appartiennent à la vue. Sur iOS, le modèle pose un
+     * `ChatSharing` que la vue présente ; ici il le passe, et la vue le
+     * présente pareil.
+     */
+    internal fun share(message: ChatMessage) {
+        val body = message.body
+        if (body is ChatMessageBody.Photos) {
+            val urls = body.attachments.mapNotNull { it.displayUrl }
+            if (urls.isEmpty()) return
+            viewModelScope.launch {
+                val images = urls.mapNotNull { imageData(it) }
+                if (images.isNotEmpty()) onShare?.invoke(ChatSharing(photos = images))
+            }
+            return
+        }
+        val text = message.spokenText
+        if (text.isNullOrEmpty()) return
+        onShare?.invoke(ChatSharing(text = text))
     }
 
     /**
@@ -2428,6 +2484,186 @@ class ChatModel(
             } catch (cause: Throwable) {
                 if (cause is CancellationException) throw cause
                 changeThread { it.withStepId(message.id, before) }
+                change { copy(errorMessage = describe(cause)) }
+            }
+        }
+    }
+
+    /**
+     * **« Ré-analyser »** (T288, porté par T321) : le serveur relit le vocal
+     * et réécrit le souvenir. Le fil le rapportera.
+     */
+    internal fun reanalyse(card: TranscriptCard) {
+        val entryId = card.entryId ?: return
+        viewModelScope.launch {
+            try {
+                refreshCard(transport.reanalyse(entryId))
+                // Le serveur rédige ; le fil le rapportera.
+                if (needsPolling) startPolling()
+            } catch (cause: Throwable) {
+                if (cause is CancellationException) throw cause
+                change { copy(errorMessage = describe(cause)) }
+            }
+        }
+    }
+
+    /** « Changer les dates » : la feuille s'ouvre sur ce que la fiche dit. */
+    internal fun changeDates(card: TranscriptCard) {
+        if (card.entryId == null) return
+        change { copy(editedFacts = ChatFactsEdit.Dates(card)) }
+    }
+
+    /** « Changer le nom du lieu ». */
+    internal fun changePlace(card: TranscriptCard) {
+        if (card.entryId == null) return
+        change { copy(editedFacts = ChatFactsEdit.Place(card)) }
+    }
+
+    /** La feuille se referme sans rien enregistrer. */
+    internal fun dismissFactsEdit() {
+        change { copy(editedFacts = null) }
+    }
+
+    /**
+     * **Fixe les jours que ce récit raconte.** `null` partout revient aux
+     * dates déduites — la rédaction reprend la parole.
+     *
+     * La fiche change tout de suite, puis le fil se relit : la correction
+     * remonte sur l'étape côté serveur, et c'est l'étape qui date les autres
+     * fiches de la même étape. Un échec le dit et remet la fiche d'avant.
+     */
+    internal fun saveLivedDays(from: LocalDate?, to: LocalDate?, card: TranscriptCard) {
+        val entryId = card.entryId ?: return
+        change { copy(editedFacts = null) }
+        val before = card
+        applyCard(
+            card.situated(
+                from = from?.asInstant(),
+                to = if (from == null) null else to?.asInstant(),
+                place = card.placeName,
+                livedDaysByHand = from != null,
+            ),
+            entryId,
+        )
+        saveFacts(before, entryId) { transport.setLivedDays(entryId, from, to) }
+    }
+
+    /** **Fixe le nom du lieu.** `null`, ou vide, rend la parole à la rédaction. */
+    internal fun savePlaceName(name: String?, card: TranscriptCard) {
+        val entryId = card.entryId ?: return
+        change { copy(editedFacts = null) }
+        val before = card
+        val wanted = name?.trim()?.takeIf { it.isNotEmpty() }
+        applyCard(
+            card.situated(
+                from = card.livedFrom,
+                to = card.livedTo,
+                place = wanted,
+                placeByHand = wanted != null,
+            ),
+            entryId,
+        )
+        saveFacts(before, entryId) { transport.setPlaceName(entryId, wanted) }
+    }
+
+    /** Envoie la correction, et remet la fiche d'avant si le serveur refuse. */
+    private fun saveFacts(before: TranscriptCard, entryId: String, call: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                call()
+                load()
+            } catch (cause: Throwable) {
+                if (cause is CancellationException) throw cause
+                applyCard(before, entryId)
+                change { copy(errorMessage = describe(cause)) }
+            }
+        }
+    }
+
+    /**
+     * Le jour **lu à l'écran**, posé à son début dans le fuseau de l'appareil :
+     * la fiche garde des `Instant`, le champ et le serveur parlent en jours.
+     */
+    private fun LocalDate.asInstant(): Instant = atStartOfDay(ZoneId.systemDefault()).toInstant()
+
+    /** Remplace la fiche de ce souvenir, partout où le fil la montre. */
+    private fun applyCard(card: TranscriptCard, entryId: String) {
+        changeThread { thread ->
+            thread.copy(
+                messages = thread.messages.map { message ->
+                    val body = message.body
+                    if (body is ChatMessageBody.Transcript && body.card.entryId == entryId) {
+                        message.copy(body = ChatMessageBody.Transcript(card))
+                    } else {
+                        message
+                    }
+                },
+            )
+        }
+    }
+
+    /**
+     * **« Définir comme photo principale de l'étape »** — l'étoile verte
+     * (T270, porté par T321). Le même geste la décroche.
+     */
+    internal fun electStepCover(photo: PhotoAttachment, message: ChatMessage) {
+        val stepId = message.stepId ?: return
+        // ⚠️ Le fil d'avant se garde **avant** de poser l'étoile : pris après,
+        // il rendrait l'étoile au lieu de l'enlever quand l'appel échoue.
+        val before = current.thread?.messages
+        val elected = !photo.isStepCover
+        applyStepCover(if (elected) photo.id else null, stepId)
+        sendElection(before) { transport.electStepCover(stepId, if (elected) photo.id else null) }
+    }
+
+    /** **« Définir comme photo principale du voyage »** — l'étoile lime. */
+    internal fun electTripCover(photo: PhotoAttachment) {
+        val before = current.thread?.messages
+        val elected = !photo.isTripCover
+        applyTripCover(if (elected) photo.id else null)
+        sendElection(before) { transport.electTripCover(if (elected) photo.id else null) }
+    }
+
+    /** L'étoile verte du fil : une par étape, et aucune si [entryId] est nul. */
+    private fun applyStepCover(entryId: String?, stepId: String) {
+        updatePhotos { message, photo ->
+            if (message.stepId != stepId) photo else photo.copy(isStepCover = photo.id == entryId)
+        }
+    }
+
+    /** L'étoile lime : une par voyage. */
+    private fun applyTripCover(entryId: String?) {
+        updatePhotos { _, photo -> photo.copy(isTripCover = photo.id == entryId) }
+    }
+
+    /**
+     * Parcourt les photos du fil et laisse [change] les retoucher. Ne réécrit
+     * que les bulles qui bougent : un état réécrit redessine le fil, et ce
+     * serait tout le fil pour une étoile.
+     */
+    private fun updatePhotos(change: (ChatMessage, PhotoAttachment) -> PhotoAttachment) {
+        changeThread { thread ->
+            val messages = thread.messages.map { message ->
+                val body = message.body
+                if (body !is ChatMessageBody.Photos) return@map message
+                val updated = body.attachments.map { change(message, it) }
+                if (updated == body.attachments) message else message.copy(body = ChatMessageBody.Photos(updated))
+            }
+            if (messages == thread.messages) thread else thread.copy(messages = messages)
+        }
+    }
+
+    /** Envoie une élection, et remet le fil tel qu'il était si elle échoue. */
+    private fun sendElection(before: List<ChatMessage>?, call: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                call()
+                // Le voyage a changé d'image : l'accueil et l'en-tête du fil la
+                // lisent, on relit donc le fil pour les mettre d'accord.
+                load()
+            } catch (cause: Throwable) {
+                if (cause is CancellationException) throw cause
+                if (before != null) changeThread { it.copy(messages = before) }
                 change { copy(errorMessage = describe(cause)) }
             }
         }

@@ -290,6 +290,31 @@ internal class PreviewChatBox : ChatTransport.LocalBox {
         threads[tripId] = thread.copy(messages = messages)
     }
 
+    /** Jumeau de `PreviewChatBox.elect(stepCover:inStep:tripId:)`. */
+    fun elect(stepCover: String?, inStep: String, tripId: String): Unit = synchronized(lock) {
+        updatePhotos(tripId) { message, photo ->
+            if (message.stepId != inStep) photo else photo.copy(isStepCover = photo.id == stepCover)
+        }
+    }
+
+    /** Jumeau de `PreviewChatBox.elect(tripCover:tripId:)`. */
+    fun elect(tripCover: String?, tripId: String): Unit = synchronized(lock) {
+        updatePhotos(tripId) { _, photo -> photo.copy(isTripCover = photo.id == tripCover) }
+    }
+
+    private fun updatePhotos(tripId: String, change: (ChatMessage, PhotoAttachment) -> PhotoAttachment) {
+        val thread = thread(tripId)
+        val messages = thread.messages.map { message ->
+            val body = message.body
+            if (body !is ChatMessageBody.Photos) {
+                message
+            } else {
+                message.copy(body = ChatMessageBody.Photos(body.attachments.map { change(message, it) }))
+            }
+        }
+        threads[tripId] = thread.copy(messages = messages)
+    }
+
     fun clear(tripId: String): Unit = synchronized(lock) {
         val thread = thread(tripId).cleared()
         val now = Instant.now()
@@ -427,6 +452,14 @@ internal fun PreviewApi.sandboxClearChat(tripId: String) {
 
 internal fun PreviewApi.sandboxMoveChatMessage(tripId: String, messageId: String, toStepId: String) {
     chat.move(messageId, toStepId, tripId)
+}
+
+internal fun PreviewApi.sandboxElectStepCover(tripId: String, stepId: String, entryId: String?) {
+    chat.elect(stepCover = entryId, inStep = stepId, tripId = tripId)
+}
+
+internal fun PreviewApi.sandboxElectTripCover(tripId: String, entryId: String?) {
+    chat.elect(tripCover = entryId, tripId = tripId)
 }
 
 // endregion

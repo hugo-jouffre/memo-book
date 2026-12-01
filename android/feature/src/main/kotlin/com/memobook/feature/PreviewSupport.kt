@@ -66,6 +66,8 @@ import com.memobook.feature.chat.PreviewChatBox
 import com.memobook.feature.chat.sandboxChatThread
 import com.memobook.feature.chat.sandboxChatUpdates
 import com.memobook.feature.chat.sandboxClearChat
+import com.memobook.feature.chat.sandboxElectStepCover
+import com.memobook.feature.chat.sandboxElectTripCover
 import com.memobook.feature.chat.sandboxMoveChatMessage
 import com.memobook.feature.chat.sandboxSendChatPhotos
 import com.memobook.feature.chat.sandboxSendChatText
@@ -908,6 +910,12 @@ internal class PreviewApi(
 
     override suspend fun moveChatMessage(tripId: String, messageId: String, toStepId: String) =
         sandboxMoveChatMessage(tripId, messageId, toStepId)
+
+    override suspend fun setStepCoverPhoto(tripId: String, stepId: String, entryId: String?) =
+        sandboxElectStepCover(tripId, stepId, entryId)
+
+    override suspend fun setTripCoverPhoto(tripId: String, entryId: String?) =
+        sandboxElectTripCover(tripId, entryId)
 
     /**
      * Le bac à sable garde l'aperçu : il rend le souvenir tel quel, et la file

@@ -1,3 +1,4 @@
+import compress from "@fastify/compress";
 import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
@@ -90,6 +91,30 @@ export async function buildApp(context: AppContext): Promise<FastifyInstance> {
   // Fastify construit son propre logger de requêtes ; `context.logger` reste le
   // logger applicatif utilisé par les jobs, hors cycle de vie HTTP.
   const app = Fastify({ logger: { level: context.env.LOG_LEVEL } });
+
+  // **Les réponses partent compressées** (T269, 01/12/2026).
+  //
+  // Mesuré sur le plus gros fil réel (« 100 jours de miel », 224 messages) :
+  // l'ouverture rend **200 ko de JSON**, que le serveur met 40 ms à produire.
+  // Le temps n'est donc pas chez nous, il est sur le fil montant : à 1 Mb/s —
+  // une connexion de voyage — 200 ko font 1,6 s, et 3,2 s à 500 kb/s.
+  // Compressés, ces 200 ko tombent à **18 ko**, soit onze fois moins, et le
+  // facteur tient même quand tous les textes sont distincts (vérifié en
+  // remplaçant chaque récit par un texte unique de même longueur).
+  //
+  // ⚠️ **Rien à changer dans les apps** : `URLSession` et OkHttp annoncent
+  // `Accept-Encoding` et décompressent d'eux-mêmes. Le contrat ne bouge pas,
+  // c'est le même JSON.
+  //
+  // ⚠️ **Les médias ne sont pas recompressés** : le plugin suit le type de
+  // contenu, et une photo JPEG ou un vocal AAC n'y gagnerait rien tout en
+  // coûtant du processeur. Le seuil laisse passer les petites réponses en
+  // clair, où l'en-tête coûterait plus que le gain.
+  await app.register(compress, {
+    global: true,
+    encodings: ["gzip", "deflate"],
+    threshold: 1024,
+  });
 
   await app.register(multipart, {
     limits: { fileSize: 25 * 1024 * 1024, files: 1 },

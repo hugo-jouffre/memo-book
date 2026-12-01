@@ -182,7 +182,7 @@ régénérer avec elle (deux tests le vérifient).
 | `NewNotebookSheet` et son second temps `JoinTripStep` (Polarsteps reste « à venir ») | ✅ |
 | `TripCreationView` : six étapes, création hors ligne, code d'accès, invitation par la feuille de partage | ✅ |
 | `TripHomeView` : en-tête, étapes, validation, suppression d'étape | ✅ |
-| `ChatView` : texte, vocal, photos, suggestions, appels à l'action, lecture à voix haute, photo plein écran, contexte du voyage, fil hors ligne | ✅ — **sauf le menu d'un appui long** sur une bulle (T270, T288), voir plus bas |
+| `ChatView` : texte, vocal, photos, suggestions, appels à l'action, lecture à voix haute, photo plein écran, contexte du voyage, fil hors ligne | ✅ — **le menu d'un appui long** est arrivé le 30/11 (T321), voir plus bas |
 | `RecordingSheet` : forme d'onde, pause, crédit du jour (30 s, 5 s, zéro) — **forme d'onde seule**, sans transcription en direct (voir les risques) | ✅ |
 | `RecordingOutbox`, `PendingRecordingStore`, `PendingTripStore`, vidés aussi app fermée par WorkManager | ✅ |
 | `PhotoFlow` : sélecteur de photos du système (sans permission), appareil photo | ✅ |
@@ -370,11 +370,12 @@ lui-même appartient à Android : les tests de la JVM ne couvrent que
 l'arithmétique. À refaire comme le 26/11 côté iOS, une photo réelle passée
 dans le vrai `PhotoFlow`.
 
-### Ce qui n'est pas porté non plus — l'appui long sur une bulle
+### L'appui long sur une bulle — porté le 30/11/2026
 
 > **C'est T321** (ouvert le 29/11/2026). Il porte T270 et T288 ensemble.
-> **Première tranche faite le 30/11/2026** : déplacer et supprimer, de la
-> route au modèle. Le menu lui-même, non — voir le blocage ci-dessous.
+> **Fini le 30/11/2026**, en quatre tranches : déplacer et supprimer de la
+> route au modèle, l'hôte — la feuille, le partage, la confirmation, le rotor
+> —, les deux étoiles, puis les quatre gestes d'une fiche.
 
 ⚠️ **Le menu d'un appui long dans la conversation manque en entier**
 (constaté le 26/11/2026). `ChatView` est marqué ✅ plus haut, et il l'est pour
@@ -383,8 +384,8 @@ tous les gestes que T270 a posés sur iOS :
 
 | iOS (`ChatMessageMenu.swift`) | Android |
 |---|---|
-| T270 (19/11) : copier, partager, « déplacer dans une autre étape », les deux étoiles de photo principale, supprimer (avec confirmation) | absent — rien ne réagit à l'appui long |
-| T288 (26/11) : les cinq gestes d'une fiche de MEMO — ré-analyser, modifier à la main, changer les dates, changer le nom du lieu, supprimer | **sans support** : il n'y a pas de menu où les poser |
+| T270 (19/11) : copier, partager, « déplacer dans une autre étape », les deux étoiles de photo principale, supprimer (avec confirmation) | ✅ **le 30/11**, en entier |
+| T288 (26/11) : les cinq gestes d'une fiche de MEMO — ré-analyser, modifier à la main, changer les dates, changer le nom du lieu, supprimer | ✅ **le 30/11**, en entier |
 
 Ce que T288 a quand même porté, parce que ça ne dépend d'aucun menu :
 `EntryEdit.livedDays` / `EntryEdit.place` (le contrat d'envoi, testé cas pour
@@ -405,19 +406,80 @@ bac à sable, `deleteMemory` et `moveMessage` sur le transport, puis `memories`,
 `canDelete`, `canMove`, `destinations`, `move` et `delete` sur le modèle. Douze
 cas portés de `ChatMessageMenuTests.swift`, cas pour cas.
 
-🔴 **Et voici le vrai blocage, qui n'est pas un portage mais une décision.** Sur
-iOS, le menu d'appui long est celui du **système** : l'aperçu de la bulle qui se
-soulève, le flou derrière, le placement selon la place. Android n'a aucun
-équivalent qui tienne la règle « **pas de Material** » du design system — un
-`DropdownMenu` en est un. Le menu doit donc être **dessiné** : c'est un
-composant `Brand…` de plus, et son dessin appartient à Hugo. Tant qu'il
-n'existe pas, les gestes posés le 30/11 n'ont pas d'endroit où s'offrir.
+**Seconde tranche faite le 30/11 : l'hôte.** Sur iOS, le menu d'appui long est
+celui du **système** : l'aperçu de la bulle qui se soulève, le flou derrière,
+le placement selon la place. Android n'a aucun équivalent qui tienne la règle
+« **pas de Material** » du design system — un `DropdownMenu` en est un. Le menu
+est donc **dessiné**, et Hugo a tranché sa forme le 30/11 : **une feuille par
+le bas**, une `BrandSheet` et des `BrandRowGroup`, plutôt qu'un panneau collé à
+la bulle. Les deux composants existent déjà, ils tiennent à toutes les tailles
+de texte, et TalkBack les lit sans rien ajouter ; imiter le menu d'iOS aurait
+demandé un nouveau composant de marque — placement près des bords,
+débordement en texte très gros — pour une convention qui n'est pas celle d'ici.
 
-Restent ensuite : les deux étoiles (deux routes à ajouter), les quatre gestes de
-fiche de T288 avec leurs deux feuilles (`ChatFactsSheets.swift`), la feuille de
-partage du système, la confirmation de suppression, et le rotor d'actions de
-TalkBack. **C'est T321**, et il porte T270 et T288 ensemble : les séparer ferait
-écrire deux fois le même menu.
+⚠️ **C'est le seul endroit où les deux apps ne se ressemblent pas**, et c'est
+écrit à l'endroit où ça diffère (`ChatMessageMenu.kt`).
+
+Ce que la tranche pose : l'appui long sur la bulle (et non sur la rangée, dont
+les deux commandes ont déjà leur geste), la feuille et ses lignes, « déplacer »
+en **second temps de la même feuille** — une feuille ne s'empile pas —, la
+confirmation de suppression en `BrandAlert`, la feuille de partage du système
+(`ACTION_SEND`, les photos prêtées par le `FileProvider` depuis
+`cache/chat-photos/`), et le **rotor d'actions de TalkBack**, où « déplacer »
+se défait en une action par étape d'arrivée.
+
+⚠️ **Une règle, trois lecteurs.** `ChatMessageMenu.gestures(…)` rend la liste
+des gestes ; la feuille la dessine, le rotor la lit, les tests la vérifient. Sur
+iOS la même règle vit dans le `body` de la vue et ne se teste pas sans écran :
+c'est une divergence assumée, et le seul moyen d'avoir des tests ici.
+
+**Troisième tranche faite le 30/11 : les deux étoiles.** Elles traversaient
+cinq couches, pas deux routes : `PhotoAttachment` n'avait ni `isStepCover` ni
+`isTripCover` dans `:core`, donc le fil ne savait même pas qu'une photo en
+portait une. Posés : les deux drapeaux et leur décodage (absents d'un serveur
+d'avant T270 valent « aucune étoile », ce qui est la vérité de ce serveur-là),
+`setStepCoverPhoto` et `setTripCoverPhoto` dans `:networking`, les deux champs
+du transport, le double du bac à sable, `electStepCover` / `electTripCover` sur
+le modèle, les deux lignes du menu, et les pastilles sur les vignettes
+(`ChatCoverStars.kt`).
+
+⚠️ **L'étoile se pose avant la réponse, et se reprend si le serveur refuse.**
+Le fil d'avant se garde **avant** de la poser : pris après, il rendrait
+l'étoile au lieu de l'enlever quand l'appel échoue.
+
+⚠️ **Le plein écran porte le geste pour les bulles à plusieurs photos**, comme
+sur iOS : sur une bulle qui en porte quatre, « cette photo » ne veut rien dire.
+`ChatPhotoViewing` a donc gagné l'identifiant de sa bulle, sans quoi le
+visionneur ne pouvait ni relire la photo **vivante** ni connaître son étape.
+
+⚠️ **L'étoile de la marque est un contour, et il n'en existe pas de pleine** —
+iOS bascule là-bas entre les SF Symbols `star` et `star.fill`. Ici c'est le
+rond du bouton qui le dit : vert quand la photo porte déjà une étoile, encre
+translucide sinon.
+
+**Quatrième tranche faite le 30/11 : les quatre gestes d'une fiche** (T288) —
+ré-analyser, modifier à la main, changer les dates, changer le nom du lieu —
+et leurs deux feuilles (`ChatFactsSheets.kt`). Les routes existaient déjà
+(`updateEntry` et `retryRedaction`), et `EntryEdit.livedDays` / `.place` aussi
+depuis T288 : il manquait les trois champs du transport, l'état `editedFacts`
+et les cinq gestes du modèle, les deux feuilles, et les quatre lignes en tête
+du menu.
+
+⚠️ **La correction se pose avant la réponse et se reprend si le serveur
+refuse**, comme les étoiles. Le serveur l'écrit **à côté** de ce que la
+rédaction avait compris, puis la remonte sur l'étape — c'est l'étape que la
+fiche affiche, d'où la relecture du fil après chaque enregistrement.
+
+⚠️ **Les deux liens « revenir aux dates déduites » et « revenir au lieu
+deviné » ne paraissent que là où une main est passée** : ailleurs ils ne
+feraient rien, et un geste sans effet se lit comme une panne.
+
+⚠️ **Le champ de date rend un `LocalDate`, pas un instant**, là où iOS
+manipule des `Date` : c'est le jour **lu à l'écran** qui part au serveur, et le
+modèle le pose au début de la journée dans le fuseau de l'appareil pour la
+fiche, qui garde des `Instant`.
+
+**T321 est fini.**
 
 ### Ce qui ne se porte pas
 
@@ -428,6 +490,42 @@ TalkBack. **C'est T321**, et il porte T270 et T288 ensemble : les séparer ferai
 - Ce qui est « à venir » sur iOS l'est aussi sur Android, au même endroit :
   l'import Polarsteps, le Tricount, les six connecteurs, l'ouverture d'un carnet
   de la galerie.
+
+## Compiler Android depuis une session cloud
+
+**Le conteneur d'une session cloud n'a ni SDK Android ni accès au dépôt Maven
+de Google**, donc Gradle n'y compilait rien : chaque ticket Android partait à
+la CI sans avoir été compilé une fois. Réglé le 30/11/2026, en deux pièces
+posées sur l'environnement cloud **memo-book** (personnel, pour ce dépôt) :
+
+1. **`dl.google.com` est autorisé** sur son réseau. C'est le seul hôte qui
+   manquait : `maven.google.com` redirige vers lui, et Maven Central comme le
+   portail de plugins Gradle passaient déjà.
+2. **Un script de démarrage** installe le SDK dans `/opt/android-sdk` —
+   `cmdline-tools`, `platform-tools`, `platforms;android-37.0`,
+   `build-tools;37.0.0` — et écrit `android/local.properties`. Il ne refait
+   rien si le SDK est déjà là.
+
+⚠️ **`compileSdk = 37` se sert du paquet `platforms;android-37.0`**, avec sa
+version mineure : `platforms;android-37` n'existe pas, et `sdkmanager` répond
+« Failed to find package » sans autre explication.
+
+⚠️ **Le conteneur démarre en locale POSIX**, et Roborazzi y échoue sur les
+noms de fichiers accentués de ses captures (« Failed to create MD5 hash for
+file: …Bandeau_de_limite_?_ses_trois_?tats… »). Ce n'est pas une régression
+des images : `LANG` et `LC_ALL` sont posés à `C.UTF-8` sur l'environnement, et
+en attendant qu'une session reparte dessus, préfixer la commande
+(`LC_ALL=C.UTF-8 ./gradlew …`).
+
+La ligne de la CI tourne alors en entier dans le conteneur :
+
+```bash
+LC_ALL=C.UTF-8 ./gradlew assembleDebug assembleRelease testDebugUnitTest \
+  :core:test :tools:test lintDebug :design:verifyRoborazziDebug
+```
+
+Ce qui reste hors de portée : **l'émulateur**. Un écran Android se regarde
+toujours sur la machine de Hugo.
 
 ## Les décisions
 
