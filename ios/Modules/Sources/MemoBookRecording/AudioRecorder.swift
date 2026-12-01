@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import MemoBookCore
 import Observation
 
 /// Un vocal terminé, prêt à partir vers l'API.
@@ -92,6 +93,15 @@ public final class AudioRecorder {
     private var meterTask: Task<Void, Never>?
     private var fileURL: URL?
 
+    /// **Ce qui a suspendu la capture**, quand elle l'est : le voyageur ou le
+    /// système (T323). C'est ce qui permet de ne pas reprendre tout seul un
+    /// vocal que le voyageur avait mis en pause — voir
+    /// ``RecordingInterruption``.
+    private var pauseCause: RecordingInterruption.PauseCause?
+
+    /// L'écoute des interruptions du système, vivante tant qu'un vocal l'est.
+    private var interruptions: Task<Void, Never>?
+
     /// AAC dans un conteneur MPEG-4 : lu tel quel par l'API de transcription,
     /// et bien plus léger qu'un WAV pour l'upload en itinérance.
     private static let settings: [String: Any] = [
@@ -131,8 +141,91 @@ public final class AudioRecorder {
         openedAt = .now
         isRecording = true
         isPaused = false
+        pauseCause = nil
         elapsed = 0
         startMetering()
+        listenForInterruptions()
+    }
+
+    /// **Un appel, Siri, une autre app qui prend le micro** (T323).
+    ///
+    /// Personne n'écoutait : en premier plan la barre cessait simplement
+    /// d'avancer, et on finissait par s'en apercevoir. En arrière-plan, non —
+    /// et c'est tout l'objet de T323. La règle de ce qu'on en fait est dans
+    /// ``RecordingInterruption``, où elle se teste sans micro.
+    private func listenForInterruptions() {
+        interruptions?.cancel()
+        interruptions = Task { [weak self] in
+            for await event in Self.interruptionEvents() {
+                self?.handle(event)
+            }
+        }
+    }
+
+    /// Les interruptions du système, réduites à ce que la règle comprend.
+    ///
+    /// ⚠️ **La traduction se fait ici, hors de l'acteur.** `Notification`
+    /// n'est pas `Sendable` : la faire voyager jusqu'au `MainActor` ne passe
+    /// pas la concurrence stricte de Swift 6. Seule ``RecordingInterruption``
+    /// `.Event`, qui l'est, traverse.
+    private nonisolated static func interruptionEvents() -> AsyncStream<RecordingInterruption.Event> {
+        AsyncStream { continuation in
+            // `nonisolated(unsafe)` : le jeton d'observation n'est pas
+            // `Sendable`, et il ne sert qu'à le retirer. Rien ne le lit
+            // ailleurs.
+            nonisolated(unsafe) let observer = NotificationCenter.default.addObserver(
+                forName: AVAudioSession.interruptionNotification,
+                object: nil,
+                queue: nil
+            ) { notification in
+                if let event = event(of: notification) { continuation.yield(event) }
+            }
+            continuation.onTermination = { _ in
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
+    }
+
+    /// Ce que dit la notification d'iOS, dans les termes de la règle.
+    private nonisolated static func event(of notification: Notification) -> RecordingInterruption.Event? {
+        guard
+            let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+            let type = AVAudioSession.InterruptionType(rawValue: raw)
+        else { return nil }
+
+        switch type {
+        case .began:
+            return .began
+        case .ended:
+            let options = (notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map(
+                AVAudioSession.InterruptionOptions.init(rawValue:)
+            )
+            return .ended(shouldResume: options?.contains(.shouldResume) ?? false)
+        @unknown default:
+            return nil
+        }
+    }
+
+    private func handle(_ event: RecordingInterruption.Event) {
+        guard isRecording else { return }
+
+        switch RecordingInterruption.decide(event, pausedBy: pauseCause) {
+        case .suspend:
+            // iOS a **déjà** arrêté la capture : on ne fait que l'inscrire,
+            // pour que l'écran cesse de prétendre qu'on enregistre.
+            refreshElapsed()
+            stopMetering()
+            isPaused = true
+            pauseCause = .interruption
+            level = 0
+        case .resume:
+            // La session a été désactivée sous nos pieds : la rouvrir avant
+            // de reprendre, sinon `record()` échoue sans rien dire.
+            try? AVAudioSession.sharedInstance().setActive(true)
+            resume()
+        case .stayPaused:
+            break
+        }
     }
 
     /// Suspend la capture sans rien perdre : le fichier reste ouvert et
@@ -147,6 +240,7 @@ public final class AudioRecorder {
         recorder?.pause()
         stopMetering()
         isPaused = true
+        pauseCause = .traveller
         // Le niveau retombe : une waveform figée à mi-hauteur laisserait croire
         // que le micro entend encore quelque chose.
         level = 0
@@ -157,6 +251,7 @@ public final class AudioRecorder {
 
         recorder?.record()
         isPaused = false
+        pauseCause = nil
         startMetering()
     }
 
@@ -195,6 +290,9 @@ public final class AudioRecorder {
         self.openedAt = nil
         isRecording = false
         isPaused = false
+        pauseCause = nil
+        interruptions?.cancel()
+        interruptions = nil
         level = 0
 
         // La session est relâchée pour rendre la main aux autres apps audio ;
@@ -228,6 +326,9 @@ public final class AudioRecorder {
         openedAt = nil
         isRecording = false
         isPaused = false
+        pauseCause = nil
+        interruptions?.cancel()
+        interruptions = nil
         level = 0
         elapsed = 0
         // Comme ``stop()`` : la session rendue, et la musique des autres apps
