@@ -570,7 +570,7 @@ export function planNotifications(
         `${trip.id}:${lastActivity}:${rank}`,
         trip.id,
         NOTIFICATION_LINKS.chat(trip.id),
-        writingReminderText({ trip, prompt: trip.prompt, hasStories: trip.storyCount > 0 }),
+        writingReminderText({ trip, prompt: trip.prompt, hasStories: trip.storyCount > 0, rank }),
       ),
     );
   }

@@ -39,11 +39,6 @@ export function dayOf(date: LocalDate): string {
   return dayFormatter.format(new Date(`${date}T00:00:00Z`)).replace(/^1 /, "1er ");
 }
 
-/** « Rome », sinon le nom du voyage — « Notre tour du monde ». */
-function placeOf(trip: { city: string | null; title: string }): string {
-  return trip.city?.trim() || trip.title.trim();
-}
-
 /**
  * « à Rome » — mais « pour Notre tour du monde » quand on n'a qu'un titre :
  * « à Notre tour du monde » ne se dit pas.
@@ -155,18 +150,89 @@ export function writingReminderText(input: {
   trip: { city: string | null; currentPlace?: string | null; title: string };
   prompt: string | null;
   hasStories: boolean;
+  /**
+   * **La combientième relance de ce silence** (T325) : 1, 2 ou 3 — le
+   * planificateur la calcule déjà (`rank`), et n'en envoie pas plus de trois.
+   */
+  rank?: number;
 }): NotificationText {
   const trip = { title: input.trip.title, city: input.trip.currentPlace?.trim() || input.trip.city };
-  const place = placeOf(trip);
+  const variants = input.hasStories ? SILENCE_AFTER_STORIES : SILENCE_BEFORE_FIRST;
+  // Hors bornes — un rang que le planificateur n'enverra pas — on retombe sur
+  // la première : c'est celle qui ne suppose rien.
+  const variant = variants[Math.min(Math.max(input.rank ?? 1, 1), variants.length) - 1] ?? variants[0];
   return {
-    title: input.hasStories ? `Et la suite, ${atPlace(trip)} ?` : `Ton carnet ${atPlace(trip)} t’attend`,
-    body:
-      input.prompt?.trim() ||
-      (input.hasStories
-        ? `Raconte à MEMO ce que tu as vécu depuis : un vocal de deux minutes suffit pour ne rien oublier de ${place}.`
-        : "Raconte à MEMO ta première journée : un vocal de deux minutes, et ton carnet commence."),
+    title: variant.title(atPlace(trip)),
+    body: input.prompt?.trim() || variant.body,
   };
 }
+
+/**
+ * **Les trois relances d'un même silence** (T325, Hugo, 08/11/2026 — « ajouter
+ * plus de variantes […] et il faut vraiment éviter de se répéter entre le
+ * titre et la description »).
+ *
+ * ⚠️ **Le lieu est dans le titre, jamais dans le texte.** C'est lui qui dit
+ * de quel voyage on parle sur un écran verrouillé ; le redire dessous ne
+ * donne rien de plus, et c'était le reproche — « ton carnet **à Rome**
+ * t'attend / … pour ne rien oublier de **Rome** ».
+ *
+ * ⚠️ **Trois, et pas plus** : `MAX_REMINDERS_PER_SILENCE` en autorise trois au
+ * rythme soutenu, une au modéré, aucune au léger. Une quatrième variante ne
+ * serait jamais lue.
+ *
+ * ⚠️ **Le rang porte le ton, et non le hasard.** La première invite, la
+ * deuxième dit ce qu'on perd à attendre, la troisième rappelle que quelques
+ * phrases suffisent. Un tirage au sort se répéterait un jour sur trois et ne
+ * suivrait aucun flow. En revanche, deux silences successifs rouvrent sur la
+ * même phrase : entre les deux, le voyageur a raconté, et c'est un début de
+ * conversation, pas une répétition.
+ *
+ * ⚠️ **Chaque titre doit se lire dans les deux formes** qu'`atPlace` rend :
+ * « à Rome » quand la ville est connue, « « Notre tour du monde » » sinon.
+ * « Il manque une voix à Rome » se dit, « Il manque une voix « Notre tour du
+ * monde » » non — d'où des tournures qui acceptent les deux.
+ *
+ * ⚠️ **La relance du voyage passe devant** (`memos.prompt`) quand elle
+ * existe : elle est écrite à partir de ce qui a déjà été raconté, donc plus
+ * juste que n'importe laquelle de ces phrases.
+ */
+interface ReminderVariant {
+  title: (place: string) => string;
+  body: string;
+}
+
+type ReminderVariants = readonly [ReminderVariant, ...ReminderVariant[]];
+
+const SILENCE_AFTER_STORIES: ReminderVariants = [
+  {
+    title: (place) => `Et la suite, ${place} ?`,
+    body: "Un vocal de deux minutes, et ta journée est dans ton carnet.",
+  },
+  {
+    title: (place) => `Ton carnet ${place} attend la suite`,
+    body: "Ce qui t’a marqué s’oublie vite. Raconte-le à MEMO pendant que c’est frais.",
+  },
+  {
+    title: (place) => `On reprend ${place} ?`,
+    body: "Quelques phrases suffisent à renouer le fil. MEMO écrit le reste.",
+  },
+];
+
+const SILENCE_BEFORE_FIRST: ReminderVariants = [
+  {
+    title: (place) => `Ton carnet ${place} t’attend`,
+    body: "Raconte ta première journée à MEMO : deux minutes, et il commence.",
+  },
+  {
+    title: (place) => `Rien encore dans ton carnet ${place}`,
+    body: "Le premier vocal est le plus difficile. Dis simplement ce que tu as fait aujourd’hui.",
+  },
+  {
+    title: (place) => `Et si on commençait ton carnet ${place} ?`,
+    body: "Un seul vocal, et il y a déjà quelque chose à imprimer.",
+  },
+];
 
 /** **Carnet terminé mais pas commandé** — quelques jours après la fin. */
 export function unorderedBookText(trip: { city: string | null; title: string }): NotificationText {
