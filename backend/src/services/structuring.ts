@@ -18,6 +18,41 @@ import {
 } from "./payloadValidator.js";
 import { describeTripContext, introTextFor, introTitleFor, type TripContext } from "./tripContext.js";
 
+/**
+ * 🔴 **Les passes de ce fichier ne travaillent pas toutes de la même façon, et
+ * ça a déjà coûté une fonctionnalité entière.**
+ *
+ * Deux familles se partagent le payload du carnet, et rien ne les distingue à
+ * la lecture d'un appel :
+ *
+ * | Famille | Passes | Ce qu'elle rend |
+ * |---|---|---|
+ * | **elle mute sur place** | ``withBestPhotosFirst`` (via ``choisirLesMontrees``), ``withToldWeatherOnly``, ``withToldQuizzesOnly`` | le **même** objet, modifié |
+ * | **elle recopie** | ``ouvrirLesChapitresSurUneCarte``, ``completerEtapesImpaires``, ``premiereEtapeAGauche``, ``expandMaps`` (`mapSvg.ts`) | un **nouveau** payload, dont certaines pages sont des copies à plat |
+ *
+ * **D'où la règle, et elle n'a qu'une ligne : une passe qui mute doit tourner
+ * sur le payload qui part au rendu.** Pas sur celui d'avant.
+ *
+ * Ce qui arrive quand on l'oublie a été trouvé le 02/12/2026 en posant T322 :
+ * `ouvrirLesChapitresSurUneCarte` recopie à plat (`{...day, map}`) les pages
+ * qui reçoivent une carte — la première de chaque chapitre —, et
+ * `withBestPhotosFirst` remplace `day["photos"]`. Appliqué au payload d'avant
+ * les cartes, son travail n'atteignait pas ces copies. **Le classement des
+ * photos de T265 — beauté, netteté, pertinence — était donc jeté sans un bruit
+ * sur la page d'ouverture de chaque chapitre, et c'est celle qui porte la plus
+ * belle photo de l'étape.**
+ *
+ * ⚠️ **Rien ne l'avait signalé**, et rien ne l'aurait signalé : les deux
+ * payloads sont valides, le PDF sort, les pages sont pleines. Seule la
+ * **meilleure** photo manque. `structuringCartes.test.ts` fige maintenant la
+ * raison de la copie ; c'est le plus près qu'un test puisse venir d'un ordre
+ * d'appels qui vit dans le job.
+ *
+ * Un audit du 02/12 a vérifié le reste de la chaîne : `expandMaps` recopie
+ * aussi, mais rien ne mute après elle, et `premiereEtapeAGauche` ne recopie
+ * que l'enveloppe. Le défaut était seul de son espèce — pour l'instant.
+ */
+
 /** Une entrée du carnet telle que la voit l'étape de structuration. */
 export interface StructuringEntry {
   kind: "audio" | "text" | "photo";
