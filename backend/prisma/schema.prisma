@@ -1429,6 +1429,47 @@ model Entry {
   photoBeauty   Int?
   photoExposure Float?
 
+  /// **Est-ce que cette photo illustre ce récit ?**, de 0 à 100 (T322,
+  /// 02/12/2026).
+  ///
+  /// La beauté ci-dessus ne dépend que de la photo, donc elle se note une fois
+  /// pour toutes. La pertinence dépend du **couple** : la même photo de port
+  /// vaut 90 sous un récit d'embarquement et 20 sous une soirée en ville. Elle
+  /// était donc recalculée à chaque composition et jetée — et un carnet se
+  /// recomposant 33 fois en production, on payait 33 fois un jugement qui ne
+  /// change presque jamais : **1,69 $ au lieu de 6 ¢** sur « 100 jours de
+  /// miel ».
+  ///
+  /// 🔴 **Cette note ne vaut rien sans ``photoRelevanceKey``**, et c'est tout
+  /// l'intérêt de la paire. Lire l'une sans vérifier l'autre, ce serait
+  /// garder l'avis rendu sur un récit que le voyageur a corrigé depuis : une
+  /// photo mal choisie que plus rien ne signale.
+  ///
+  /// `null` veut dire **pas encore jugée** sous la clé courante. La photo ne
+  /// passe pas derrière les autres pour autant : elle se range sur sa beauté
+  /// et sa netteté, comme avant le 23/11/2026.
+  photoRelevance Int?
+
+  /// **Le récit contre lequel ``photoRelevance`` a été rendue**, en empreinte
+  /// (T322, 02/12/2026).
+  ///
+  /// ⚠️ **Ce n'est pas l'empreinte du texte de la page composée**, et c'est le
+  /// cœur du ticket. Le metteur en page redécoupe le récit à chaque
+  /// composition : une note gardée sous cette clé-là n'aurait jamais été
+  /// relue. L'empreinte porte donc sur le texte des **souvenirs de l'étape**,
+  /// qui ne bouge pas d'une composition à l'autre, et presque pas dans le
+  /// temps — 2 corrections à la main sur 45 souvenirs en production, soit
+  /// 4,4 %.
+  ///
+  /// Elle suit l'étape **où la composition pose la photo**, pas celle de son
+  /// souvenir : une photo déplacée d'une étape à l'autre par le metteur en
+  /// page change donc d'empreinte, et se fait rejuger contre le récit qui est
+  /// désormais le sien.
+  ///
+  /// Voir `services/photoRelevanceKey.ts`, qui la calcule et n'a aucune
+  /// dépendance.
+  photoRelevanceKey String?
+
   /// Où poser le scotch, et où recadrer. Sans ces champs, le gabarit retombe
   /// sur un centrage neutre et un scotch en haut à gauche : jamais une erreur,
   /// seulement un rendu moins fin.

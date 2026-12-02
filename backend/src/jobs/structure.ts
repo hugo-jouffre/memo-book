@@ -19,6 +19,7 @@ import { refreshTripFactsQuietly } from "../services/tripFacts.js";
 import { renderablePhotoUrl } from "../services/renderPhotos.js";
 import { settlePhotoBeauty } from "../services/photoBeautyPass.js";
 import { noterLaPertinence, type PhotoSource } from "../services/photoRelevancePass.js";
+import { recitsParEtape } from "../services/photoRelevanceKey.js";
 import { photoStickersOf, settlePhotoStickers } from "../services/photoStickers.js";
 import { JOB_NAMES } from "./queue.js";
 import { finalTextOf } from "./redact.js";
@@ -221,7 +222,9 @@ export async function structureRender(
             // **L'étape à laquelle le souvenir appartient** (T267) : son lieu
             // est le repli de l'en-tête quand le vocal n'en dit pas. Ce n'est
             // pas une déduction, c'est le lieu de cette étape-là.
-            step: { select: { placeName: true, destinationName: true, livedFromDay: true } },
+            // `id` depuis T322 : c'est l'étape **où la composition pose la
+            // photo** qui décide contre quel récit sa pertinence a été jugée.
+            step: { select: { id: true, placeName: true, destinationName: true, livedFromDay: true } },
             /**
              * **Qui raconte ce souvenir** (T317) : le compte qui a envoyé le
              * vocal, c'est-à-dire la première bulle de voyageur qui porte ce
@@ -246,7 +249,9 @@ export async function structureRender(
         // ⚠️ `orderBy` explicite : le pays de chaque étape sert à ouvrir les
         // chapitres sur leur carte (T284), et l'ordre fait alors foi.
         steps: {
-          select: { destinationCountryCode: true, transport: true },
+          // `id` depuis T322 : l'ordre des étapes aligne leurs récits sur les
+          // groupes de pages que la composition rend (`groupSteps`).
+          select: { id: true, destinationCountryCode: true, transport: true },
           orderBy: { number: "asc" },
         },
         coverPhotos: { select: { id: true, storageKey: true }, orderBy: { createdAt: "asc" } },
@@ -419,10 +424,11 @@ export async function structureRender(
     // page ne dessine pas toutes les photos. Une étape dont tout tient n'a
     // aucun choix à faire, et la faire juger serait payer pour rien.
     //
-    // Contrairement à la beauté, cette note ne se garde pas : elle dépend du
-    // couple photo-texte, et le texte change. Elle se refait donc à chaque
-    // composition — d'où le soin à n'en demander que le strict nécessaire
-    // (`docs/modeles-ia.md` § 2).
+    // **La note se garde depuis T322** (02/12/2026), sous l'empreinte du récit
+    // contre lequel elle a été rendue. Elle était refaite à chaque
+    // composition et jetée : 33 compositions en production, donc 33 fois un
+    // jugement qui ne change presque jamais — 1,69 $ au lieu de 6 ¢ sur
+    // « 100 jours de miel » (`docs/modeles-ia.md` § 2).
     const sourcesDesPhotos = new Map<string, PhotoSource>();
     for (const entry of memo.entries) {
       const url = adresseDeLaPhoto.get(entry.id);
@@ -435,14 +441,39 @@ export async function structureRender(
         });
       }
     }
-    const joursComposes = (compose as unknown as { days?: unknown }).days;
+    // **Le récit de chaque étape**, dans l'ordre du carnet : c'est lui qui
+    // sert de clé à la note gardée, et non le texte de la page composée, que
+    // le metteur en page redécoupe à chaque fois. Voir
+    // `services/photoRelevanceKey.ts`, qui porte l'argument.
+    const recitsDesEtapes = recitsParEtape(
+      memo.steps.map((step) => step.id),
+      memo.entries.map((entry) => ({
+        stepId: entry.step?.id ?? null,
+        kind: entry.kind,
+        // Le même texte définitif que celui qui part à la composition.
+        texte: finalTextOf(entry),
+        titre: entry.suggestedTitle,
+      })),
+    );
+
+    // 🔴 **Sur `avecCartes`, et non sur `compose`** (trouvé le 02/12/2026 en
+    // posant T322). `ouvrirLesChapitresSurUneCarte` rend un nouveau payload et
+    // **recopie à plat** les pages qui reçoivent une carte — la première de
+    // chaque chapitre. Or `withBestPhotosFirst` remplace `day["photos"]` :
+    // appliqué à `compose`, son travail n'atteignait pas ces copies, et c'est
+    // `avecCartes` qui part au rendu. Le classement des photos de chaque page
+    // d'ouverture était donc **jeté sans un bruit** — y compris celui que la
+    // pertinence venait de payer. `services/structuringCartes.test.ts` fige la
+    // raison.
+    const joursComposes = (avecCartes as unknown as { days?: unknown }).days;
     if (Array.isArray(joursComposes)) {
       const pertinence = await noterLaPertinence(
         context,
         joursComposes as Record<string, unknown>[],
         sourcesDesPhotos,
+        recitsDesEtapes,
       );
-      if (pertinence.size > 0) withBestPhotosFirst(compose, structuringEntries, pertinence);
+      if (pertinence.size > 0) withBestPhotosFirst(avecCartes, structuringEntries, pertinence);
     }
 
     const payload = premiereEtapeAGauche(

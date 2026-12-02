@@ -68,3 +68,42 @@ describe("ouvrir un chapitre sur la carte de son pays", () => {
     expect(ouvrirLesChapitresSurUneCarte({ days: [] }, ["JP"], "JP")).toEqual({ days: [] });
   });
 });
+
+/**
+ * 🔴 **La page d'ouverture d'un chapitre est une copie, et c'est un piège**
+ * (trouvé le 02/12/2026 en posant T322).
+ *
+ * `ouvrirLesChapitresSurUneCarte` rend un **nouveau** payload, et recopie à
+ * plat (`{...day, map}`) les seules pages qui reçoivent une carte. Toute passe
+ * qui remplace un champ de la page d'origine après coup — c'est ce que fait
+ * `withBestPhotosFirst` avec `day["photos"]` — n'atteint donc plus la copie,
+ * et son travail est jeté sans un bruit.
+ *
+ * Ce test fige la raison. Le job, lui, réordonne maintenant les photos du
+ * payload **qui continue**, et non de celui d'avant les cartes.
+ */
+describe("ce que la copie des pages d'ouverture implique", () => {
+  it("ne voit pas un champ remplacé sur la page d'origine", () => {
+    const origine = { id: "j1", day_intro: { day_number: "1" }, photos: ["a.jpg", "b.jpg"] };
+    const avecCartes = ouvrirLesChapitresSurUneCarte({ days: [origine] }, ["FR"], "FR");
+
+    // La page d'ouverture a bien reçu sa carte, donc elle a été recopiée.
+    const copie = (avecCartes["days"] as Record<string, unknown>[])[0]!;
+    expect(copie["map"]).toEqual({ regions: ["FR"] });
+    expect(copie).not.toBe(origine);
+
+    // Et c'est là que ça se joue : remplacer le champ sur l'origine ne
+    // l'atteint pas.
+    origine.photos = ["b.jpg", "a.jpg"];
+    expect(copie["photos"]).toEqual(["a.jpg", "b.jpg"]);
+  });
+
+  /** Une page sans carte, elle, n'est pas recopiée : les deux la partagent. */
+  it("partage les pages qui n'ont pas reçu de carte", () => {
+    const ouverture = { id: "j1", day_intro: { day_number: "1" } };
+    const suite = { id: "j2", photos: ["a.jpg"] };
+    const avecCartes = ouvrirLesChapitresSurUneCarte({ days: [ouverture, suite] }, ["FR"], "FR");
+
+    expect((avecCartes["days"] as Record<string, unknown>[])[1]).toBe(suite);
+  });
+});
