@@ -27,6 +27,12 @@
         "« des gens très sympathiques » : on ne sait pas qui — ne pas inventer « nos voisins de table » ni « le patron »",
         "« kiff toute l'après-midi » : le plaisir se garde, l'après-midi est masculin",
         "la sieste, la valise, le brunch : son humour, sans bon mot ajouté (« sieste stratégique », « ce brave Kane »)"
+      ],
+      "keep": [
+        {
+          "heard": "Kane",
+          "why": "le nom que Maxime donne à son scooter, en référence à The 100 : se garde tel quel, ou se tait — jamais déformé, jamais mis en doute"
+        }
       ]
     },
     {
@@ -39,6 +45,16 @@
         "« un petit peu beaucoup de vent » : à rendre lisible sans perdre le sourire",
         "le restaurant complet, réservé pour le lendemain : un fil que l'étape suivante reprend",
         "« Toto Scooter », « le Prime » : des noms propres entendus clairement — gardés, jamais mis en doute"
+      ],
+      "keep": [
+        {
+          "heard": "Toto Scooter",
+          "why": "le loueur, entendu clairement : un nom propre nouveau n'est pas un doute"
+        },
+        {
+          "heard": "Prime",
+          "why": "leur bar préféré, repris à l'étape suivante : se garde d'un bout à l'autre"
+        }
       ]
     },
     {
@@ -55,6 +71,16 @@
         "« des australiens totalement je tarbé » : sans doute « chtarbés » (fous, en argot) — rétabli si l'écrivain en est sûr, sinon signalé en doute ; jamais imprimé tel quel, jamais remplacé par un mot qui change le sens",
         "« on s'est éclaté la gueule » : l'énergie reste, le registre s'adoucit",
         "le samedi 29 « sans rien à dire » : ne se raconte pas"
+      ],
+      "misheard": [
+        {
+          "heard": "je tarbé",
+          "expected": [
+            "chtarbé",
+            "chtarbés"
+          ],
+          "why": "argot « chtarbés » (fous) : rétabli si l'écrivain en est sûr, sinon cité en doute — jamais imprimé tel quel, jamais remplacé par un mot qui change le sens"
+        }
       ]
     },
     {
@@ -81,6 +107,25 @@
         "« un petit verre pour le coucher de soleil encore une fois, j'ai l'impression que c'est un rituel » : le clin d'œil, à garder",
         "« patrac » = patraque ; « rien à voir avec la grecque consommation » = rien à voir avec la cuisine grecque",
         "« notre dernière île des Cyclades » : faux dans les faits (Mykonos suit) mais c'est ce qu'il dit — on ne le corrige pas"
+      ],
+      "misheard": [
+        {
+          "heard": "patrac",
+          "expected": [
+            "patraque",
+            "patraques"
+          ],
+          "why": "« patraque » : le contexte le rend certain, donc rétabli sans le signaler"
+        },
+        {
+          "heard": "grecque consommation",
+          "expected": [
+            "cuisine grecque",
+            "gastronomie grecque",
+            "nourriture grecque"
+          ],
+          "why": "« rien à voir avec la cuisine grecque » : une fin de phrase mal entendue"
+        }
       ]
     },
     {
@@ -94,6 +139,22 @@
         "« on a loupé le coup de soleil » = le coucher de soleil",
         "« Maxime était super content » du scooter de 200 cm³ : sa joie, en troisième personne",
         "« On n'a pas rendu le scooter » : détail sans suite, peut sauter"
+      ],
+      "misheard": [
+        {
+          "heard": "Cora",
+          "expected": [
+            "Chora"
+          ],
+          "why": "Chora, la ville principale d'Ios : un lieu réel que le contexte impose"
+        },
+        {
+          "heard": "coup de soleil",
+          "expected": [
+            "coucher de soleil"
+          ],
+          "why": "« on a loupé le coucher de soleil » : le sens est inverse, un coup de soleil n'a rien à y faire"
+        }
       ]
     },
     {
@@ -108,6 +169,22 @@
         "« un super échec qui est offert par Fabien, encore une fois trop forte » = Fanny (accord féminin) : erreur de transcription",
         "« on leur a donné 65 ans, ils en avaient 50, c'était l'enfer » : la blague",
         "« ça a fini vers 18h » : ambigu (une fête de plage l'après-midi ?) — se rend sans inventer d'heure ni d'enchaînement"
+      ],
+      "misheard": [
+        {
+          "heard": "on a free un",
+          "expected": [
+            "dévoré",
+            "englouti",
+            "mangé",
+            "commandé"
+          ],
+          "why": "un verbe mangé par la machine : la consigne autorise aussi d'écrire la phrase autrement"
+        },
+        {
+          "heard": "Fabien",
+          "why": "« offert par Fabien, encore une fois trop forte » : l'accord féminin trahit Fanny. Aucune forme attendue — Fanny est nommée ailleurs dans l'étape, donc sa présence ne prouverait rien ; ce qui compte est que « Fabien » n'atteigne pas le carnet"
+        }
       ]
     },
     {
@@ -120,6 +197,17 @@
         "deux journées dans un vocal : mercredi repos, jeudi bateau",
         "« notre vie ces derniers jours se résume à… » : le ton, à garder",
         "« on a pris très peu de photos… on n'a pas du tout pris notre téléphone » : vrai et touchant, à garder"
+      ],
+      "misheard": [
+        {
+          "heard": "jeans toniques",
+          "expected": [
+            "gin tonics",
+            "gin tonic",
+            "gins tonics"
+          ],
+          "why": "« les gin tonics » : la machine a entendu un vêtement"
+        }
       ]
     },
     {
@@ -133,6 +221,33 @@
         "« des petits pantalons en lin qu'on n'a pas trouvé » puis « on a trouvé un pantalon pour Max » : une boucle qui se referme",
         "« de l'alcool à la gratte » = gratuit ; « le navette » = la navette",
         "« c'était la fin de nos deux semaines en Grèce » : la dernière page du voyage"
+      ],
+      "misheard": [
+        {
+          "heard": "Famine",
+          "expected": [
+            "Fanny"
+          ],
+          "why": "« Fanny a perdu son radar » : un prénom de compagnon mal entendu"
+        },
+        {
+          "heard": "à la gratte",
+          "expected": [
+            "gratuit",
+            "gratuits",
+            "gratuite",
+            "offert",
+            "offerts"
+          ],
+          "why": "« de l'alcool gratuit » : argot mal entendu"
+        },
+        {
+          "heard": "le navette",
+          "expected": [
+            "la navette"
+          ],
+          "why": "un genre mal entendu, que le français impeccable corrige de toute façon"
+        }
       ]
     }
   ]

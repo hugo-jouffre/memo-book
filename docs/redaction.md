@@ -132,6 +132,38 @@ transcription citée en face**. C'est la seule façon de juger `day`,
 `partOfDay` et `namesToConfirm` : un test prouve qu'on sait les lire, jamais
 que le modèle ait raison de les écrire.
 
+**Et il compte les mots mal entendus** (02/12/2026, T266). La **fidélité** est
+la note qui n'a pas bougé depuis octobre — 3,6, contre 4,1 à la voix et au
+français — et elle ne se comptait pas : elle se relisait. Or **onze des
+quarante-sept points de vigilance du banc sont la même tâche** : un mot que la
+machine a massacré, et que l'écrivain doit rétablir. « je tarbé » pour
+*chtarbés*, « Cora » pour *Chora*, « jeans toniques » pour *gin tonics*,
+« Famine » pour *Fanny*. C'est la plus grosse famille de pièges, elle tombe en
+plein dans la fidélité, et elle se compte **sans juge**. Les deux seuls progrès
+de ce ticket sont venus de là : le tiret cadratin et le prénom figé ont été
+réglés le jour où on a su les compter.
+
+⚠️ **Une seule des quatre sorties est une faute**, et c'est le piège du
+compteur. La consigne (§ 1.2) laisse trois bonnes réponses : rétablir, citer le
+passage dans `doubts`, ou tenir la forme fautive hors du carnet. Seul
+« imprimé tel quel » met dans le livre un mot que le voyageur n'a pas dit. Un
+compteur qui aurait exigé *chtarbés* aurait noté « raté » un écrivain
+irréprochable, puis envoyé corriger une consigne qui va bien.
+
+L'inverse se compte aussi : « Toto Scooter », « le Prime » sont des noms
+propres **réellement entendus**, et « un nom propre nouveau n'est pas un
+doute ». Les mettre en doute ferait demander au voyageur un mot qu'il a dit
+clairement.
+
+🔴 **Et la forme attendue est parfois vide, exprès.** « Fabien » doit devenir
+*Fanny* — mais Fanny est nommée ailleurs dans la même étape, donc sa présence
+ne prouve rien. Pour ces mots-là, la seule chose qu'on puisse dire est que la
+forme fautive n'a pas atteint le carnet, et c'est exactement la question de la
+fidélité. Deux tests tiennent les données : chaque forme fautive doit être dans
+le vocal de son étape, et aucune forme attendue ne doit déjà y être — elle se
+compterait « rétabli » sans que l'écrivain ait rien fait. Voir
+`backend/scripts/redactionMotsMalEntendus.ts`.
+
 **Ce que ça coûte** (02/10/2026, Opus 5) : environ **1 à 2 $** pour un passage
 complet des neuf vocaux, autant pour le relecteur. Pour régler un détail,
 `--until` sur trois étapes suffit ; le relecteur se garde pour la fin.
@@ -142,6 +174,37 @@ mesurerait plus rien. On illustre avec des voyages inventés (Lisbonne, l'Algarv
 Clara, Tom).
 
 ## 4. Journal
+
+### 02/12/2026 — La fidélité se compte enfin (T266)
+
+La fidélité est la seule note du banc qui n'a pas bougé depuis octobre : 3,6,
+quand la voix et le français sont passés à 4,1. Les deux causes trouvées
+jusqu'ici l'ont été de la même façon — une **règle de la consigne qui demandait
+le défaut** : le tiret cadratin (18/11), puis le prénom figé dès le premier
+vocal (23/11). Les deux ont été réglées le jour où on a su les **compter**.
+
+**L'audit du 02/12 n'a pas trouvé de troisième règle fautive**, et c'est à dire
+aussi. La section « Fidélité — ne rien inventer » est explicite et bien
+illustrée ; § 1.2, sur les erreurs de transcription, l'est aussi. Une piste a
+été ouverte puis refermée : la cohérence (principe 2) passe devant la voix du
+voyageur (principe 3), et c'est cette hiérarchie qui avait figé le prénom —
+`lexicon` et « Personne » la portent encore comme des absolus (« se fige à la
+première étape et ne varie plus »). Un voyageur qui dit « je » seul et « on »
+accompagné serait aplati sur une seule forme, ce qui invente une présence. ⚠️
+**Mais le banc ne peut pas le mesurer** : son voyageur dit « on » partout (0 à 1
+« je » par vocal, 8 à 26 « on »). Changer une consigne sans pouvoir la mesurer
+est exactement ce que T291 a fait et retiré. La piste est notée, pas suivie.
+
+**Ce qui a été fait à la place : rendre la fidélité comptable.** Onze des
+quarante-sept points de vigilance du banc sont des mots mal entendus à
+rétablir, et rien ne les comptait. Le rapport les montre maintenant en tête,
+avec les trois noms propres qui doivent traverser intacts — voir § 3. Le
+prochain passage dira enfin **où** la fidélité se perd, au lieu de dire
+seulement qu'elle se perd.
+
+⚠️ **Rien n'a tourné** : ce conteneur n'a pas de clé d'API, et un passage coûte
+1 à 2 $. Les compteurs sont tenus par treize cas, dont deux qui vérifient les
+données du banc elles-mêmes.
 
 ### 28/11/2026 — Choisir sa manière d'être rédigé (T292)
 
