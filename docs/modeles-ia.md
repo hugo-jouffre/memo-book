@@ -249,11 +249,12 @@ la pile. **Les trois leviers sont posés le 23/11/2026**, et les deux notes avec
 - l'**esthétique** s'écrit une fois en base (`entries.photoBeauty`,
   `services/photoBeauty.ts`), et la passe ne regarde que les photos pas
   encore notées ;
-- la **pertinence** (`services/photoRelevance.ts`) ne se garde pas — elle
-  dépend du couple photo-texte — mais elle n'est demandée que pour les étapes
-  **qui débordent**, celles dont la page ne dessine pas toutes les photos
-  (`etapesQuiDebordent`). Sur un carnet où presque toutes les pages tiennent,
-  c'est une poignée d'appels au lieu de cent ;
+- la **pertinence** (`services/photoRelevance.ts`) n'est demandée que pour
+  les étapes **qui débordent**, celles dont la page ne dessine pas toutes les
+  photos (`etapesQuiDebordent`). Sur un carnet où presque toutes les pages
+  tiennent, c'est une poignée d'appels au lieu de cent. **Et elle se garde
+  depuis T322** (02/12/2026, `entries.photoRelevance`), sous l'empreinte du
+  **récit de l'étape** et non du texte de la page — voir ci-dessous ;
 - le modèle est réglé à part (`OPENAI_PHOTO_BEAUTY_MODEL`), loin du
   `gpt-4o-mini` des stickers.
 
@@ -370,14 +371,43 @@ carnet, donc 1,69 $ : le multiplicateur est bien réel, et c'est lui qui fait
 le prix, pas le juge.
 
 Or la beauté d'une photo est **gardée** en base (`entries.photoBeauty`) ; la
-pertinence est recalculée à chaque composition et jetée.
+pertinence était recalculée à chaque composition et jetée.
 
-⚠️ **Et la clé n'est pas celle qu'on croit.** Le juge compare aujourd'hui une
-photo au texte de sa **page composée** (`texteDeLaPage` : titre, lieu,
-`body_html`), qui change à chaque composition puisque le metteur en page
-redécoupe. Garder la note sous cette clé ne servirait à rien. C'est contre le
-texte des **souvenirs de la journée** qu'il faut la garder, comme le ticket
-l'avait prévu : lui ne bouge pas d'une composition à l'autre.
+⚠️ **Et la clé n'est pas celle qu'on croit.** Le juge compare une photo au
+texte de sa **page composée** (`texteDeLaPage` : titre, lieu, `body_html`),
+qui change à chaque composition puisque le metteur en page redécoupe. Garder
+la note sous cette clé ne servirait à rien. C'est contre le texte des
+**souvenirs de l'étape** qu'il faut la garder : lui ne bouge pas d'une
+composition à l'autre.
+
+#### Le levier est tiré (T322, 02/12/2026)
+
+Deux colonnes sur `entries` : la note (`photoRelevance`) et l'empreinte du
+récit contre lequel elle a été rendue (`photoRelevanceKey`). Une photo déjà
+jugée sous le récit courant ne redescend pas du stockage, ne se réduit pas, et
+ne repart pas au modèle.
+
+**Le prix passe donc de 1,69 $ à 6 ¢** par carnet : on paie le premier
+jugement, puis les 32 compositions suivantes ne coûtent plus rien — exactement
+ce que la beauté fait depuis le 23/11. Une correction du récit par le
+voyageur refait juger **les photos de cette étape-là**, et elles seules : en
+production, 2 corrections à la main sur 45 souvenirs, soit 4,4 %.
+
+⚠️ **Les deux colonnes se lisent toujours ensemble.** Lire la note sans
+vérifier l'empreinte, ce serait garder l'avis d'un juge sur un récit corrigé
+depuis — une photo mal choisie que plus rien ne signale.
+
+⚠️ **Ce que le juge voit n'a pas changé**, et c'est délibéré : il reçoit
+toujours le texte de la page. La page *est* un redécoupage du récit, donc à
+récit inchangé elle dit les mêmes choses autrement, et ce qu'une photo
+illustre ne change pas. L'argument complet est dans
+`services/photoRelevanceKey.ts`.
+
+🔴 **Sans alignement, aucune clé.** Les pages se groupent en étapes par leurs
+`day_intro`, et le n-ième groupe raconte la n-ième étape. Quand les comptes ne
+correspondent pas — un composeur qui fusionne deux étapes —, rien n'est gardé
+et tout se refait. C'est le seul sens dans lequel se tromper est acceptable :
+on paie, on ne mélange pas les récits.
 
 Et il ne bouge pas non plus dans le temps : sur 45 souvenirs de texte en
 production, **2 ont été corrigés à la main**, soit 4,4 %. On paie donc 33 fois
