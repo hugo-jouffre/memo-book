@@ -119,16 +119,24 @@ public struct CurrentTripStore {
     /// doit demander à WidgetKit de redessiner : lui redemander à chaque
     /// chargement de l'accueil, pour la même valeur, dépenserait son budget de
     /// rafraîchissement pour rien.
+    ///
+    /// 🔴 **On compare les valeurs, pas les octets.** La première version
+    /// comparait le JSON encodé à celui qui était rangé, et le test du dépôt
+    /// identique a rougi en CI (02/12/2026) : `JSONEncoder` ne promet pas
+    /// d'écrire deux fois les mêmes octets pour la même valeur, l'ordre de ses
+    /// clés n'étant pas garanti. On déclarait donc un changement là où il n'y
+    /// en avait aucun — et la tuile se faisait redessiner pour rien, ce que
+    /// cette méthode existe précisément pour éviter. C'est de toute façon la
+    /// bonne question : ce qui compte est si le **contenu** a bougé.
     @discardableResult
     public func write(_ snapshot: CurrentTripSnapshot?) -> Bool {
         guard let defaults else { return false }
+        guard read() != snapshot else { return false }
         guard let snapshot else {
-            let avait = defaults.data(forKey: Self.key) != nil
             defaults.removeObject(forKey: Self.key)
-            return avait
+            return true
         }
         guard let data = try? JSONEncoder().encode(snapshot) else { return false }
-        guard data != defaults.data(forKey: Self.key) else { return false }
         defaults.set(data, forKey: Self.key)
         return true
     }
