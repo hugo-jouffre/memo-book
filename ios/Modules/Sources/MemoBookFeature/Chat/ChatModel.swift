@@ -1755,7 +1755,7 @@ public final class ChatModel {
 
         Task {
             do {
-                try await recorder.start()
+                try await recorder.start(tripName: islandTripName)
                 microphoneIsDenied = false
                 lastRecordingPhase = .calm
                 startSamplingLevels()
@@ -1765,6 +1765,16 @@ public final class ChatModel {
                 errorMessage = error.localizedDescription
             }
         }
+    }
+
+    /// Le voyage qu'on raconte, **pour la Dynamic Island seulement** (T323).
+    ///
+    /// La ville quand il y en a une, comme sur la tuile du widget : l'en-tête
+    /// du fil peut porter le nom d'une **étape** (« Trastevere ») plutôt que
+    /// celui du voyage, et l'îlot doit dire où l'on est, pas de quoi on parle.
+    /// Sans ville, le titre, qui est tout ce qu'un tour du monde a.
+    private var islandTripName: String? {
+        thread?.destination?.city ?? thread?.title
     }
 
     public func finishRecording() {

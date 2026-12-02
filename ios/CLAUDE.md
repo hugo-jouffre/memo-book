@@ -74,6 +74,19 @@ xcrun simctl launch <device> com.memobook.app -previewSignedIn -lastQuestions
 Avec `-previewSignedIn`, les réponses restent dans le double d'aperçu ; sans
 lui, elles partent au **vrai profil** du compte ouvert. Sans effet en release.
 
+### Rejouer l'appui sur le widget « Raconter »
+
+Le widget ouvre un lien, et un lien s'ouvre à la main : pas besoin de poser la
+tuile sur un écran d'accueil pour vérifier ce chemin.
+
+```bash
+xcrun simctl openurl <device> 'memobook://record'
+```
+
+L'app redescend sur l'accueil et y pose la feuille bleue, qui s'enregistre à
+l'ouverture. Marche aussi avec `-previewSignedIn` : ce lien ne passe pas par les
+notifications, justement pour que le bac à sable le serve (T324).
+
 ### Rejouer le lien de l'e-mail « Mot de passe oublié »
 
 Le back-end local n'envoie rien : il journalise le lien et écrit l'e-mail dans
@@ -802,6 +815,97 @@ délégation — donc une autre forme de client d'API. En attendant, ce qui n'a 
 eu le temps de partir reste dans la file et repart au retour dans l'app : rien
 n'est perdu, c'est plus tard.
 
+## Ce qui vit hors de l'app
+
+**Une seconde cible Xcode depuis le 02/12/2026** (T323, T324) :
+`MemoBookWidgets`, déclarée dans `project.yml`, embarquée par l'app. Elle porte
+deux choses, et c'est pour ça qu'elle n'a été ouverte qu'une fois :
+
+| Ce qu'elle porte | Ticket | Quand ça se voit |
+|---|---|---|
+| `Widgets/RecordingLiveActivity.swift` | T323 | **pendant** qu'on parle — Dynamic Island et écran verrouillé |
+| `Widgets/TellSomethingWidget.swift` | T324 | pour **commencer** à parler — écran d'accueil et écran verrouillé |
+
+**Un widget est un autre processus**, et c'est la seule chose à retenir : il ne
+voit ni les modèles d'écran, ni le cache de contenu, ni l'`UserDefaults` de
+l'app, ni les deux files du disque. D'où les trois règles qui suivent.
+
+**1. L'extension ne lie que `MemoBookDesign`** (et `MemoBookCore` derrière lui).
+Pas `MemoBookFeature`, qui tirerait le SDK Google et celui de Stripe dans un
+processus qui dispose d'une poignée de mégaoctets. Tout ce que les deux côtés
+partagent vit donc dans `Core` : `RecordingActivity` (ce que l'îlot montre),
+`CurrentTripSnapshot` (le voyage en cours), `WidgetKind` (l'identifiant de la
+tuile). ⚠️ `CurrentTripStore` y pose un `UserDefaults`, alors que
+`RecentTripVisits` avait justement été mis dans `Feature` pour l'éviter — c'est
+la seule exception, et la raison est celle-là : ce qui doit être lu des deux
+côtés n'a pas d'autre maison.
+
+⚠️ **Lier `Design` recopie ses 6,3 Mo de ressources dans l'extension** — les
+polices (900 Ko), dont elle a besoin, et le catalogue d'images (5,4 Mo), dont
+elle n'ouvre rien. Le prix de la fidélité de marque sur une tuile, payé une
+fois. Le jour où le poids du binaire compte, la sortie est de scinder les
+ressources de `Design` en une cible à elles, pour que l'extension prenne le
+code sans les images.
+
+⚠️ **Les polices s'enregistrent par processus.** `BrandFonts.registerIfNeeded()`
+est appelé par `MemoBookApp.init()` *et* par `MemoBookWidgetsBundle.init()` :
+sans le second, Sora et General Sans tombent sur la police du système et la
+tuile ne ressemble plus à l'app.
+
+**2. Le groupe d'app est la seule mémoire commune.** `group.com.memobook.app`,
+déclaré sur les deux cibles. L'accueil y dépose « le premier voyage en cours »
+— celui-là même que vise le vocal du gros bouton — et la tuile le nomme.
+⚠️ **Rien n'y est déposé depuis le bac à sable** : son jeu d'essai annoncerait
+« Rome » à quelqu'un qui n'a aucun carnet. Et la déconnexion l'efface : une
+tuile sur un écran d'accueil se lit par n'importe qui.
+
+⚠️ **La capability « App Groups » doit être activée sur les deux App ID** dans
+le portail Apple Developer (`com.memobook.app` et `com.memobook.app.widgets`).
+La signature automatique crée le groupe d'elle-même quand le compte en a le
+droit ; sinon elle échoue en nommant l'entitlement. Et sans le groupe,
+`UserDefaults(suiteName:)` rend un objet qui n'écrit nulle part **en silence** —
+d'où une tuile qui ne nomme aucun voyage et marche quand même.
+
+**3. Le widget n'enregistre pas, il ouvre l'app.** Un widget n'a ni session
+audio, ni mode d'arrière-plan : le micro lui est fermé par construction. Il
+ouvre `memobook://record`, et `RootView` pose la feuille bleue sur l'accueil —
+elle s'enregistre d'elle-même depuis le 14/09/2026. ⚠️ **Le lien ne porte aucun
+identifiant de voyage**, et c'est délibéré : l'instantané qu'une tuile affiche
+peut dater de trois semaines, et c'est l'app qui choisit la destination du vocal
+sur l'accueil qu'elle vient de relire. Un lien qui porterait l'identifiant
+ferait arriver un souvenir dans un voyage terminé parce qu'une tuile n'avait pas
+été redessinée.
+
+### La Live Activity est tenue par l'enregistreur, pas par un écran
+
+Deux écrans ouvrent le micro — la feuille bleue (`RecordingModel`) et la barre
+du chat (`ChatModel`) —, mais tous deux passent par le même `AudioRecorder`.
+C'est lui qui tient `RecordingActivityCenter`, et c'est la bonne place pour une
+raison qui n'a rien d'esthétique : **lui seul sait qu'un appel vient de prendre
+le micro** (`RecordingInterruption`, T323). Posée dans les écrans, l'activité
+aurait affiché un chrono qui court pendant tout l'appel — le mensonge exact que
+T323 défait.
+
+⚠️ **Le chrono de l'îlot ne se transmet pas, il se déduit.** L'activité porte la
+date dont il part — « maintenant moins ce que le fichier contient », pauses
+déduites (`RecordingActivity.countingFrom`) — et le système compte à l'image.
+Envoyer la durée chaque seconde dépenserait tout le budget de rafraîchissement
+pour afficher ce qu'une horloge sait déjà.
+
+🔴 **La frise de l'îlot n'est pas celle de l'écran, et ne peut pas l'être.**
+Chaque image y est une mise à jour qu'iOS peut refuser : on en pousse quatre par
+seconde, chaque barre portant le **pic** de sa tranche. On voit le rythme de sa
+voix, pas le détail de ses syllabes. C'est un plafond du système — un îlot moins
+vif que la feuille n'est pas un bug. `NSSupportsLiveActivities` et
+`NSSupportsLiveActivitiesFrequentUpdates` sont dans l'Info.plist ; sans la
+première, l'îlot reste vide **sans le moindre message**.
+
+⚠️ **L'état de l'activité traverse deux processus, donc il se sérialise**, et
+une extension restée en mémoire le temps d'une mise à jour de l'app doit le
+relire. Même prudence que pour les deux formats du disque : on ajoute en option,
+on ne renomme pas. Un champ qu'on ne sait plus lire ne fait aucun bruit — l'îlot
+se fige, et personne ne sait pourquoi.
+
 ## Figma
 
 Le MCP Figma est **cher et rationné** (quota atteint en ~3 appels sur le plan
@@ -826,3 +930,14 @@ petit écran (SE 3e gén., 375 × 667), grand (17 Pro Max), et Dynamic Type
 accessible (`xcrun simctl ui <device> content_size accessibility-extra-extra-extra-large`).
 C'est là que se voient les débordements, les textes rognés et les cibles
 tactiles perdues.
+
+⚠️ **Ce qui vit hors de l'app, lui, demande un téléphone.** La Dynamic Island
+n'existe pas dans le simulateur, et un widget posé sur un écran d'accueil ne se
+juge qu'une fois posé. Trois choses à regarder, et aucune ne se compile :
+
+- l'îlot **pendant un appel** — chrono figé, frise éteinte, et toujours en pause
+  quand on raccroche si c'était le voyageur qui avait suspendu ;
+- la frise de l'îlot **en vrai** : quatre barres par seconde est un plafond du
+  système, et c'est là qu'on voit si ça suffit à lire sa voix ;
+- la tuile sur un écran d'accueil **chargé**, où le crème de la marque se
+  retrouve à côté de tout le reste.

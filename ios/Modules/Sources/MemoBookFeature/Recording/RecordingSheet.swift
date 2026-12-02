@@ -31,6 +31,10 @@ struct RecordingSheet: View {
     /// Le crédit du jour du voyage en cours, tel que l'accueil le tient.
     let credit: DailyCredit?
 
+    /// Le voyage qu'on raconte, pour la Dynamic Island (T323). `nil` quand
+    /// l'écran qui ouvre la feuille ne le connaît pas.
+    let tripName: String?
+
     /// Ce que fait le bandeau « épuisé » : ouvrir l'offre, **une fois la
     /// feuille refermée**.
     let onSubscribe: () -> Void
@@ -52,13 +56,15 @@ struct RecordingSheet: View {
 
     init(
         credit: DailyCredit? = nil,
+        tripName: String? = nil,
         onSubscribe: @escaping () -> Void = {},
         onFinish: @escaping (RecordedAudio, [Double], Bool) -> Void
     ) {
         self.credit = credit
+        self.tripName = tripName
         self.onSubscribe = onSubscribe
         self.onFinish = onFinish
-        _model = State(initialValue: RecordingModel(credit: credit))
+        _model = State(initialValue: RecordingModel(credit: credit, tripName: tripName))
     }
 
     var body: some View {

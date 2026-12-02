@@ -72,6 +72,18 @@ targets:
         # téléchargement.
         UIBackgroundModes:
           - audio
+        # 🔴 **Sans cette clé, la Dynamic Island reste vide** (T323), et sans
+        # le moindre message : `ActivityAuthorizationInfo().areActivitiesEnabled`
+        # rend simplement `false`, `Activity.request` lève, et le code a l'air
+        # de marcher. C'est elle qui déclare que l'app en a.
+        NSSupportsLiveActivities: true
+        # La frise est rafraîchie quatre fois par seconde — voir
+        # `RecordingActivity`. C'est la clé par laquelle une app le déclare, et
+        # elle donne au voyageur un interrupteur dans Réglages ▸ MemoBook pour
+        # le refuser. ⚠️ **Le vrai plafond ne se mesure que sur un téléphone** :
+        # iOS borne ces mises à jour, et un îlot moins vif que la feuille
+        # d'enregistrement n'est pas un bug mais cette borne.
+        NSSupportsLiveActivitiesFrequentUpdates: true
         # Monter ce numéro dès que la version courante est **approuvée** sur
         # l'App Store : son train est alors fermé, et l'envoi échoue en
         # « Invalid Pre-Release Train », quel que soit le numéro de build.
@@ -219,6 +231,21 @@ targets:
           # même `apple-app-site-association`, avec un motif à lui : tout le
           # domaine, puisque tout y est une invitation.
           - applinks:join.memo-book.com
+        # **Le conteneur partagé avec l'extension widget** (T324). C'est le
+        # seul endroit que l'app et un widget — deux processus — peuvent lire
+        # ensemble : l'app y dépose le voyage en cours, la tuile le nomme.
+        # Voir `CurrentTripStore` (`MemoBookCore`).
+        #
+        # ⚠️ Comme les autres capabilities, « App Groups » doit être activée
+        # sur l'App ID `com.memobook.app` **et** sur
+        # `com.memobook.app.widgets` dans le portail Apple Developer. La
+        # signature automatique crée le groupe d'elle-même quand le compte en
+        # a le droit ; sinon la signature échoue en nommant l'entitlement
+        # manquant. Et sans le groupe, `UserDefaults(suiteName:)` rend un
+        # objet qui n'écrit nulle part **en silence** — d'où une tuile qui ne
+        # nomme aucun voyage mais continue de marcher.
+        com.apple.security.application-groups:
+          - group.com.memobook.app
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.memobook.app
@@ -245,6 +272,68 @@ targets:
     dependencies:
       - package: MemoBookKit
         product: MemoBookFeature
+      # L'extension widget est **embarquée** par l'app : c'est cette ligne qui
+      # la fait construire, signer et poser dans le bundle. Sans elle, la cible
+      # existerait sans jamais partir sur un téléphone.
+      - target: MemoBookWidgets
+
+  # **Les widgets** : la Live Activity de l'enregistrement (T323) et la tuile
+  # « Raconter » (T324). Une seule extension pour les deux — voir
+  # `Widgets/MemoBookWidgetsBundle.swift`, qui explique pourquoi.
+  MemoBookWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+    info:
+      path: Widgets/Info.plist
+      properties:
+        # Le nom sous lequel la tuile paraît dans la galerie de widgets du
+        # téléphone, à côté de celles des autres apps.
+        CFBundleDisplayName: MemoBook
+        CFBundleLocalizations:
+          - fr
+        CFBundleDevelopmentRegion: fr
+        # ⚠️ **Les deux numéros doivent être ceux de l'app**, à l'identique :
+        # App Store Connect refuse un binaire dont une extension n'a pas la
+        # même version que son hôte. Les monter, c'est les monter aux deux
+        # endroits.
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "33"
+        NSExtension:
+          # C'est cette clé, et elle seule, qui fait de ce bundle un widget.
+          # Pas de `NSExtensionPrincipalClass` : le `@main` du `WidgetBundle`
+          # en tient lieu pour une extension SwiftUI.
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/MemoBookWidgets.entitlements
+      properties:
+        # Le même groupe que l'app, forcément : c'est tout l'objet du groupe.
+        com.apple.security.application-groups:
+          - group.com.memobook.app
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.memobook.app.widgets
+        # Une extension ne s'installe pas seule : elle part dans le bundle de
+        # son hôte. Sans ça, `xcodebuild archive` la pose aussi à la racine du
+        # produit et la validation App Store s'en plaint.
+        SKIP_INSTALL: YES
+        # iPhone seul, comme l'app.
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      # ⚠️ **`MemoBookDesign` et rien de plus.** Il tire `MemoBookCore`
+      # derrière lui, et c'est tout ce dont l'extension a besoin : les tokens,
+      # les polices, `BrandWaveform`, et les règles partagées.
+      # `MemoBookFeature` embarquerait le SDK Google et celui de Stripe dans un
+      # processus qui dispose d'une poignée de mégaoctets.
+      - package: MemoBookKit
+        product: MemoBookDesign
+      # Déclaré **explicitement**, bien que `MemoBookDesign` le tire déjà :
+      # l'extension l'importe elle-même (``RecordingActivity``,
+      # ``CurrentTripSnapshot``), et importer un module seulement transitif
+      # marche jusqu'au jour où ça ne marche plus.
+      - package: MemoBookKit
+        product: MemoBookCore
 
   MemoBookTests:
     type: bundle.unit-test

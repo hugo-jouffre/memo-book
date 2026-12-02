@@ -102,6 +102,14 @@ public final class AudioRecorder {
     /// L'écoute des interruptions du système, vivante tant qu'un vocal l'est.
     private var interruptions: Task<Void, Never>?
 
+    /// **La Live Activity du vocal en cours** (T323) : la forme d'onde dans la
+    /// Dynamic Island et sur l'écran verrouillé.
+    ///
+    /// Elle est tenue **ici**, et non dans les écrans, parce que c'est cette
+    /// classe — et elle seule — qui sait quand la capture commence, s'arrête,
+    /// et se fait interrompre par un appel. Voir ``RecordingActivityCenter``.
+    private let activity = RecordingActivityCenter()
+
     /// AAC dans un conteneur MPEG-4 : lu tel quel par l'API de transcription,
     /// et bien plus léger qu'un WAV pour l'upload en itinérance.
     private static let settings: [String: Any] = [
@@ -113,7 +121,13 @@ public final class AudioRecorder {
 
     public init() {}
 
-    public func start() async throws {
+    /// Ouvre le micro.
+    ///
+    /// - Parameter tripName: le voyage qu'on raconte, pour la Dynamic Island.
+    ///   `nil` quand l'écran ne le connaît pas : l'îlot écrit alors « Ton
+    ///   carnet ». Il ne décide de rien — la destination du vocal est l'affaire
+    ///   de l'écran qui l'envoie.
+    public func start(tripName: String? = nil) async throws {
         guard !isRecording else { return }
         guard await RecordingPermission.request() else { throw RecordingError.permissionDenied }
 
@@ -145,6 +159,7 @@ public final class AudioRecorder {
         elapsed = 0
         startMetering()
         listenForInterruptions()
+        activity.begin(tripName: tripName)
     }
 
     /// **Un appel, Siri, une autre app qui prend le micro** (T323).
@@ -218,6 +233,10 @@ public final class AudioRecorder {
             isPaused = true
             pauseCause = .interruption
             level = 0
+            // 🔴 **L'îlot doit le dire aussi.** Sans cette ligne, il
+            // continuerait d'afficher un chrono qui court pendant tout l'appel
+            // téléphonique — le mensonge exact que T323 défait.
+            activity.pause(elapsed: elapsed)
         case .resume:
             // La session a été désactivée sous nos pieds : la rouvrir avant
             // de reprendre, sinon `record()` échoue sans rien dire.
@@ -241,6 +260,7 @@ public final class AudioRecorder {
         stopMetering()
         isPaused = true
         pauseCause = .traveller
+        activity.pause(elapsed: elapsed)
         // Le niveau retombe : une waveform figée à mi-hauteur laisserait croire
         // que le micro entend encore quelque chose.
         level = 0
@@ -253,6 +273,7 @@ public final class AudioRecorder {
         isPaused = false
         pauseCause = nil
         startMetering()
+        activity.resume(elapsed: elapsed)
     }
 
     /// **Met le vocal de côté sans rien perdre** : l'écran s'en va, ce qui a
@@ -293,6 +314,7 @@ public final class AudioRecorder {
         pauseCause = nil
         interruptions?.cancel()
         interruptions = nil
+        activity.end()
         level = 0
 
         // La session est relâchée pour rendre la main aux autres apps audio ;
@@ -329,6 +351,7 @@ public final class AudioRecorder {
         pauseCause = nil
         interruptions?.cancel()
         interruptions = nil
+        activity.end()
         level = 0
         elapsed = 0
         // Comme ``stop()`` : la session rendue, et la musique des autres apps
@@ -363,6 +386,10 @@ public final class AudioRecorder {
                 recorder.updateMeters()
                 self.level = Self.normalize(decibels: recorder.averagePower(forChannel: 0))
                 self.refreshElapsed()
+                // L'îlot se nourrit du même relevé que la frise de l'écran,
+                // mais il n'en garde qu'un sur cinq — voir
+                // ``RecordingActivity/refreshInterval``.
+                self.activity.sample(level: self.level, elapsed: self.elapsed)
             }
         }
     }

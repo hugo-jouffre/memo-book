@@ -42,6 +42,15 @@ public struct BrandWaveform: View {
         /// avec le corps de texte la transformerait en histogramme — en
         /// poussant au passage le chronomètre et le micro hors de la barre.
         case bar
+        /// **La Dynamic Island** (T323). Mesures fixes elles aussi, et plus
+        /// serrées : la pastille compacte ne fait que 24 pt de haut, où une
+        /// frise de ``bar`` — 24 pt tout juste — toucherait les deux bords.
+        ///
+        /// Le corps de texte ne la touche pas non plus, et ici ce n'est même
+        /// pas un arbitrage : l'îlot est dessiné par le système à une taille
+        /// qu'il fixe, et une frise qui grandirait avec les réglages du
+        /// téléphone en sortirait.
+        case island
     }
 
     /// Les barres à dessiner, entre 0 et 1.
@@ -111,6 +120,16 @@ public struct BrandWaveform: View {
         self.playedTint = tint
     }
 
+    /// Les mesures de la frise de l'îlot. Voir ``Size/island``.
+    private enum Island {
+        static let width: CGFloat = 2
+        static let spacing: CGFloat = 2
+        static let minimumHeight: CGFloat = 2
+        /// Dix de moins que la pastille, pour que les barres respirent entre
+        /// le haut et le bas et ne se lisent pas comme un trait plein.
+        static let height: CGFloat = 14
+    }
+
     /// Les mesures d'une frise de barre d'outils ou de bulle. Fixes, à dessein :
     /// voir ``Size/bar``.
     private enum Bar {
@@ -128,15 +147,39 @@ public struct BrandWaveform: View {
     @ScaledMetric(relativeTo: .body) private var sheetBarWidth: CGFloat = 4
     @ScaledMetric(relativeTo: .body) private var sheetSpacing: CGFloat = 5
 
-    private var barWidth: CGFloat { size == .sheet ? sheetBarWidth : Bar.width }
-    private var barSpacing: CGFloat { size == .sheet ? sheetSpacing : Bar.spacing }
-    private var maximumHeight: CGFloat { size == .sheet ? sheetHeight : Bar.height }
+    private var barWidth: CGFloat {
+        switch size {
+        case .sheet: sheetBarWidth
+        case .bar: Bar.width
+        case .island: Island.width
+        }
+    }
+
+    private var barSpacing: CGFloat {
+        switch size {
+        case .sheet: sheetSpacing
+        case .bar: Bar.spacing
+        case .island: Island.spacing
+        }
+    }
+
+    private var maximumHeight: CGFloat {
+        switch size {
+        case .sheet: sheetHeight
+        case .bar: Bar.height
+        case .island: Island.height
+        }
+    }
 
     /// La barre d'un silence. Pas zéro : une frise qui disparaît par endroits se
     /// lit comme un trou dans l'enregistrement, alors que se taire une seconde
     /// est normal.
     private var minimumBarHeight: CGFloat {
-        size == .sheet ? sheetBarWidth : Bar.minimumHeight
+        switch size {
+        case .sheet: sheetBarWidth
+        case .bar: Bar.minimumHeight
+        case .island: Island.minimumHeight
+        }
     }
 
     @ViewBuilder
@@ -281,6 +324,39 @@ public struct BrandWaveform: View {
     .padding(MemoBookSpacing.screenMargin)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(MemoBookColor.listeningBackground)
+    .environment(\.colorScheme, .light)
+}
+
+/// **La frise de l'îlot, sur son noir** (T323).
+///
+/// La Dynamic Island n'existe pas dans le simulateur : cet aperçu est le seul
+/// endroit où l'on peut regarder ces mesures sans téléphone. La pastille y est
+/// dessinée à sa taille — 44 pt pour la frise, 24 pt de haut en tout — pour
+/// qu'on voie si les barres respirent.
+#Preview("Frise de la Dynamic Island") {
+    VStack(spacing: MemoBookSpacing.m) {
+        ForEach([false, true], id: \.self) { isDimmed in
+            HStack(spacing: MemoBookSpacing.xs) {
+                Text("0:12")
+                    .font(MemoBookFont.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(MemoBookColor.onAction)
+                BrandWaveform(
+                    live: BrandWaveform.sampleLevels,
+                    size: .island,
+                    isDimmed: isDimmed,
+                    tint: MemoBookColor.actionLight
+                )
+                .frame(width: 44)
+            }
+            .padding(.horizontal, MemoBookSpacing.snug)
+            .frame(height: 24)
+            .background(Color.black, in: Capsule())
+        }
+    }
+    .padding(MemoBookSpacing.screenMargin)
+    .frame(maxWidth: .infinity)
+    .background(MemoBookColor.background)
     .environment(\.colorScheme, .light)
 }
 

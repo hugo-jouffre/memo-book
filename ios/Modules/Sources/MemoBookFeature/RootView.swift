@@ -156,6 +156,18 @@ public struct RootView: View {
     /// ``SwiftUI/EnvironmentValues/homeReloadRequest``.
     @State private var homeReloadRequest = 0
 
+    /// **Le widget « Raconter » a été touché** (T324) et l'app n'est pas encore
+    /// prête à l'entendre : un lancement à froid reçoit l'adresse avant d'avoir
+    /// restauré la session. Il attend ici, comme le jeton d'un lien de mot de
+    /// passe oublié.
+    @State private var pendingRecordingRequest = false
+
+    /// Fait ouvrir la feuille d'enregistrement de l'accueil. Même motif que
+    /// ``homeReloadRequest`` : l'accueil a son modèle et ses états à lui, que
+    /// ce niveau ne tient pas — voir
+    /// ``SwiftUI/EnvironmentValues/homeRecordingRequest``.
+    @State private var homeRecordingRequest = 0
+
     /// Les notifications de l'app — le jeton, l'autorisation, le toucher. Jamais
     /// branchées dans le bac à sable : il n'a pas de session à qui remettre un
     /// jeton.
@@ -203,6 +215,16 @@ public struct RootView: View {
                     openPendingInvite()
                     return
                 }
+                // **Le widget ne passe pas par les notifications** (T324) : il
+                // n'en est pas une, et surtout `push` est absent dans le bac à
+                // sable — un `memobook://record` lancé à la main n'y aurait
+                // rien ouvert, et c'est le seul moyen de vérifier ce chemin
+                // sans poser la tuile sur un écran d'accueil.
+                if case .record = link {
+                    pendingRecordingRequest = true
+                    openPendingRecording()
+                    return
+                }
                 push?.pendingLink = link
                 return
             }
@@ -229,6 +251,8 @@ public struct RootView: View {
                 openPendingNotification()
                 // Une invitation aussi.
                 openPendingInvite()
+                // Et un appui sur le widget, qui arrive avant la session.
+                openPendingRecording()
             }
         }
         // `initial` : une notification touchée app fermée pose son lien avant
@@ -261,6 +285,7 @@ public struct RootView: View {
                     HomeView(model: dependencies.homeModel(), onIntent: handle)
                         .navigationDestination(for: HomeRoute.self, destination: destination)
                         .environment(\.homeReloadRequest, homeReloadRequest)
+                        .environment(\.homeRecordingRequest, homeRecordingRequest)
                 }
                 .tint(MemoBookColor.action)
                 // **Revenir deux fois sur un voyage en 24 h ouvre dessus**
@@ -712,6 +737,13 @@ public struct RootView: View {
             managesSubscriptionFromNotification = true
         case .newTrip:
             path = [.tripCreation]
+        case .record:
+            // Aucune notification ne porte ce lien ; il arrive par
+            // `onOpenURL`, qui le traite avant d'en venir ici. On le sert
+            // quand même, pour qu'un lien posé par un autre chemin que le
+            // widget fasse la même chose.
+            pendingRecordingRequest = true
+            openPendingRecording()
         case .join(let code):
             pendingInviteCode = code
             openPendingInvite()
@@ -725,6 +757,34 @@ public struct RootView: View {
                 default: .chat(tripId: tripId, stepId: nil)
                 }
             path = [.trip(id: tripId), screen]
+        }
+    }
+
+    /// **Ouvre la feuille d'enregistrement après un appui sur le widget**
+    /// (T324).
+    ///
+    /// Elle se pose sur l'**accueil**, et pas ailleurs : c'est l'accueil qui
+    /// sait quel est le voyage en cours, et le vocal du widget doit partir là
+    /// où part celui du gros bouton. L'instantané que la tuile affiche ne
+    /// décide de rien — voir ``CurrentTripSnapshot``.
+    ///
+    /// Hors session, l'appui attend : l'entrée le rouvrira.
+    private func openPendingRecording() {
+        guard pendingRecordingRequest, case .signedIn = stage else { return }
+        pendingRecordingRequest = false
+
+        guard !path.isEmpty else {
+            homeRecordingRequest += 1
+            return
+        }
+        // ⚠️ **La feuille attend que la pile soit redescendue.** Présenter une
+        // feuille pendant que des écrans se dépilent, c'est présenter dans le
+        // vide : iOS l'avale sans rien dire, et l'appui sur le widget aurait
+        // l'air de n'avoir rien fait.
+        path.removeAll()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            homeRecordingRequest += 1
         }
     }
 

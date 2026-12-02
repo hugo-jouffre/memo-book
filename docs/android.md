@@ -490,6 +490,26 @@ fiche, qui garde des `Instant`.
 - Ce qui est « à venir » sur iOS l'est aussi sur Android, au même endroit :
   l'import Polarsteps, le Tricount, les six connecteurs, l'ouverture d'un carnet
   de la galerie.
+- **Ce qui vit hors de l'app** (T323, T324, 02/12/2026) : `ios/Widgets/` —
+  `RecordingLiveActivity` et `TellSomethingWidget` —, `RecordingActivityCenter`,
+  `CurrentTripSnapshot`. Non pas parce qu'Android ne sait pas le faire, mais
+  parce qu'il le fait **autrement**, et que la règle de parité s'arrête là où
+  les plateformes cessent de se ressembler :
+
+  | Sur iOS | Sur Android |
+  |---|---|
+  | une Live Activity dans la Dynamic Island | une notification de service au premier plan, que l'enregistrement en arrière-plan exige de toute façon |
+  | une extension widget `WidgetKit` | un `AppWidgetProvider` dessiné en Glance |
+  | `UIBackgroundModes: audio` | un `foregroundServiceType="microphone"` et sa permission |
+  | un groupe d'app (`UserDefaults(suiteName:)`) | le même processus : un widget Android lit les `DataStore` de l'app |
+
+  Autrement dit : **la règle se porte, pas le branchement.**
+  ``RecordingActivity`` — ce que l'îlot montre, le chrono qui se déduit, la
+  frise qui avance — est une règle pure de `MemoBookCore`, et elle a un jumeau
+  à écrire dans `:core`. Le reste n'a pas de jumeau, et le dire ici évite de le
+  chercher. ⚠️ `NotificationLink.record` **n'est pas porté** : il n'ouvre rien
+  côté Android tant qu'il n'y a pas de widget pour l'émettre, et un cas mort
+  dans un contrat partagé se lit comme un oubli.
 
 ## Compiler Android depuis une session cloud
 
