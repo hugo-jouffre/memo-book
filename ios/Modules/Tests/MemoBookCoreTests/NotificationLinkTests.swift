@@ -30,6 +30,18 @@ final class NotificationLinkTests: XCTestCase {
         XCTAssertEqual(link("memobook://paywall"), .paywall)
     }
 
+    /// **Le widget « Raconter »** (T324). Le premier lien de ce type à ne
+    /// venir d'aucune notification : il est touché sur un écran d'accueil.
+    ///
+    /// ⚠️ **Il ne nomme aucun voyage**, et c'est le point. L'instantané qu'une
+    /// tuile affiche peut dater de trois semaines : c'est l'app qui choisit la
+    /// destination du vocal, sur l'accueil qu'elle vient de relire.
+    func testTheWidgetLinkOpensTheRecordingSheet() {
+        XCTAssertEqual(link("memobook://record"), .record)
+        // Pas de variante qui porterait un voyage : elle n'existe pas.
+        XCTAssertNil(link("memobook://record/6f1c2e7a-3b2d-4c55-9a7e-0d4b8f2a1c90"))
+    }
+
     func testOtherLinksOfTheAppAreNotNotifications() {
         // Ceux-là ont leur propre chemin : le retour de Stripe, l'e-mail.
         XCTAssertNil(link("memobook://stripe-redirect"))

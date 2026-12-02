@@ -216,6 +216,14 @@ object BrandWaveform {
          * passage le chronomètre et le micro hors de la barre.
          */
         Bar,
+        // ⚠️ **Pas de troisième taille, là où iOS en a une.** `Size.island`
+        // existe côté Swift depuis T323 (02/12/2026) pour la pastille
+        // compacte de la Dynamic Island, qui ne fait que 24 dp de haut.
+        // Android n'a pas d'îlot : un enregistrement qui continue s'y annonce
+        // par une notification de service au premier plan, et une
+        // notification ne dessine pas de frise. Le jour où elle en dessinerait
+        // une — Glance sait le faire —, c'est cette mesure-là qu'il faudra
+        // recopier. Voir `docs/android.md`, § Ce qui ne se porte pas.
     }
 
     /** Les mesures d'une frise de barre d'outils ou de bulle. Fixes, à dessein : voir [Size.Bar]. */

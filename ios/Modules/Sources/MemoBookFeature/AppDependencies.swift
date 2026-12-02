@@ -5,6 +5,7 @@ import MemoBookPayments
 import MemoBookRecording
 import Observation
 import SwiftUI
+import WidgetKit
 
 /// Les dépendances que les écrans partagent. Un seul point d'assemblage :
 /// l'app en construit une instance réelle, les aperçus SwiftUI une simulée.
@@ -239,6 +240,14 @@ public final class AppDependencies {
         // vocaux : ils ne se montrent plus, et ne partent plus, tant que leur
         // compte n'est pas revenu.
         outbox.setAccount(nil)
+        // **La tuile du widget cesse de nommer un voyage** (T324). Elle vit
+        // hors de l'app, sur un écran d'accueil que n'importe qui regarde :
+        // laisser « Rome » après une déconnexion afficherait le voyage de
+        // quelqu'un d'autre. Elle continue de marcher — « Raconter », sans
+        // nom — et l'app enverra vers l'offre ou l'entrée.
+        if CurrentTripStore().write(nil) {
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.tellSomething)
+        }
     }
 
     /// Relit la session gardée au trousseau — voir ``SessionRestore``.

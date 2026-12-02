@@ -3,6 +3,7 @@ import MemoBookDesign
 import MemoBookRecording
 import StoreKit
 import SwiftUI
+import WidgetKit
 
 /// L'accueil : où on en est de ses voyages, et le micro toujours à portée de
 /// pouce.
@@ -93,6 +94,10 @@ public struct HomeView: View {
     /// `RootView` demande une relecture — la feuille d'Apple ouverte par la
     /// notification de rappel vient de se refermer.
     @Environment(\.homeReloadRequest) private var reloadRequest
+
+    /// `RootView` demande la feuille d'enregistrement — le widget « Raconter »
+    /// a été touché (T324).
+    @Environment(\.homeRecordingRequest) private var recordingRequest
 
     /// Revenir dans l'app relit l'accueil (03/10/2026) : le crédit du jour
     /// d'hier, épuisé, ne doit pas attendre un « tirer pour rafraîchir ».
@@ -189,6 +194,10 @@ public struct HomeView: View {
             RecordingSheet(
                 credit: subscriptionSession?.applied(to: model.ongoingTripCredit)
                     ?? model.ongoingTripCredit,
+                // Le voyage qu'on raconte, pour la Dynamic Island (T323). Il
+                // ne décide de rien : c'est l'intention ci-dessous qui route
+                // le vocal.
+                tripName: ongoingTripName,
                 onSubscribe: { showsPaywall = true }
             ) { audio, levels, stoppedAtLimit in
                 // Un seul identifiant pour les deux : la bulle le porte, et la
@@ -226,6 +235,7 @@ public struct HomeView: View {
         .onChange(of: model.feed, initial: true) { _, feed in
             guard let feed else { return }
             subscriptionSession?.learn(feed.traveller)
+            publishCurrentTripForWidget()
             announceSubscriptionEndIfNeeded(feed.traveller.subscriptionEndedOn)
             remindTripEndIfNeeded(
                 feed.traveller.subscriptionOutlivesTrip,
@@ -247,6 +257,10 @@ public struct HomeView: View {
         .onChange(of: managesSubscription) { _, isOpen in
             if !isOpen { Task { await model.load() } }
         }
+        // **Le widget « Raconter »** (T324). Pas d'`initial:` : le compteur vaut
+        // zéro à chaque lancement, et le lire au départ ouvrirait la feuille
+        // d'enregistrement à l'ouverture de l'app.
+        .onChange(of: recordingRequest) { _, _ in isRecording = true }
         // La même relecture quand c'est la notification de rappel qui a ouvert
         // la feuille d'Apple — depuis `RootView`.
         .onChange(of: reloadRequest) { _, _ in
@@ -729,6 +743,34 @@ public struct HomeView: View {
     /// `nil` quand il n'y en a pas — la phrase se replie alors.
     private var ongoingTripTitle: String? { model.ongoingTrips.first?.title }
 
+    /// Son nom court, pour la Dynamic Island pendant qu'on parle (T323) :
+    /// « Rome » plutôt que « Rome entre frère et sœur ».
+    private var ongoingTripName: String? {
+        model.ongoingTrips.first.map { CurrentTripSnapshot(trip: $0).name }
+    }
+
+    /// **Dépose le voyage en cours pour le widget** (T324).
+    ///
+    /// Un widget est un autre processus : il ne voit que le conteneur partagé.
+    /// L'accueil est le bon endroit pour l'écrire — c'est lui qui connaît
+    /// « le premier en cours », celui-là même que le gros bouton fait
+    /// raconter.
+    ///
+    /// ⚠️ **Rien n'est déposé depuis le bac à sable.** Son jeu d'essai parle
+    /// de voyages qui n'existent pas : la tuile de l'écran d'accueil
+    /// annoncerait « Rome » à quelqu'un qui n'a aucun carnet ouvert.
+    ///
+    /// Et on ne redemande un redessin que si le contenu a bougé — voir
+    /// ``CurrentTripStore/write(_:)``. WidgetKit a un budget de
+    /// rafraîchissement par jour, et le dépenser pour redessiner la même tuile
+    /// à chaque chargement de l'accueil la laisserait figée quand ça compte.
+    private func publishCurrentTripForWidget() {
+        guard !OnboardingStorage.isPreviewingSignedIn else { return }
+        let snapshot = model.ongoingTrips.first.map(CurrentTripSnapshot.init(trip:))
+        guard CurrentTripStore().write(snapshot) else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.tellSomething)
+    }
+
     /// Propose de résilier **une fois par jour au plus**, tant que
     /// l'abonnement survit à tous les voyages — voir ``remindedDay``.
     ///
@@ -875,6 +917,12 @@ extension EnvironmentValues {
     /// notification de rappel (03/10/2026). `RootView` ne tient pas le modèle
     /// de l'accueil ; il ne peut que le lui demander.
     @Entry var homeReloadRequest: Int = 0
+
+    /// Un compteur que `RootView` fait monter quand le widget « Raconter » a
+    /// été touché (T324). La feuille d'enregistrement appartient à l'accueil —
+    /// c'est lui qui sait quel est le voyage en cours, et c'est son modèle qui
+    /// porte le crédit du jour. `RootView` ne peut que le lui demander.
+    @Entry var homeRecordingRequest: Int = 0
 }
 
 extension View {

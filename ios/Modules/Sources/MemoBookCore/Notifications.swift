@@ -14,6 +14,12 @@ import Foundation
 ///
 /// Un lien qu'on ne sait pas lire donne `nil` : l'app s'ouvre là où elle était,
 /// au lieu d'aller vers un écran deviné.
+///
+/// ⚠️ **Tous ne viennent plus d'une notification.** ``record`` est celui du
+/// widget (T324) : même schéma, même lecture, même chemin dans `RootView`. Le
+/// type garde son nom parce que c'est aussi celui du contrat avec le back-end
+/// et avec son jumeau Kotlin, et qu'un contrat se renomme en une passe ou pas
+/// du tout.
 public enum NotificationLink: Equatable, Sendable {
     /// `memobook://paywall` — l'offre. Le serveur ne l'envoie plus (la
     /// notification de fin de l'essai gratuit est partie avec lui, Hugo,
@@ -43,6 +49,21 @@ public enum NotificationLink: Equatable, Sendable {
     /// `memobook://join?code=<code>` ou `memobook://j/<code>`, ceux de la page
     /// de repli (`backend/src/routes/invitePage.ts`).
     case join(code: String)
+    /// **`memobook://record` — le widget « Raconter »** (T324, Hugo,
+    /// 08/11/2026) : la feuille bleue, qui s'enregistre à l'ouverture.
+    ///
+    /// ⚠️ **Il ne nomme aucun voyage**, et c'est voulu. Le widget affiche ce
+    /// que l'app lui a déposé dans le conteneur partagé
+    /// (``CurrentTripSnapshot``), un instantané qui peut dater de trois
+    /// semaines. C'est l'app qui choisit la destination du vocal, sur
+    /// l'accueil qu'elle vient de relire — le même voyage que le gros bouton.
+    /// Un lien qui porterait l'identifiant ferait arriver un souvenir dans un
+    /// voyage terminé parce qu'une tuile n'avait pas été redessinée.
+    ///
+    /// Aucune notification ne porte ce lien : c'est le premier à entrer ici
+    /// sans venir du serveur. Le type garde son nom — renommer un contrat
+    /// partagé avec le back-end et avec Android ne se fait pas en passant.
+    case record
 
     public init?(url: URL) {
         if let code = InviteLink.code(from: url) {
@@ -59,6 +80,8 @@ public enum NotificationLink: Equatable, Sendable {
             self = .paywall
         case 1 where segments[0] == "subscription":
             self = .subscription
+        case 1 where segments[0] == "record":
+            self = .record
         case 2 where segments[0] == "trips" && segments[1] == "new":
             self = .newTrip
         case 3 where segments[0] == "trips":

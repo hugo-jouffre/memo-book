@@ -85,9 +85,21 @@ public final class RecordingModel {
     /// long, elle saute d'une barre à l'autre.
     private static let samplingInterval = Duration.milliseconds(80)
 
-    public init(recorder: AudioRecorder = AudioRecorder(), credit: DailyCredit? = nil) {
+    /// Le voyage qu'on raconte, **pour la Dynamic Island seulement** (T323).
+    ///
+    /// Il ne décide de rien : la destination du vocal est l'affaire de
+    /// l'écran qui l'envoie (``RecordingHandoff``). `nil` quand l'écran ne le
+    /// connaît pas — l'îlot écrit alors « Ton carnet ».
+    public var tripName: String?
+
+    public init(
+        recorder: AudioRecorder = AudioRecorder(),
+        credit: DailyCredit? = nil,
+        tripName: String? = nil
+    ) {
         self.recorder = recorder
         self.credit = credit
+        self.tripName = tripName
     }
 
     public var isRecording: Bool { recorder.isRecording }
@@ -157,7 +169,7 @@ public final class RecordingModel {
 
         do {
             // C'est cet appel qui fait apparaître la demande d'accès au micro.
-            try await recorder.start()
+            try await recorder.start(tripName: tripName)
         } catch {
             errorMessage = error.localizedDescription
             return

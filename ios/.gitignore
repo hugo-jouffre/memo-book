@@ -2,6 +2,8 @@
 MemoBook.xcodeproj/
 App/Info.plist
 App/MemoBook.entitlements
+Widgets/Info.plist
+Widgets/MemoBookWidgets.entitlements
 
 # Artefacts SwiftPM et Xcode
 Modules/.build/
