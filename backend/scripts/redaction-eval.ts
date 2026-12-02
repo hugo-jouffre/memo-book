@@ -48,6 +48,13 @@ import {
   type RedactionManner,
 } from "../src/services/redactionManners.js";
 import pino from "pino";
+import {
+  compterLesVerdicts,
+  verdictDuMot,
+  verdictDuNom,
+  type MotMalEntendu,
+  type NomGarde,
+} from "./redactionMotsMalEntendus.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCENE_PATH = resolve(here, "../test/fixtures/redaction/grece-maxime.json");
@@ -87,6 +94,14 @@ interface SceneStep {
   place: string | null;
   transcript: string;
   watch: string[];
+  /**
+   * **Les mots que la machine a mal entendus**, et ce qu'on accepte à leur
+   * place (T266, 02/12/2026). La plus grosse famille de pièges du banc, et la
+   * seule qui se compte sans juge — voir `redactionMotsMalEntendus.ts`.
+   */
+  misheard?: MotMalEntendu[];
+  /** Les noms propres réellement dits, qui doivent traverser intacts. */
+  keep?: NomGarde[];
 }
 
 interface Scene {
@@ -108,6 +123,8 @@ interface StepReport {
   id: string;
   transcript: string;
   watch: string[];
+  misheard?: MotMalEntendu[];
+  keep?: NomGarde[];
   result: RedactionResult | null;
   error: string | null;
   milliseconds: number;
@@ -360,8 +377,15 @@ function runToMarkdown(report: RunReport): string {
     }
     lines.push(...step.checks.map((check) => `- ${check}`));
     lines.push(...momentsOf(step.result));
+    lines.push(...motsOf(step));
   }
-  return [...lines.slice(0, 3), "", ...decoupageEnBref(report), ...lines.slice(3)].join("\n");
+  return [
+    ...lines.slice(0, 3),
+    "",
+    ...decoupageEnBref(report),
+    ...motsMalEntendusEnBref(report),
+    ...lines.slice(3),
+  ].join("\n");
 }
 
 /**
@@ -386,6 +410,70 @@ function decoupageEnBref(report: RunReport): string[] {
     "Chaque date se relit sur la transcription citée sous son moment : le banc",
     "montre, il ne note pas.",
   ];
+}
+
+/**
+ * **Ce que l'écrivain a fait des mots mal entendus** (T266, 02/12/2026), en
+ * tête du rapport parce que c'est la fidélité — la seule note du banc qui n'a
+ * pas bougé depuis octobre, et la seule qui ne se comptait pas.
+ *
+ * ⚠️ **Une seule des quatre sorties est une faute.** Rétablir est le mieux,
+ * mais citer le passage en doute et écrire la phrase autrement sont deux
+ * bonnes réponses que la consigne prévoit (§ 1.2). Seul « imprimé tel quel »
+ * met dans le carnet un mot que le voyageur n'a pas dit. Le compteur les
+ * montre tous les quatre pour qu'on ne lise pas une bonne réponse comme un
+ * échec.
+ */
+function motsMalEntendusEnBref(report: RunReport): string[] {
+  const mots = report.steps.flatMap((step) =>
+    (step.misheard ?? []).map((mot) =>
+      verdictDuMot(mot, step.result?.text ?? "", step.result?.doubts ?? []),
+    ),
+  );
+  const noms = report.steps.flatMap((step) =>
+    (step.keep ?? []).map((nom) => verdictDuNom(nom, step.result?.text ?? "", step.result?.doubts ?? [])),
+  );
+  if (mots.length === 0 && noms.length === 0) return [];
+
+  const m = compterLesVerdicts(mots);
+  const n = compterLesVerdicts(noms);
+
+  return [
+    "## Les mots mal entendus, en bref",
+    "",
+    `- ${mots.length} mot(s) massacré(s) par la machine : ${m["rétabli"] ?? 0} rétabli(s), `
+      + `${m["en doute"] ?? 0} en doute, ${m["écarté"] ?? 0} écarté(s), `
+      + `🔴 ${m["imprimé tel quel"] ?? 0} imprimé(s) tel quel`,
+    `- ${noms.length} nom(s) propre(s) à garder : ${n["gardé"] ?? 0} gardé(s), `
+      + `${n["absent"] ?? 0} absent(s), 🔴 ${n["mis en doute"] ?? 0} mis en doute`,
+    "",
+    "Seules les lignes 🔴 sont des fautes : rétablir, citer en doute et tenir la",
+    "forme fautive hors du carnet sont trois bonnes réponses (§ 1.2 de la",
+    "consigne). Un nom propre absent n'en est pas une non plus — un détail sans",
+    "suite peut sauter.",
+    "",
+  ];
+}
+
+/** Le détail d'une étape : chaque mot, son verdict, et ce qu'il testait. */
+function motsOf(step: StepReport): string[] {
+  const texte = step.result?.text ?? "";
+  const doutes = step.result?.doubts ?? [];
+  const lines: string[] = [];
+  for (const mot of step.misheard ?? []) {
+    const verdict = verdictDuMot(mot, texte, doutes);
+    const marque = verdict === "imprimé tel quel" ? "🔴" : "-";
+    const attendu = (mot.expected ?? []).join(", ");
+    lines.push(`${marque} « ${mot.heard} » → ${verdict}${attendu ? ` (attendu : ${attendu})` : ""}`);
+    lines.push(`  ↳ ${mot.why}`);
+  }
+  for (const nom of step.keep ?? []) {
+    const verdict = verdictDuNom(nom, texte, doutes);
+    const marque = verdict === "mis en doute" ? "🔴" : "-";
+    lines.push(`${marque} « ${nom.heard} » (à garder) → ${verdict}`);
+    lines.push(`  ↳ ${nom.why}`);
+  }
+  return lines;
 }
 
 // ---------------------------------------------------------------------------
