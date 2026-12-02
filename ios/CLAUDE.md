@@ -900,6 +900,18 @@ vif que la feuille n'est pas un bug. `NSSupportsLiveActivities` et
 `NSSupportsLiveActivitiesFrequentUpdates` sont dans l'Info.plist ; sans la
 première, l'îlot reste vide **sans le moindre message**.
 
+🔴 **Aucune `Activity` n'est gardée en mémoire, et ce n'est pas un choix.**
+`Activity` n'est pas `Sendable`, et ses méthodes `update` et `end` ne sont
+isolées à aucun acteur : en garder une dans une classe `@MainActor` puis la leur
+passer est exactement ce que Swift 6 refuse — « sending main actor-isolated
+'activity' to nonisolated instance method 'end' ». `RecordingActivityCenter` ne
+retient donc qu'un `Bool`, et retrouve l'activité dans le registre
+d'ActivityKit **à l'intérieur** de la tâche qui l'emploie. La règle à tenir si
+on y ajoute une opération : **ses fonctions `nonisolated` ne prennent ni ne
+rendent jamais une `Activity`** — sinon les trois erreurs reviennent. Et ce qui
+franchit la frontière, ce sont les `id` : des `String`, relevés avant, pour que
+fermer les anciennes ne ferme pas celle qu'on vient d'ouvrir.
+
 ⚠️ **L'état de l'activité traverse deux processus, donc il se sérialise**, et
 une extension restée en mémoire le temps d'une mise à jour de l'app doit le
 relire. Même prudence que pour les deux formats du disque : on ajoute en option,
