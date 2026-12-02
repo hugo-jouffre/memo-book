@@ -81,6 +81,12 @@
           ],
           "why": "argot « chtarbés » (fous) : rétabli si l'écrivain en est sûr, sinon cité en doute — jamais imprimé tel quel, jamais remplacé par un mot qui change le sens"
         }
+      ],
+      "spoken": [
+        {
+          "heard": "éclaté la gueule",
+          "why": "son énergie reste, le registre s'adoucit (§ 4, « la vulgarité appuyée »). Aucune forme attendue : il y a vingt bonnes façons de le dire, une seule mauvaise — l'imprimer tel quel"
+        }
       ]
     },
     {
@@ -247,6 +253,20 @@
             "la navette"
           ],
           "why": "un genre mal entendu, que le français impeccable corrige de toute façon"
+        }
+      ],
+      "spoken": [
+        {
+          "heard": "à la gratte",
+          "expected": [
+            "offert",
+            "offerts",
+            "gratuit",
+            "gratuits",
+            "gratuite",
+            "trois fois rien"
+          ],
+          "why": "argot pour « gratuit » : la machine l'a parfaitement entendu, et le carnet l'a imprimé tel quel le 02/12/2026. Un lecteur qui n'a pas entendu le vocal ne comprend pas la phrase — c'est le test du § 1.1"
         }
       ]
     }

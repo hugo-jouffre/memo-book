@@ -150,6 +150,11 @@ passage dans `doubts`, ou tenir la forme fautive hors du carnet. Seul
 compteur qui aurait exigé *chtarbés* aurait noté « raté » un écrivain
 irréprochable, puis envoyé corriger une consigne qui va bien.
 
+**Et les tournures orales**, depuis le 02/12 au soir : de l'argot que la machine
+a parfaitement entendu, et qu'il fallait **écrire** plutôt que rétablir. Même
+verdict, autre cause. C'est la famille qui a attrapé « de l'alcool à la gratte »
+imprimé tel quel.
+
 L'inverse se compte aussi : « Toto Scooter », « le Prime » sont des noms
 propres **réellement entendus**, et « un nom propre nouveau n'est pas un
 doute ». Les mettre en doute ferait demander au voyageur un mot qu'il a dit
@@ -205,6 +210,40 @@ seulement qu'elle se perd.
 ⚠️ **Rien n'a tourné** : ce conteneur n'a pas de clé d'API, et un passage coûte
 1 à 2 $. Les compteurs sont tenus par treize cas, dont deux qui vérifient les
 données du banc elles-mêmes.
+
+### 02/12/2026 (soir) — L'argot que le § 4 demandait de garder (T266)
+
+**Le compteur a servi au premier passage.** Hugo a lancé le banc et le carnet a
+imprimé, à la dernière étape : « pour profiter une dernière fois des feuilles de
+vigne et de **l'alcool à la gratte** ». Un lecteur qui n'a pas entendu le vocal
+ne comprend pas la phrase.
+
+⚠️ **Et ce n'est pas une erreur de transcription.** La machine a parfaitement
+entendu : c'est de l'argot, et il fallait l'**écrire**, pas le rétablir. La règle
+qui aurait dû l'attraper n'est donc pas le § 1.2 mais le § 1.1, « un lecteur qui
+n'a jamais entendu le vocal comprend chaque phrase à la première lecture ».
+
+🔴 **La cause est la même forme que les deux gains précédents : une instruction
+d'ailleurs qui écrase la clarté.** Le § 4 demandait de garder « ses mots
+signature… **au moins trois par étape** » — un ordre, avec un compte. Le test du
+§ 1.1 est un test, pas un ordre, donc il perdait. Et les quatre exemples du § 4
+sont tous transparents (« dingue », « à fond », « nickel », « sortir le grand
+jeu ») : aucun ne ressemble à une tournure qui **bloque** la lecture.
+
+**Ce qui a changé** : « qui portent un sens » est maintenant qualifié — pour un
+lecteur qui n'a jamais entendu le vocal —, le test du § 1.1 passe explicitement
+devant le compte de trois, et une ligne dit qu'on ne compense pas le compte en
+imprimant une tournure opaque. Deux exemples de plus au tableau du § 1.1, et
+aucun ne vient du banc : « le vin était à l'œil », « on a mangé pour que dalle ».
+
+**Et c'est mesuré**, par une troisième famille de compteurs : les **tournures
+orales**. Même verdict que les mots mal entendus, cause différente — la machine
+n'a pas erré, le récit parlé n'est pas passé à l'écrit. Deux entrées au banc :
+« à la gratte » et « éclaté la gueule », celle-ci sans forme attendue — il y a
+vingt bonnes façons d'adoucir un registre, une seule mauvaise.
+
+⚠️ **Le passage n'a pas été rejoué** : il faut un nouveau banc pour dire si la
+consigne corrigée tient. Seize cas tiennent les compteurs et les données.
 
 ### 28/11/2026 — Choisir sa manière d'être rédigé (T292)
 

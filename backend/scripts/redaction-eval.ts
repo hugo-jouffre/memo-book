@@ -102,6 +102,14 @@ interface SceneStep {
   misheard?: MotMalEntendu[];
   /** Les noms propres réellement dits, qui doivent traverser intacts. */
   keep?: NomGarde[];
+  /**
+   * **Les tournures orales qui ne se lisent pas** (T266, 02/12/2026). Elles ne
+   * sont pas des erreurs de la machine — elle les a parfaitement entendues —,
+   * mais du récit parlé qui doit passer à l'écrit : de l'argot dont le sens est
+   * local à l'oral, un registre à adoucir. Même verdict que les mots mal
+   * entendus, autre cause.
+   */
+  spoken?: MotMalEntendu[];
 }
 
 interface Scene {
@@ -125,6 +133,7 @@ interface StepReport {
   watch: string[];
   misheard?: MotMalEntendu[];
   keep?: NomGarde[];
+  spoken?: MotMalEntendu[];
   result: RedactionResult | null;
   error: string | null;
   milliseconds: number;
@@ -433,10 +442,16 @@ function motsMalEntendusEnBref(report: RunReport): string[] {
   const noms = report.steps.flatMap((step) =>
     (step.keep ?? []).map((nom) => verdictDuNom(nom, step.result?.text ?? "", step.result?.doubts ?? [])),
   );
-  if (mots.length === 0 && noms.length === 0) return [];
+  const orales = report.steps.flatMap((step) =>
+    (step.spoken ?? []).map((mot) =>
+      verdictDuMot(mot, step.result?.text ?? "", step.result?.doubts ?? []),
+    ),
+  );
+  if (mots.length === 0 && noms.length === 0 && orales.length === 0) return [];
 
   const m = compterLesVerdicts(mots);
   const n = compterLesVerdicts(noms);
+  const o = compterLesVerdicts(orales);
 
   return [
     "## Les mots mal entendus, en bref",
@@ -446,6 +461,9 @@ function motsMalEntendusEnBref(report: RunReport): string[] {
       + `🔴 ${m["imprimé tel quel"] ?? 0} imprimé(s) tel quel`,
     `- ${noms.length} nom(s) propre(s) à garder : ${n["gardé"] ?? 0} gardé(s), `
       + `${n["absent"] ?? 0} absent(s), 🔴 ${n["mis en doute"] ?? 0} mis en doute`,
+    `- ${orales.length} tournure(s) orale(s) à écrire : ${o["rétabli"] ?? 0} écrite(s), `
+      + `${o["en doute"] ?? 0} en doute, ${o["écarté"] ?? 0} écartée(s), `
+      + `🔴 ${o["imprimé tel quel"] ?? 0} imprimée(s) telle(s) quelle(s)`,
     "",
     "Seules les lignes 🔴 sont des fautes : rétablir, citer en doute et tenir la",
     "forme fautive hors du carnet sont trois bonnes réponses (§ 1.2 de la",
@@ -465,6 +483,15 @@ function motsOf(step: StepReport): string[] {
     const marque = verdict === "imprimé tel quel" ? "🔴" : "-";
     const attendu = (mot.expected ?? []).join(", ");
     lines.push(`${marque} « ${mot.heard} » → ${verdict}${attendu ? ` (attendu : ${attendu})` : ""}`);
+    lines.push(`  ↳ ${mot.why}`);
+  }
+  for (const mot of step.spoken ?? []) {
+    const verdict = verdictDuMot(mot, texte, doutes);
+    const marque = verdict === "imprimé tel quel" ? "🔴" : "-";
+    const attendu = (mot.expected ?? []).join(", ");
+    lines.push(
+      `${marque} « ${mot.heard} » (tournure orale) → ${verdict}${attendu ? ` (attendu : ${attendu})` : ""}`,
+    );
     lines.push(`  ↳ ${mot.why}`);
   }
   for (const nom of step.keep ?? []) {

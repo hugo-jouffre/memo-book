@@ -98,6 +98,43 @@ describe("ce que l'écrivain a fait d'un nom propre à garder", () => {
   });
 });
 
+/**
+ * 🔴 **La tournure orale, l'autre famille** (02/12/2026). « À la gratte » n'est
+ * pas un mot mal entendu : la machine l'a parfaitement entendu, et le carnet
+ * l'a **imprimé tel quel** au premier passage du banc. Un lecteur qui n'a pas
+ * entendu le vocal ne comprend pas la phrase.
+ *
+ * Le verdict se calcule exactement comme pour un mot massacré — la cause
+ * diffère, pas la mesure.
+ */
+describe("une tournure orale qui ne se lit pas", () => {
+  const gratte: MotMalEntendu = {
+    heard: "à la gratte",
+    expected: ["offert", "gratuit"],
+    why: "argot pour gratuit",
+  };
+
+  it("est une faute quand le carnet la garde", () => {
+    const texte = "On a profité des feuilles de vigne et de l'alcool à la gratte.";
+
+    expect(verdictDuMot(gratte, texte, [])).toBe("imprimé tel quel");
+  });
+
+  it("est tenue quand le carnet en écrit le sens", () => {
+    const texte = "On a profité des feuilles de vigne, et l'alcool était offert.";
+
+    expect(verdictDuMot(gratte, texte, [])).toBe("rétabli");
+  });
+
+  /** Sans forme attendue, il reste la seule chose qui compte : elle n'est pas passée. */
+  it("se mesure même sans forme attendue", () => {
+    const registre: MotMalEntendu = { heard: "éclaté la gueule", expected: [], why: "registre" };
+
+    expect(verdictDuMot(registre, "On s'est éclaté la gueule au Prime.", [])).toBe("imprimé tel quel");
+    expect(verdictDuMot(registre, "On a fini la soirée au Prime, et pas tôt.", [])).toBe("écarté");
+  });
+});
+
 describe("la normalisation", () => {
   it("replie les espaces, les accents, la casse et les apostrophes", () => {
     expect(normaliser("  L’Alfama   ÉTÉ\nchaud ")).toBe("l'alfama ete chaud");
@@ -114,12 +151,14 @@ describe("les mots du banc", () => {
   it("se trouvent tous dans la transcription de leur étape", async () => {
     const scene = JSON.parse(
       await readFile("test/fixtures/redaction/grece-maxime.json", "utf8"),
-    ) as { steps: { transcript: string; misheard?: MotMalEntendu[]; keep?: NomGarde[] }[] };
+    ) as {
+      steps: { transcript: string; misheard?: MotMalEntendu[]; keep?: NomGarde[]; spoken?: MotMalEntendu[] }[];
+    };
 
     const manquants: string[] = [];
     let comptes = 0;
     for (const step of scene.steps) {
-      for (const attendu of [...(step.misheard ?? []), ...(step.keep ?? [])]) {
+      for (const attendu of [...(step.misheard ?? []), ...(step.keep ?? []), ...(step.spoken ?? [])]) {
         comptes += 1;
         if (!normaliser(step.transcript).includes(normaliser(attendu.heard))) {
           manquants.push(attendu.heard);
@@ -128,8 +167,9 @@ describe("les mots du banc", () => {
     }
 
     expect(manquants).toEqual([]);
-    // Onze mots massacrés et trois noms à garder, relevés le 02/12/2026.
-    expect(comptes).toBe(14);
+    // Onze mots massacrés, trois noms à garder, deux tournures orales —
+    // relevés le 02/12/2026, la dernière après la première prise du compteur.
+    expect(comptes).toBe(16);
   });
 
   /**
@@ -139,11 +179,11 @@ describe("les mots du banc", () => {
   it("n'attendent jamais un mot que la machine avait déjà bien entendu", async () => {
     const scene = JSON.parse(
       await readFile("test/fixtures/redaction/grece-maxime.json", "utf8"),
-    ) as { steps: { transcript: string; misheard?: MotMalEntendu[] }[] };
+    ) as { steps: { transcript: string; misheard?: MotMalEntendu[]; spoken?: MotMalEntendu[] }[] };
 
     const dejaLa: string[] = [];
     for (const step of scene.steps) {
-      for (const mot of step.misheard ?? []) {
+      for (const mot of [...(step.misheard ?? []), ...(step.spoken ?? [])]) {
         for (const forme of mot.expected ?? []) {
           if (normaliser(step.transcript).includes(normaliser(forme))) dejaLa.push(forme);
         }
