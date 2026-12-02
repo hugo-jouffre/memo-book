@@ -63,6 +63,15 @@ targets:
         CFBundleDisplayName: MemoBook
         CFBundleLocalizations:
           - fr
+        # **Enregistrer en continuant, l'app fermée** (T323, Hugo, 08/11/2026).
+        #
+        # Sans ce mode, iOS suspend l'app dès qu'on en sort et la capture
+        # s'arrête **en silence** : le fichier garde ce qui précède, la barre
+        # reste affichée, et le voyageur croit parler dans un micro qui
+        # n'écoute plus. C'est le seul mode demandé — ni position, ni
+        # téléchargement.
+        UIBackgroundModes:
+          - audio
         # Monter ce numéro dès que la version courante est **approuvée** sur
         # l'App Store : son train est alors fermé, et l'envoi échoue en
         # « Invalid Pre-Release Train », quel que soit le numéro de build.
