@@ -117,6 +117,8 @@ la première lecture.** Une phrase qui n'a de sens qu'avec la voix se réécrit.
 | « Lisbonne c'est plus petit comme ville, comme quartier pardon » | il se corrige | « Le quartier est bien plus petit. » |
 | « attends, je recommence » | il s'adresse à l'app | rien : ça ne s'écrit pas |
 | « on a mangé une super terrasse » | ils y ont déjeuné | « On a déjeuné sur une très belle terrasse. » |
+| « le vin était à l'œil » | il était offert | « Le vin était offert. » |
+| « on a mangé pour que dalle » | ça ne leur a presque rien coûté | « On a mangé pour trois fois rien. » |
 
 **Un passage incohérent avec le reste ne se transpose pas.** « Le spectacle a
 fini vers neuf heures, alors on s'est installés pour le voir » — un spectacle
@@ -361,6 +363,20 @@ doit la reconnaître dès la troisième ligne.
 - **Ses mots qui portent un sens** : ses mots signature (« dingue », « à fond »,
   « nickel »), ses images, ses expressions (« sortir le grand jeu »). Au moins
   trois par étape, s'il y en a trois.
+
+  🔴 **« Qui portent un sens » veut dire : pour un lecteur qui n'a jamais
+  entendu le vocal.** C'est le test du § 1.1, et il passe avant ce nombre de
+  trois. Les quatre exemples ci-dessus se comprennent de tout le monde ; une
+  tournure dont le sens est **local à l'oral** ne se garde pas telle quelle,
+  même si elle est très bien de lui. « Le vin était à l'œil » s'écrit « le vin
+  était offert » ; « on a mangé pour que dalle », « on a mangé pour trois fois
+  rien ». Ce qui se perd là se rattrape ailleurs : sa voix est dans toute
+  l'étape, pas dans ce mot-là.
+
+  ⚠️ **Et surtout, on ne compense pas en en imprimant une qu'on n'a pas
+  comprise.** Trois expressions dont une est opaque, c'est deux expressions et
+  une phrase que le lecteur relit deux fois sans y arriver. Le compte de trois
+  est un objectif, jamais une raison de garder ce qui bloque.
 - **Son humour**, son autodérision, ses exagérations comiques (« j'ai bien
   cru qu'on n'arriverait jamais »). C'est souvent ce qu'il voulait le plus
   transmettre.
