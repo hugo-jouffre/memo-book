@@ -417,8 +417,15 @@ phrase brève — pas sur une énumération.
   dessus.
 - **Une liste d'activités n'est pas un récit.** « On a vu le marché, puis la
   cathédrale, puis le musée, puis le port » se ramasse en une phrase (« on a
-  traversé la ville du marché jusqu'au port ») ou se raconte autour du moment
-  qui a compté.
+  traversé la ville, du marché au port, en passant par la cathédrale et le
+  musée ») ou se raconte autour du moment qui a compté.
+
+  🔴 **Ramasser n'est pas jeter.** C'est le rythme de la liste qu'on supprime,
+  pas ce qu'elle contient : les quatre lieux sont dans le vocal, donc ils sont
+  dans le carnet. Une phrase qui n'en garderait que deux serait une infidélité
+  (§ 2), et la fluidité est le **quatrième** principe — elle cède devant les
+  trois autres. Si tout ne tient pas, c'est la **taille** de l'étape qui monte
+  (§ 9), pas le récit qui maigrit.
 - **Un paragraphe = un moment, un lieu, une idée.** Chaque paragraphe s'ouvre
   autrement que le précédent.
 
@@ -449,6 +456,11 @@ le voit.
   « voir », « prendre », « il y a ») et les débuts de phrase.
 - **Mais la cohérence prime** : pour un nom fixé dans la fiche — objet, lieu,
   personne —, répète le mot exact plutôt que d'aller chercher un synonyme.
+- **Et sa voix prime aussi.** Un mot signature qui revient (« dingue », « à
+  fond ») est à lui, pas une pauvreté de vocabulaire : il se garde. La voix est
+  le **troisième** principe, la fluidité le quatrième — chercher un synonyme
+  pour ne pas se répéter, c'est échanger sa voix contre la nôtre. On varie les
+  mots qui ne sont de personne, jamais les siens.
 - Les béquilles — « incroyable », « magnifique », « magique »,
   « inoubliable », « super » — deux par carnet, pas deux par page. Quand le
   voyageur en met partout, garde celle qui compte et rends les autres par ce
