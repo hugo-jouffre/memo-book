@@ -1,0 +1,461 @@
+# Revue du carnet de Gaëlle — diff contre le contrat
+
+Revue du carnet « Gaëlle et Séb », 52 pages, croisière du 13 au 24 novembre
+2026, PDF du 30/11/2026 (`render_profile: preview`, Chromium / Skia m97).
+
+Ce document ne propose pas de nouveau contrat : il confronte ce que le carnet
+montre à ce que `LAYOUT_KB.md` et `payloadValidator.ts` exigent déjà. Trois
+colonnes — ce qui enfreint le contrat, ce que le contrat ne couvre pas, et les
+décisions qu'il vaut la peine de rouvrir.
+
+Les mesures de remplissage viennent d'un rendu page à page du PDF, moyenné par
+blocs de 4 × 4 px pour neutraliser le grain du papier, puis comparé à la couleur
+du papier. Sans ce moyennage une page blanche mesure 49 % : la première mesure
+était inexploitable.
+
+---
+
+## Le constat principal
+
+Deux manquements au barème des tailles d'étape expliquent presque tout ce qui
+ne va pas dans ce carnet. Ce ne sont pas des règles manquantes : elles sont
+écrites dans `STEP_SIZES` et `EDITORIAL_LIMITS`.
+
+| Étape | Signes | Taille | Pages dues | Pages rendues |
+|---|---|---|---|---|
+| 13 nov. (p. 6) | 533 | M | 1 | 2 |
+| 14 nov. (p. 10) | 374 | S | 1 | 2 |
+| 15 nov. (p. 16) | 411 | M | 1 | 2 |
+| 16 nov. (p. 20) | 541 | M | 1 | 2 |
+| 24 nov. (p. 48) | **2 826** | hors barème | — | 5 |
+
+Les quatre premières lignes produisent huit pages à moitié vides. La dernière
+produit le fourre-tout des p. 49 à 51.
+
+---
+
+## A. Le carnet enfreint le contrat — à corriger dans le code
+
+### A1. Une étape dépasse le plafond absolu de 2 300 signes
+
+L'étape du 24 novembre fait **2 826 signes**. `EDITORIAL_LIMITS.stepMaxChars`
+vaut `STEP_SIZES.XXL.max`, soit **2 300**, et XXL est déjà réservée à la cible
+« Détaillé ». L'étape dépasse de 23 %, et s'étale sur cinq pages là où XXL en
+prévoit trois.
+
+C'est la cause directe du déversement : tout le texte non placé ailleurs s'est
+retrouvé là. Huit fragments relevant de cinq journées différentes, dont une
+soirée du 17 novembre imprimée après l'arrivée du 24, et un « tout en quittant
+Lisbonne » quatre jours après la date concernée.
+
+`checkStep` aurait dû lever une erreur. Soit le payload n'est pas passé par
+`validatePayload`, soit le découpage amont a fusionné des étapes après la
+validation. À tracer en premier : c'est le défaut le plus coûteux du carnet et
+il est déjà interdit.
+
+### A2. Quatre étapes d'une page sont rendues sur deux
+
+374, 411, 533 et 541 signes relèvent de S ou M, dont `pages: 1`. Elles occupent
+deux pages chacune. La seconde page reçoit quelques lignes, puis le vide, puis
+l'encart poussé en bas.
+
+Mesuré : p. 11 à 7,8 % de remplissage, p. 17 à 9,7 %, p. 7 à 15,2 %, p. 21 à
+14,1 %. Le plus grand vide intérieur d'un seul tenant atteint 55,8 % de la
+hauteur de la p. 11.
+
+À vérifier du côté de `repartirRecit` et du groupement d'étapes : une étape de
+taille S ou M ne doit pas produire de page de suite.
+
+### A3. Des encarts de remplissage, que le contrat demande d'omettre
+
+`LAYOUT_KB` § « Les fun facts », règle 4 : *« Score de pertinence. En dessous du
+seuil, ne rien mettre : omettre `fun_facts` est toujours préférable à un encart
+de remplissage. »* Et dans la table : *« Un chiffre trouvé pour meubler une page
+vide → Non, omettre. »*
+
+Quatre encarts ne passent pas ce seuil :
+
+- **p. 10** — reprend huit mots consécutifs de la phrase qu'il surplombe
+  (« le dress code noir et blanc avec une touche de rouge »), puis conclut que
+  c'est « souvent utilisé pour des soirées élégantes ».
+- **p. 35** — « la tour de la cathédrale de Cadix offre une vue à 360° », alors
+  que le récit dit trois lignes plus haut « la vue panoramique à 360° est très
+  belle ».
+- **p. 45** — « Ibiza est célèbre pour ses clubs et ses fêtes », sans
+  information, et à contresens : on est le 23 novembre, le bateau passe au
+  large, Gaëlle fait ses valises.
+- **p. 50** — « le navire dispose d'une maquette impressionnante exposée à
+  bord » : la description de la photo d'à côté, avec un adjectif en guise de
+  fait.
+
+### A4. Deux écarts hors de la fenêtre entre encarts
+
+Le contrat impose *« deux au moins et quatre au plus d'un encart au suivant »*.
+Les encarts tombent aux pages 3, 7, 10, 13, 16, 21, 24, 28, 32, 35, 39, 42, 45,
+50 : deux écarts de cinq pages (16 → 21 et 45 → 50).
+
+Le reste est conforme, y compris la rotation des titres — jamais deux fois le
+même d'affilée sur les quatorze encarts.
+
+### A5. Deux quiz dont la réponse est inventée
+
+Le contrat est explicite : la question vient *« de ce que le voyageur a
+raconté, ou un fait vérifiable du lieu, jamais inventé »*.
+
+- **p. 29** — « Quel monument célèbre voit-on à Belém ? », réponse attendue
+  « Tour de Belém ». Cette tour n'est nommée **nulle part** dans le carnet ; le
+  récit de la p. 28 cite le monastère des Hiéronymites et la fabrique du pastel.
+  Pire, « Christ Roi », proposé comme mauvaise réponse, est bel et bien dans le
+  récit p. 27 : le lecteur attentif est piégé, pas le distrait.
+- **p. 51** — « Quel était le dress code pour la soirée à Lisbonne ? », réponse
+  « Total Black ». Aucun dress code n'est mentionné dans les sept pages de
+  Lisbonne. Le « total black » existe, mais p. 50, pour une autre soirée.
+
+---
+
+## B. Le contrat ne dit rien — à ajouter
+
+### B1. Rien ne vérifie le résultat après rendu
+
+Tout le barème raisonne en **signes avant composition**. C'est juste et c'est
+mesuré, mais aucune étape de la chaîne ne regarde la page produite. Les douze
+pages sous 22 % de remplissage passent toutes les capacités en signes sans
+déclencher quoi que ce soit — elles sont conformes au barème et vides à l'œil.
+
+La borne basse existante (§ « Les deux bornes basses ») porte sur **l'étape**,
+pas sur la page : aucune étape du carnet ne tombe sous 200 signes, donc elle ne
+se déclenche jamais. C'est bien le cas A2 qui crée des pages vides à partir
+d'étapes valides.
+
+Proposition : mesurer après rendu, avec un plancher par page et un plafond de
+vide intérieur. L'outil existe et tourne sans dépendance.
+
+### B2. Aucune règle n'attache un sticker à ce qui est raconté
+
+La bibliothèque est là (44 dessins, 19 familles, `assets/stickers/`), le quota
+est réglé (`decoration_quota`, 2 par étape). Mais rien ne dit qu'un sticker doit
+correspondre au récit de la page.
+
+Résultat sur un voyage fait en train et en bateau, sans un seul vol : un
+**avion** quatre fois (p. 4, 14, 26, 41), un **passeport-avion** trois fois
+(p. 19, 27, 42), et un **polaroid de plage tropicale** trois fois (p. 15, 24,
+38) pour une Méditerranée de novembre où ils achètent un bonnet à Savone.
+
+Sur 31 placements, 30 n'ont aucun mot-clé correspondant dans le texte de leur
+page.
+
+Le mode de transport est déjà connu du modèle (`mode` sur chaque point de
+trajet, § « Le trait des trajets »). Il suffirait d'interdire la famille
+« avion » quand aucun trajet du carnet n'est aérien.
+
+### B3. Rien ne vérifie la cohérence lieu / date d'une page à l'autre
+
+Une page datée du 24 novembre peut parler de Lisbonne, quittée le 20. C'est le
+cas des p. 49 et 50. Le contrôle est trivial : les lieux cités dans le texte
+doivent correspondre à une escale à ± 1 jour de la date de la page.
+
+### B4. Un encart peut reformuler le récit
+
+Le contrat demande que *« la matière vienne du récit »*, ce qui est juste, mais
+n'interdit pas d'en reprendre la phrase. L'encart de la p. 10 reprend huit mots
+consécutifs. Une limite de quatre mots consécutifs communs suffit à l'attraper.
+
+### B5. Un quiz peut précéder sa réponse
+
+Le contrat exige *« un récit qui ne donne pas la réponse »* sur la page du quiz
+— respecté. Mais rien n'exige que la réponse ait **déjà été lue**. Les trois
+quiz restants (p. 6, 20, 38) ont leur réponse à la page suivante : ils
+déflorent le récit au lieu de le réviser.
+
+À ajouter : la réponse doit figurer dans les pages de la journée visée, situées
+**avant** le quiz. Et aucun des mauvais choix ne doit apparaître ailleurs dans
+le carnet.
+
+---
+
+## C. Décisions à rouvrir — avis, à trancher
+
+Ces quatre points sont **conformes au contrat**. Je les signale parce qu'ils
+m'ont fait trébucher à la lecture du carnet, pas parce qu'ils sont faux.
+
+### C1. Le trait droit en pointillés pour le bateau
+
+§ « Le trait des trajets » : bateau = ligne droite en pointillés. La convention
+marche entre deux îles. Sur Barcelone → Cadix, elle trace une droite de
+1 000 km **à travers l'Espagne**, et se lit comme un vol — d'autant plus que
+l'avion, lui, a droit à une courbe. Même chose pour Cadix → Malaga et pour le
+retour vers Marseille (p. 34, 40, 44).
+
+Proposition : garder la droite sous un seuil de distance, suivre la côte
+au-delà. Le coût est réel — il faut des points de passage en mer — mais le
+générateur de cartes peut les tester contre les polygones de terre.
+
+### C2. Les quatre titres d'encart
+
+Décision documentée : varier le titre pour que le carnet ne répète pas le même
+mot. Objection : « Infos », « Fun fact », « Culture générale » et « Le
+saviez-vous ? » désignent le même objet, et le lecteur cherche une distinction
+qui n'existe pas. Compromis possible : garder la rotation, mais sur deux titres
+au lieu de quatre.
+
+### C3. La réponse de quiz imprimée à l'envers
+
+Décision documentée, « comme dans les pages de jeux ». Objection : à cette
+taille le texte retourné se lit en deux secondes, et laisse une ligne grise sous
+chaque quiz. Enjeu faible.
+
+### C4. « Quiz rédigé par IA »
+
+Décision documentée, et correctement limitée aux pages de quiz. Objection : sur
+un objet souvenir, c'est la seule phrase du livre qui parle du produit et non du
+voyage. Enjeu faible, mais il se pose.
+
+---
+
+## Ce qui tombe de ma revue précédente
+
+Cette revue a d'abord été faite à partir du seul PDF, sans accès au dépôt.
+Plusieurs livrables font double emploi et ne doivent pas être repris :
+
+- **Une bibliothèque de 22 stickers SVG** — redondante avec les 44 dessins déjà
+  importés dans `assets/stickers/`.
+- **Un système de six gabarits de page** — le catalogue en compte déjà
+  quatorze, mieux spécifiés.
+- **Un validateur de payload** — `payloadValidator.ts` couvre déjà les
+  capacités, les paragraphes, les photos par layout et les tailles d'étape.
+  Seuls les contrôles B2 à B5 sont nouveaux.
+- **Treize cartes SVG** avec route maritime côtière — utiles seulement si C1
+  est tranché dans ce sens.
+
+Ce qui reste : la mesure après rendu (B1), les quatre contrôles sémantiques
+(B2 à B5), et le relevé des manquements ci-dessus.
+
+---
+
+## Vérifications faites
+
+- Remplissage, vide intérieur et répartition de l'encre mesurés sur les
+  52 pages rendues en image.
+- Longueurs d'étape recalculées depuis le texte du PDF et comparées à
+  `STEP_SIZES`.
+- Présence de chaque réponse de quiz et de chaque leurre cherchée dans le texte
+  intégral du carnet.
+- Titres des quatorze encarts vérifiés contre la règle « jamais deux fois le
+  même d'affilée » : conforme.
+- Écarts entre encarts recalculés page à page.
+
+---
+
+## Trace de A1 — par où l'étape est passée
+
+Deux chemins mènent au PDF.
+
+**Le backend.** `jobs/structure.ts` appelle `validatePayload` (ligne 484) et
+**lève une erreur** si le payload est invalide :
+
+```ts
+throw new Error(`Le carnet généré ne respecte pas le format attendu — ${details}`);
+```
+
+Une étape de 2 826 signes dépasse `EDITORIAL_LIMITS.stepMaxChars` et ne peut
+pas franchir cette ligne.
+
+**L'atelier.** `MemoBook Generator/public/`, environ 15 000 lignes, compose le
+carnet (`structurerEtape`, `repartirRecit`, `preferenceEncart`, `placerQuiz`)
+et appelle APITemplate directement. Il ne contient :
+
+- aucun appel à `validatePayload` ni `assertValidPayload` ;
+- aucune occurrence de `STEP_SIZES`, `stepMaxChars`, `2300`, `1440`, ni des
+  tailles S / M / L / XL.
+
+Le seul code partagé entre les deux composeurs est `photoRatio.ts`, recopié en
+`public/ratio-photos.js` par `npm run ratio:build`. Le barème et le validateur
+ne le sont pas.
+
+**Ce que ça explique pour A2.** `structurerEtape` évalue trois découpages — le
+nombre de pages naturel, **une page de plus**, une page de moins en corps
+serré. Son commentaire est explicite : *« sur une page de plus — pour une étape
+courte, c'est le scénario A »*. Étaler une étape courte sur deux pages n'est
+donc pas un accident, c'est une stratégie de l'atelier. Elle contredit le
+barème du backend, où S et M valent une page. **Les deux composeurs n'ont pas
+les mêmes règles.**
+
+**Ce que je n'ai pas pu établir.** Rien dans le dépôt ne prouve lequel des deux
+chemins a produit ce PDF précis. Le raisonnement tient par l'absurde : passée
+par le backend, l'étape du 24 novembre aurait levé une erreur. Soit elle vient
+de l'atelier, soit elle s'est formée après la validation.
+
+### Correction : le filigrane ne vient pas du gabarit
+
+J'avais classé « REV » et « APITemplate.io — Page X of 52 » parmi les choses à
+retirer du gabarit. C'est faux. Ces chaînes n'apparaissent **nulle part** dans
+`index.html`, `style.css`, l'atelier ou le backend — la seule occurrence de
+« REV » est fortuite, dans le base64 de `fonts.css`. Elles sont injectées par
+APITemplate.io, vraisemblablement au titre du plan utilisé.
+
+Le correctif est donc du côté du compte, pas du code. `docs/apitemplate.md`
+n'en dit rien : une ligne y gagnerait.
+
+### La décision à prendre
+
+Ce n'est pas « corriger un bug » mais « décider qui fait autorité » :
+
+1. **L'atelier appelle le validateur.** Il est en TypeScript côté backend,
+   l'atelier en JS navigateur : il faudrait le générer, comme `ratio-photos.js`.
+   Précédent existant dans le dépôt (`npm run ratio:build`).
+2. **Tous les carnets passent par le backend**, l'atelier ne servant qu'à
+   l'aperçu.
+3. **Deux composeurs assumés**, avec le barème dupliqué — le plus coûteux à
+   tenir dans le temps, et c'est la situation actuelle sans qu'elle ait été
+   décidée.
+
+---
+
+## Ce qui a été fait — la piste 1
+
+L'atelier appelle désormais le validateur du back-end, sur le modèle de
+`npm run ratio:build`.
+
+| Fichier | Rôle |
+|---|---|
+| `backend/scripts/build-payload-validator.ts` | génère le bundle depuis `payloadValidator.ts` |
+| `MemoBook Generator/public/validateur-payload.js` | le bundle, 160 ko, **généré — ne pas éditer** |
+| `backend/test/validateurPayloadAtelier.test.ts` | parité et péremption, 5 tests |
+| `npm run validateur:build` | régénère ; `-- --check` vérifie seulement |
+
+`app.js` appelle `ValidateurPayload.validatePayload(payload)` juste avant
+`create-pdf` : les avertissements partent au journal, les erreurs lèvent, et
+rien n'est envoyé. Même comportement que `jobs/structure.ts`.
+
+**Le schéma est inliné à la génération.** `payloadValidator.ts` lit
+`gpt_image_schema.yaml` sur le disque ; le navigateur n'en a pas. Un plugin
+esbuild substitue le schéma déjà résolu au module de chargement. Il faut donc
+régénérer après toute modification du YAML — le test le rappelle.
+
+### Vérifié
+
+- Parité **verdict par verdict** entre la source et le bundle sur sept
+  payloads, pas seulement sur le refus.
+- La borne est au bon cran : 2 300 signes passent, 2 301 non.
+- Les quatre payloads réels du dépôt (`data.json`, `samples/layouts.json`,
+  `samples/showcase.json`, `samples/plats.json`) passent **sans erreur** — le
+  refus strict ne bloquera donc pas l'atelier sur les formes connues.
+- Le test de péremption **échoue** quand le fichier est périmé, et
+  `-- --check` sort en 1. Vérifié en altérant le fichier à la main.
+
+### Un défaut corrigé au passage
+
+`build-ratio-photos.ts` écrivait sa cible **dès qu'on l'importait** — or
+`ratioPhotosAtelier.test.ts` l'importe pour appeler `construire()`. Son test de
+péremption se comparait donc à un fichier qu'il venait d'écrire : il ne pouvait
+pas échouer, et `ratio:build --check` ne tourne dans aucun workflow. Le fichier
+n'avait pas dérivé, mais rien ne l'en empêchait. Les deux scripts gardent
+maintenant leur effet de bord derrière une condition « lancé en script ».
+
+### Éprouvé sur le moteur de l'atelier
+
+`mise-en-page.js` ne touche ni au DOM ni au réseau : il se charge dans Node et
+compose un carnet complet hors navigateur. Deux carnets y sont passés, puis
+validés.
+
+| Carnet | Étapes | Pages composées | Verdict |
+|---|---|---|---|
+| Cyclades — enregistrement d'atelier réel | 9 | 18 | **0 erreur**, 2 avertissements |
+| Gaëlle — récits repris du PDF | 17 | 40 | **1 erreur** |
+
+L'unique erreur sur le carnet de Gaëlle est exactement celle qu'on cherchait :
+
+```
+days[36] — 2826 caractères pour l'étape — maximum 2300 (taille XXL, trois pages).
+```
+
+C'est l'étape du 24 novembre, celle qui a produit les pages 49 à 51. La chaîne
+tient donc de bout en bout : le composeur de l'atelier fabrique le payload, le
+validateur branché le refuse, et il ne refuse rien d'autre — le carnet Cyclades
+passe sans une erreur.
+
+*Réserve :* les deux carnets ont été composés sans photos (`ratio: 0`), ce qui
+exerce le découpage en pages et le barème, pas le placement des images. Les 40
+pages de Gaëlle ne sont donc pas comparables aux 52 du PDF d'origine.
+
+---
+
+## Ce qui a été fait — le plancher (B1)
+
+Le seul angle que le barème ne couvrait pas : vérifier la page **produite**,
+pas le compte de signes qui l'a précédée.
+
+| Fichier | Rôle |
+|---|---|
+| `backend/src/services/remplissage.ts` | la mesure et les bornes, sans dépendance |
+| `backend/scripts/mesurer-remplissage.ts` | rend les pages, mesure, applique le plancher |
+| `backend/test/remplissage.test.ts` | 17 tests, dont la calibration |
+| `npm run plancher` | `-- --data`, `-- --profile`, `-- --rapport` |
+
+Les pages sont capturées élément par élément (`.page`) avec Playwright, comme
+`test/visual` — c'est le chemin de peinture de l'impression, sans faire entrer
+poppler dans l'équation. À défaut du Chromium de Playwright, le script se
+rabat sur le Chrome du poste : on mesure une surface, pas des pixels de
+référence, et un contrôle qu'on saute ne sert à rien.
+
+### Deux calibrations qui ont demandé une correction
+
+**Le grain du papier.** Comparer pixel à pixel donnait 49 % de remplissage sur
+une page blanche. La page est donc moyennée par blocs de 4 × 4, et le papier
+estimé par le quartile haut des luminances de bloc. Un test fige cette
+propriété : si elle tombe, la mesure est redevenue du bruit.
+
+**Les pages de structure.** Le premier jet signalait le colophon du gabarit —
+« Tout commence… par une feuille blanche », 2 % de remplissage. Il est vide par
+construction. Les bornes ne s'appliquent donc qu'aux pages `page--day`, et les
+doubles se forment par `page--gauche` suivie de `page--droite`, ce que le
+gabarit sait déjà, plutôt qu'une arithmétique sur les numéros.
+
+Le seuil de déséquilibre gauche/droite est passé de 55 à 65 % pour la même
+raison : les pages saines du gabarit penchent déjà à 57-60 %, celles du carnet
+de Gaëlle à 68-76 %. Un seuil qui sonne sur le cas normal finit ignoré.
+
+### Deux gravités, et pourquoi
+
+`samples/showcase.json` a deux pages à 20,3 et 21,4 % — sous le plancher de
+22 %, mais maigres plutôt que cassées. Bloquer dessus aurait laissé deux
+sorties : desserrer le seuil jusqu'à ne plus rien attraper, ou retoucher un
+échantillon de référence pour verdir la CI. Les deux sont mauvaises.
+
+Les bornes ont donc deux crans. **Bloquant** sous 15 % de remplissage ou
+au-delà de 35 % de vide d'un seul tenant : huit des douze pages creuses du
+carnet de Gaëlle y tombent, aucun échantillon du gabarit n'en approche.
+**Signal** pour le reste — le déséquilibre gauche/droite et les doubles pages
+n'arrêtent jamais la chaîne : ils relèvent du jugement éditorial.
+
+`--strict` fait échouer sur les signaux aussi, `--rapport` ne fait jamais
+échouer.
+
+### Vérifié
+
+- La mesure TypeScript confrontée à la mesure Swift qui a servi à l'audit, sur
+  les mêmes pages du carnet de Gaëlle : **écart moyen 1,75 point**, et la
+  colonne « vide intérieur » identique à 0,3 point près. L'écart maximum,
+  8 points sur une page saturée de photos, vient du décodage JPEG — sans effet
+  sur un plancher à 22 %.
+- Les deux échantillons du gabarit sortent en 0 : `data.json` sans un écart,
+  `showcase.json` avec trois signaux et aucun bloquant.
+
+### Branché dans la CI
+
+Étape « Plancher de remplissage » de `template-preview.yml`, après la
+non-régression visuelle. C'est le bon endroit : ce workflow tourne déjà dans
+le conteneur Playwright — Chromium et polices figées — et vient de rendre le
+carnet deux fois. Le coût est nul. `backend/src/services/remplissage.ts` a été
+ajouté à ses chemins de déclenchement.
+
+`ci-backend.yml` aurait demandé d'y installer un navigateur pour rien.
+
+### Reste à faire
+
+- L'avertissement « nombre impair de pages » du validateur de payload se
+  déclenche sur presque chaque étape des quatre échantillons. Soit il est mal
+  calibré, soit il est inutile : dans l'atelier il remplira le journal à
+  chaque génération.
+- Les trois signaux de `showcase.json` sont à regarder : soit l'échantillon
+  mérite deux pages un peu plus denses, soit le plancher de 22 % est à revoir.
