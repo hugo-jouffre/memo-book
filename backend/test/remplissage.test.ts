@@ -189,14 +189,26 @@ describe("verifierPlancher", () => {
   });
 
   it("sépare l'indéfendable du discutable", () => {
-    // 7,8 % est la page 11 du carnet de Gaëlle ; 20,3 % est une page de
-    // `samples/showcase.json`. Les traiter pareil obligerait à desserrer le
-    // seuil jusqu'à ne plus rien attraper.
+    // 7,8 % est la page 11 du carnet de Gaëlle, 16,6 % est sa page 10. Les
+    // traiter pareil obligerait à desserrer le seuil jusqu'à ne plus rien
+    // attraper.
     expect(verifierPlancher([m(1, 7.8)])[0]!.gravite).toBe("bloquant");
-    expect(verifierPlancher([m(1, 20.3)])[0]!.gravite).toBe("signal");
+    expect(verifierPlancher([m(1, 16.6)])[0]!.gravite).toBe("signal");
 
     expect(verifierPlancher([m(1, 40, { videInterieurPct: 55.8 })])[0]!.gravite).toBe("bloquant");
     expect(verifierPlancher([m(1, 40, { videInterieurPct: 20 })])[0]!.gravite).toBe("signal");
+  });
+
+  it("laisse passer la page la plus maigre que le gabarit assume", () => {
+    // Page 4 de `samples/showcase.json` : 20,3 % de remplissage en profil
+    // print, 21,7 % en preview — et la page 5 du même échantillon, 21,4 puis
+    // 31,5 %. Un plancher qui sonne sur une lecture et pas sur l'autre ferait
+    // dépendre son verdict de la teinte du papier.
+    for (const lecture of [20.3, 21.7, 21.4, 31.5]) {
+      expect(verifierPlancher([m(1, lecture)]).filter((a) => a.regle === "plancher")).toEqual([]);
+    }
+    // Et il reste au-dessus de la page 10 du carnet de Gaëlle.
+    expect(verifierPlancher([m(1, 16.62)]).some((a) => a.regle === "plancher")).toBe(true);
   });
 
   it("ne bloque jamais sur un déséquilibre ou une double page", () => {

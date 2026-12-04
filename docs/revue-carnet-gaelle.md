@@ -413,7 +413,7 @@ pas le compte de signes qui l'a précédée.
 |---|---|
 | `backend/src/services/remplissage.ts` | la mesure et les bornes, sans dépendance |
 | `backend/scripts/mesurer-remplissage.ts` | rend les pages, mesure, applique le plancher |
-| `backend/test/remplissage.test.ts` | 17 tests, dont la calibration |
+| `backend/test/remplissage.test.ts` | 20 tests, dont la calibration |
 | `npm run plancher` | `-- --data`, `-- --profile`, `-- --rapport` |
 
 Les pages sont capturées élément par élément (`.page`) avec Playwright, comme
@@ -441,10 +441,11 @@ de Gaëlle à 68-76 %. Un seuil qui sonne sur le cas normal finit ignoré.
 
 ### Deux gravités, et pourquoi
 
-`samples/showcase.json` a deux pages à 20,3 et 21,4 % — sous le plancher de
-22 %, mais maigres plutôt que cassées. Bloquer dessus aurait laissé deux
-sorties : desserrer le seuil jusqu'à ne plus rien attraper, ou retoucher un
-échantillon de référence pour verdir la CI. Les deux sont mauvaises.
+`samples/showcase.json` a deux pages à 20,3 et 21,4 % — maigres plutôt que
+cassées. Bloquer dessus aurait laissé deux sorties : desserrer le seuil jusqu'à
+ne plus rien attraper, ou retoucher un échantillon de référence pour verdir la
+CI. Les deux sont mauvaises. (Le plancher est depuis descendu à 18 % et ne les
+signale plus — § « Le plancher descend à 18 % » plus bas.)
 
 Les bornes ont donc deux crans. **Bloquant** sous 15 % de remplissage ou
 au-delà de 35 % de vide d'un seul tenant : huit des douze pages creuses du
@@ -461,9 +462,9 @@ n'arrêtent jamais la chaîne : ils relèvent du jugement éditorial.
   les mêmes pages du carnet de Gaëlle : **écart moyen 1,75 point**, et la
   colonne « vide intérieur » identique à 0,3 point près. L'écart maximum,
   8 points sur une page saturée de photos, vient du décodage JPEG — sans effet
-  sur un plancher à 22 %.
+  sur un plancher à 18 %.
 - Les deux échantillons du gabarit sortent en 0 : `data.json` sans un écart,
-  `showcase.json` avec trois signaux et aucun bloquant.
+  `showcase.json` avec un signal et aucun bloquant.
 
 ### Branché dans la CI
 
@@ -475,10 +476,65 @@ ajouté à ses chemins de déclenchement.
 
 `ci-backend.yml` aurait demandé d'y installer un navigateur pour rien.
 
+### Le plancher descend à 18 %
+
+Les deux pages maigres de `samples/showcase.json` ont été jugées acceptables :
+le plancher passe donc **sous** elles. Reste à savoir de combien, et la mesure
+le dit elle-même.
+
+**Le chiffre bouge avec la teinte du papier.** La même page, le même moteur,
+seul le profil change :
+
+| Page de `showcase.json` | profil `print` | profil `preview` | écart |
+|---|---|---|---|
+| p. 4 | 20,3 % | 21,7 % | +1,4 pt |
+| p. 5 | 21,4 % | **31,5 %** | **+10,1 pt** |
+| p. 6 | 38,6 % | 41,6 % | +3,0 pt |
+| p. 7 | 42,2 % | 41,3 % | −0,9 pt |
+| p. 8 | 73,6 % | 72,8 % | −0,8 pt |
+| p. 9 | 54,2 % | 53,3 % | −0,9 pt |
+
+Le papier étant estimé comme le ton dominant de la page, une page portant un
+grand aplat très clair change de camp quand le fond passe du blanc au crème.
+S'ajoute l'écart déjà mesuré entre la mesure TypeScript et la mesure Swift de
+l'audit : **1,75 point en moyenne**.
+
+Un plancher à 20 % tiendrait 0,3 point sous la plus basse lecture d'une page
+qu'on accepte : son verdict dépendrait du profil de rendu. **18 % est le plus
+haut plancher qui passe sous chaque page acceptée de plus que l'écart mesuré.**
+
+**Ce que ça coûte, vérifié en rejouant les mesures du carnet de Gaëlle dans
+`verifierPlancher`** — dix pages de contenu sous 22 % :
+
+| Page | Remplissage | Vide int. | Bas vide | Plancher 22 % | Plancher 18 % |
+|---|---|---|---|---|---|
+| 11 | 7,8 % | 55,8 % | 5,8 % | bloquant ×2 | bloquant ×2 |
+| 17 | 9,7 % | 54,4 % | 5,5 % | bloquant ×2 | bloquant ×2 |
+| 16 | 14,1 % | 35,0 % | 6,6 % | bloquant | bloquant |
+| 21 | 14,1 % | 47,4 % | 6,6 % | bloquant ×2 | bloquant ×2 |
+| 7 | 15,2 % | 45,3 % | 6,6 % | bloquant (vide) | bloquant (vide) |
+| 45 | 15,3 % | 42,0 % | 6,6 % | bloquant (vide) | bloquant (vide) |
+| 10 | 16,6 % | 31,0 % | 6,6 % | signal ×2 | signal ×2 |
+| 12 | 18,6 % | 10,6 % | 4,7 % | signal | **plus rien** |
+| 29 | 20,4 % | 2,6 % | **53,3 %** | signal | **plus rien** |
+| 39 | 21,2 % | 32,5 % | 6,6 % | signal ×2 | signal (vide) |
+
+**8 sur 10 au lieu de 10 sur 10.** Aucun bloquant perdu. Les deux pages qui
+passent sont celles que le remplissage seul départageait, et c'est justement la
+bande où il est le moins fiable.
+
+La page 29 n'est pourtant pas défendable : sa **moitié basse est vide à 53 %**.
+`basDePageVidePct` la mesure déjà, à chaque page, et **aucune règle ne la lit**.
+C'est la règle qui rattraperait ce que le plancher abandonne — elle n'est pas
+écrite.
+
 ### Reste à faire
 
-- Les trois signaux de `showcase.json` sont à regarder : soit l'échantillon
-  mérite deux pages un peu plus denses, soit le plancher de 22 % est à revoir.
+- Une borne sur `basDePageVidePct`, qui reprendrait la page 29 et les pages du
+  même genre : du contenu correct qui s'arrête à mi-hauteur.
+- Le dernier signal de `showcase.json` : la double 7-8 à 57,9 % de remplissage
+  moyen, pour un plafond de 55 %. C'est un plafond de double page, pas le
+  plancher — à regarder à part.
 
 ### Ce que j'ai retiré de cette liste
 
