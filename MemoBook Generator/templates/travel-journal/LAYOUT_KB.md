@@ -275,16 +275,37 @@ côté) — un city trip, une île —, les cartes changent de rôle :
    - **trace le parcours** qui les relie, dans l'ordre ;
    - écrit le nom de la ville en tête et pose une barre d'échelle (« 1 km »).
 
-**Ni rue ni fleuve** : les données mondiales disponibles hors ligne (Natural
-Earth) sont trop grossières à cette échelle — la Seine y passait au nord de la
-tour Eiffel. Une carte qui place un monument sur la mauvaise rive se voit plus
-qu'une carte sobre. Seuls les points, exacts, s'y dessinent ; la côte reste
-quand la ville en a une.
+**Les rues et l'eau viennent d'OpenStreetMap** (PR #130, 15/10/2026). Natural
+Earth est trop grossier à cette échelle — la Seine y passait au nord de la tour
+Eiffel —, donc les cartes de ville, et elles seules, prennent leurs grands axes
+et leurs cours d'eau dans OSM.
 
-> ⚠️ **Non validé — à reprendre.** Le 08/10/2026, le fondateur juge ces cartes
-> de ville insuffisantes sans rues ni fleuves (« ce point ne me convient pas,
-> on va sûrement revenir dessus »). La piste : des données OpenStreetMap
-> (rues, eau) à la génération, avec la mention « © OpenStreetMap » imprimée.
+- **Avant le rendu, jamais pendant.** `services/osmCity.ts` interroge Overpass
+  et `expandMaps` dessine le résultat ; le moteur PDF ne fait aucun appel
+  réseau.
+- **Une fois par zone.** La réponse se garde dans le bucket public sous
+  `osm/v1/<sud>_<ouest>_<nord>_<est>.json`, la zone arrondie au centième de
+  degré et réduite à ce que la carte dessine : quelques dizaines de Ko au lieu
+  de quelques Mo. Changer ce que `ruesDOverpass` retient demande d'incrémenter
+  le préfixe `osm/v1`.
+- **Jamais bloquant.** Overpass en panne, saturé ou au-delà d'une minute : la
+  carte retombe sur sa version sobre — contour, points, trajet — et le carnet
+  part quand même.
+
+Quatre rangs de voirie (autoroutes, grands axes, axes secondaires, rues de
+quartier), de plus en plus fines et pâles, **toujours sous le trajet** et
+jamais par-dessus. Les cours d'eau sont tracés par leur ligne médiane, les
+plans d'eau par leur contour, dans la couleur du papier : l'eau d'une ville s'y
+découpe comme la mer sur les autres cartes.
+
+Toute carte qui dessine ces données porte la mention
+« © les contributeurs d'OpenStreetMap ». C'est une obligation de la licence
+ODbL, pas une politesse : elle ne se retire pas.
+
+> **Le point du 08/10/2026 est traité, pas clos.** Le fondateur jugeait alors
+> ces cartes insuffisantes sans rues ni fleuves. La piste OSM a été prise et
+> livrée une semaine plus tard. Reste à le constater sur un vrai carnet de
+> ville avant de considérer la question réglée.
 
 **Quand ouvrir un chapitre** dans un tel carnet : à chaque étape dont le récit
 emmène le voyageur dans des lieux de la ville où il n'était pas encore allé,
