@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadSamplePayload } from "../lib/templates.js";
 import {
+  motsReprisAuRecit,
   EDITORIAL_LIMITS,
   LENGTH_HINTS,
   STEP_SIZES,
@@ -454,5 +455,86 @@ describe("pageCapacity", () => {
 describe("EDITORIAL_LIMITS", () => {
   it("déduit la limite par paragraphe du barème plutôt que de l'inventer", () => {
     expect(EDITORIAL_LIMITS.bodyHtmlCharsPerParagraph).toBe(STEP_SIZES.S.max);
+  });
+});
+
+describe("motsReprisAuRecit", () => {
+  const jour = (recit: string) => ({ body_html: `<p>${recit}</p>` });
+
+  it("attrape l'encart qui redit la phrase qu'il surplombe", () => {
+    // Le cas d'école, page 10 du carnet de Gaëlle.
+    const recit = jour("Pour la soirée, le dress code est annoncé : noir et blanc, avec une touche de rouge.");
+    const encart = "Le dress code noir et blanc avec une touche de rouge est souvent utilisé pour des soirées élégantes.";
+    expect(motsReprisAuRecit(encart, recit)).toBe(8);
+  });
+
+  it("laisse passer un encart qui nomme son sujet sans le paraphraser", () => {
+    expect(
+      motsReprisAuRecit(
+        "Les macaques de Gibraltar sont les seuls singes sauvages d'Europe.",
+        jour("Plus haut sur le rocher : on croise les macaques, et une belle vue sur Gibraltar."),
+      ),
+    ).toBeLessThanOrEqual(EDITORIAL_LIMITS.maxMotsConsecutifsRepris);
+
+    expect(
+      motsReprisAuRecit(
+        "Le pastel de Belém est un secret bien gardé depuis 1837.",
+        jour("Passage obligé dans la fabrique du pastel de Belém !"),
+      ),
+    ).toBeLessThanOrEqual(EDITORIAL_LIMITS.maxMotsConsecutifsRepris);
+  });
+
+  it("ignore la casse, les accents et la ponctuation", () => {
+    // 7 et non 6 : l'apostrophe sépare « l » de « horloge ».
+    expect(motsReprisAuRecit("LA TOUR, DE L'HORLOGE ; DE CADIX", jour("la tour de l'horloge de Cadix"))).toBe(7);
+  });
+
+  it("lit tout le récit de l'étape, ouverture et suite comprises", () => {
+    const encart = "le theatre romain de Gades";
+    expect(motsReprisAuRecit(encart, { opener_body_html: "<p>On passe par le theatre romain de Gades.</p>" })).toBe(5);
+    expect(motsReprisAuRecit(encart, { body_html_apres: "<p>Puis le theatre romain de Gades.</p>" })).toBe(5);
+  });
+
+  it("rend 0 quand il n'y a rien à comparer", () => {
+    expect(motsReprisAuRecit("", jour("un récit"))).toBe(0);
+    expect(motsReprisAuRecit("un encart", {})).toBe(0);
+  });
+});
+
+describe("la redondance d'un encart dans validatePayload", () => {
+  const avecEncart = (recit: string, fact: string) => {
+    const payload = structuredClone(loadSamplePayload());
+    const jours = payload["days"] as Record<string, unknown>[];
+    payload["days"] = [{ ...jours[0]!, body_html: `<p>${recit}</p>`, fun_facts: [fact] }];
+    return payload;
+  };
+  const redondances = (p: unknown) =>
+    validatePayload(p).errors.filter((e) => e.message.includes("repris au récit"));
+
+  it("refuse l'encart qui paraphrase", () => {
+    const p = avecEncart(
+      "Pour la soirée, le dress code est annoncé : noir et blanc, avec une touche de rouge.",
+      "Le dress code noir et blanc avec une touche de rouge est souvent utilisé pour des soirées élégantes.",
+    );
+    const trouvees = redondances(p);
+    expect(trouvees).toHaveLength(1);
+    expect(trouvees[0]!.path).toContain("fun_facts");
+  });
+
+  it("accepte l'encart qui apporte un fait", () => {
+    expect(
+      redondances(
+        avecEncart(
+          "Pour la soirée, le dress code est annoncé : noir et blanc, avec une touche de rouge.",
+          "Le restaurant Gattopardo tient son nom du film de Visconti, sorti en 1963.",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("ne refuse aucun encart des échantillons du dépôt", () => {
+    // Si ce test tombe, c'est que la limite est trop serrée pour du contenu
+    // légitime — pas qu'il faut retoucher l'échantillon.
+    expect(redondances(loadSamplePayload())).toEqual([]);
   });
 });

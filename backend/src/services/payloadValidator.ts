@@ -85,6 +85,21 @@ export const EDITORIAL_LIMITS = {
    */
   stepMaxChars: STEP_SIZES.XXL.max,
   funFactChars: 140,
+  /**
+   * Un encart qui redit la phrase qu'il surplombe ne donne rien, et prend la
+   * place d'un fait. Le carnet de Gaëlle en porte le cas d'école : le récit
+   * annonce « le dress code est annoncé : noir et blanc, avec une touche de
+   * rouge », et l'encart répond « le dress code noir et blanc avec une touche
+   * de rouge est souvent utilisé pour des soirées élégantes » — huit mots
+   * repris, puis une généralité.
+   *
+   * LAYOUT_KB § « Les fun facts » demande déjà que **la matière vienne du
+   * récit**, ce qui est juste : un fait vécu vaut mieux qu'une donnée
+   * encyclopédique. Mais rien n'interdisait d'en reprendre la phrase. Quatre
+   * mots laissent passer les reprises inévitables — un nom de lieu, un plat —
+   * sans laisser passer la paraphrase.
+   */
+  maxMotsConsecutifsRepris: 4,
   highlightChars: 80,
   maxHighlights: 3,
   /** LAYOUT_KB : « les layouts sont exclusifs (activer 1 à 2 maximum par jour) ». */
@@ -340,6 +355,47 @@ function paragraphsOf(day: Record<string, unknown>): string[] {
 /** Longueur du récit d'une journée, en caractères de texte brut. */
 export function bodyLength(day: Record<string, unknown>): number {
   return paragraphsOf(day).join(" ").length;
+}
+
+/** En mots comparables : sans accents, sans casse, sans ponctuation. */
+function motsComparables(texte: string): string[] {
+  return texte
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+}
+
+/**
+ * Le plus long emprunt mot à mot d'un encart au récit de sa journée.
+ *
+ * Le récit comprend l'ouverture et la suite d'après la bande : un encart peut
+ * surplomber n'importe laquelle des pages de l'étape.
+ */
+export function motsReprisAuRecit(fact: string, day: Record<string, unknown>): number {
+  const recit = (["opener_body_html", "body_html", "body_html_apres"] as const)
+    .flatMap((champ) => {
+      const valeur = day[champ];
+      return typeof valeur === "string" ? splitParagraphs(sansAttributions(valeur)) : [];
+    })
+    .join(" ");
+  const aiguille = motsComparables(fact);
+  const botte = ` ${motsComparables(recit).join(" ")} `;
+  if (aiguille.length === 0 || botte.trim().length === 0) return 0;
+
+  let plusLong = 0;
+  for (let debut = 0; debut < aiguille.length; debut += 1) {
+    // On ne teste que les suites plus longues que la meilleure déjà trouvée,
+    // et on s'arrête dès qu'une ne figure plus : l'allonger ne la ramènera pas.
+    for (let fin = debut + plusLong + 1; fin <= aiguille.length; fin += 1) {
+      if (!botte.includes(` ${aiguille.slice(debut, fin).join(" ")} `)) break;
+      plusLong = fin - debut;
+    }
+  }
+  return plusLong;
 }
 
 /** Les `layout_*` à `true` sur une journée, dans l'ordre du catalogue. */
@@ -686,10 +742,22 @@ function checkDay(
   const funFacts = day["fun_facts"];
   if (Array.isArray(funFacts)) {
     for (const [factIndex, fact] of funFacts.entries()) {
-      if (typeof fact === "string" && fact.length > EDITORIAL_LIMITS.funFactChars) {
+      if (typeof fact !== "string") continue;
+      if (fact.length > EDITORIAL_LIMITS.funFactChars) {
         errors.push({
           path: `${at("fun_facts")}[${factIndex}]`,
           message: `${fact.length} caractères — maximum ${EDITORIAL_LIMITS.funFactChars}.`,
+        });
+      }
+      const repris = motsReprisAuRecit(fact, day);
+      if (repris > EDITORIAL_LIMITS.maxMotsConsecutifsRepris) {
+        errors.push({
+          path: `${at("fun_facts")}[${factIndex}]`,
+          message:
+            `${repris} mots consécutifs repris au récit — maximum ` +
+            `${EDITORIAL_LIMITS.maxMotsConsecutifsRepris}. L'encart redit la phrase ` +
+            `qu'il surplombe : il ne donne rien et prend la place d'un fait. ` +
+            `Écris-en un autre, ou n'en mets pas — omettre est toujours préférable.`,
         });
       }
     }
