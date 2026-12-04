@@ -17,20 +17,20 @@ du papier. Sans ce moyennage une page blanche mesure 49 % : la première mesure
 
 ## Le constat principal
 
-Deux manquements au barème des tailles d'étape expliquent presque tout ce qui
-ne va pas dans ce carnet. Ce ne sont pas des règles manquantes : elles sont
-écrites dans `STEP_SIZES` et `EDITORIAL_LIMITS`.
+Un manquement au barème, et un effet de bord d'une règle légitime, expliquent
+presque tout ce qui ne va pas dans ce carnet.
 
-| Étape | Signes | Taille | Pages dues | Pages rendues |
+| Étape | Signes | Taille | Pages rendues | Verdict |
 |---|---|---|---|---|
-| 13 nov. (p. 6) | 533 | M | 1 | 2 |
-| 14 nov. (p. 10) | 374 | S | 1 | 2 |
-| 15 nov. (p. 16) | 411 | M | 1 | 2 |
-| 16 nov. (p. 20) | 541 | M | 1 | 2 |
-| 24 nov. (p. 48) | **2 826** | hors barème | — | 5 |
+| 13 nov. (p. 6) | 533 | M | 2 | conforme — parité |
+| 14 nov. (p. 10) | 374 | S | 2 | conforme — parité |
+| 15 nov. (p. 16) | 411 | M | 2 | conforme — parité |
+| 16 nov. (p. 20) | 541 | M | 2 | conforme — parité |
+| 24 nov. (p. 48) | **2 826** | hors barème | 5 | **violation** |
 
-Les quatre premières lignes produisent huit pages à moitié vides. La dernière
-produit le fourre-tout des p. 49 à 51.
+Les quatre premières produisent huit pages à moitié vides sans rien enfreindre.
+La dernière produit le fourre-tout des p. 49 à 51, et elle, enfreint le
+plafond.
 
 ---
 
@@ -53,18 +53,30 @@ Lisbonne » quatre jours après la date concernée.
 validation. À tracer en premier : c'est le défaut le plus coûteux du carnet et
 il est déjà interdit.
 
-### A2. Quatre étapes d'une page sont rendues sur deux
+### A2. Huit pages à moitié vides — mais aucune règle enfreinte
 
-374, 411, 533 et 541 signes relèvent de S ou M, dont `pages: 1`. Elles occupent
-deux pages chacune. La seconde page reçoit quelques lignes, puis le vide, puis
-l'encart poussé en bas.
+> **Correction du 05/12/2026.** J'avais classé ce point comme une violation du
+> barème : « une étape de taille S ou M ne doit pas produire de page de
+> suite ». C'est faux, et le contrat dit l'inverse.
 
-Mesuré : p. 11 à 7,8 % de remplissage, p. 17 à 9,7 %, p. 7 à 15,2 %, p. 21 à
-14,1 %. Le plus grand vide intérieur d'un seul tenant atteint 55,8 % de la
-hauteur de la p. 11.
+§ « Structure d'une étape », règle 2 : **chaque étape a un nombre de pages
+pair**, parce qu'une étape tient sur des doubles pages et commence à gauche.
+La règle 4 précise le cas court : quand le récit tient sur une page, il se
+partage malgré tout **sur deux** (scénario A). Les `pages: 1` de `STEP_SIZES`
+sont une cible de rédaction, pas un plafond de composition — le barème le dit
+lui-même.
 
-À vérifier du côté de `repartirRecit` et du groupement d'étapes : une étape de
-taille S ou M ne doit pas produire de page de suite.
+Les quatre étapes sont donc composées conformément au contrat. Le défaut est
+ailleurs, et il est plus intéressant : **la parité l'emporte sur la densité, et
+personne ne regarde le résultat.** 374 signes répartis sur deux pages donnent
+la p. 10 à 16,6 % et la p. 11 à 7,8 %, avec 55,8 % de la hauteur vide d'un seul
+tenant.
+
+C'est exactement ce que le plancher de remplissage (B1) vient contrebalancer :
+il ne conteste pas la parité, il refuse qu'elle produise une page que personne
+ne défendrait. Les deux règles ensemble disent ce qu'aucune ne dit seule — une
+étape occupe des doubles pages entières, **et** chacune de ces pages porte
+quelque chose.
 
 ### A3. Des encarts de remplissage, que le contrat demande d'omettre
 
@@ -453,9 +465,24 @@ ajouté à ses chemins de déclenchement.
 
 ### Reste à faire
 
-- L'avertissement « nombre impair de pages » du validateur de payload se
-  déclenche sur presque chaque étape des quatre échantillons. Soit il est mal
-  calibré, soit il est inutile : dans l'atelier il remplira le journal à
-  chaque génération.
 - Les trois signaux de `showcase.json` sont à regarder : soit l'échantillon
   mérite deux pages un peu plus denses, soit le plancher de 22 % est à revoir.
+
+### Ce que j'ai retiré de cette liste
+
+J'y avais mis l'avertissement « nombre impair de pages », en le soupçonnant
+d'être mal calibré parce qu'il se déclenche sur presque chaque étape des
+quatre échantillons du dépôt. Vérification faite, il a raison et moi tort :
+
+| Payload | Entrées | Avertissements « impair » |
+|---|---|---|
+| `data.json` | 3 | 3 |
+| `samples/showcase.json` | 6 | 4 |
+| `samples/layouts.json` | 22 | 10 |
+| `samples/plats.json` | 3 | 3 |
+| **carnet Cyclades, composé par l'atelier** | **9 étapes → 18 pages** | **0** |
+
+Les échantillons sont des fixtures écrites à la main pour exercer des layouts,
+pas des carnets composés : ils ne respectent pas la parité, et l'avertissement
+le dit. Sur une vraie composition, il ne dit rien. Il n'y a donc rien à
+recalibrer, et rien ne noiera le journal de l'atelier.
