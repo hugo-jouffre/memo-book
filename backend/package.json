@@ -41,6 +41,7 @@
     "template:lint": "tsx scripts/lint-template.ts",
     "ratio:build": "tsx scripts/build-ratio-photos.ts",
     "validateur:build": "tsx scripts/build-payload-validator.ts",
+    "plancher": "tsx scripts/mesurer-remplissage.ts",
     "conversation:eval": "tsx --env-file-if-exists=.env scripts/conversation-eval.ts",
     "redaction:eval": "tsx --env-file-if-exists=.env scripts/redaction-eval.ts",
     "emails:assets": "tsx scripts/publish-email-assets.ts",

@@ -1,0 +1,349 @@
+/**
+ * Remplissage d'une page composée — la part de la feuille qu'occupent le
+ * texte, les photos et les éléments graphiques.
+ *
+ * ## Pourquoi mesurer après le rendu
+ *
+ * Tout le reste de la chaîne raisonne **en signes, avant composition** : le
+ * barème `STEP_SIZES`, les capacités `LAYOUT_CAPACITY`, les bornes du
+ * validateur. C'est juste, et c'est mesuré. Mais rien ne regarde la page
+ * produite.
+ *
+ * Le carnet de Gaëlle montre la limite : douze de ses cinquante-deux pages
+ * occupent moins de 22 % de leur surface, et **aucune** ne viole le barème en
+ * signes. Elles sont conformes au compte et vides à l'œil
+ * (`docs/revue-carnet-gaelle.md`, contrôle B1). La borne basse existante porte
+ * sur l'étape, pas sur la page : elle ne se déclenche jamais ici.
+ *
+ * ## La méthode, et pourquoi elle est ce qu'elle est
+ *
+ * Comparer chaque pixel à la couleur du papier **ne marche pas** : le papier
+ * du carnet est granulé, et presque tous les pixels s'en écartent. Une page
+ * blanche mesurait ainsi 49 % de remplissage — la première mesure était
+ * inexploitable.
+ *
+ * La page est donc moyennée par blocs de 4 × 4 pixels, ce qui divise le bruit
+ * du grain par quatre, puis chaque bloc est comparé à la couleur du papier.
+ * Celle-ci est estimée par le **quartile haut** des luminances de bloc :
+ * robuste tant que le papier occupe plus du quart de la page, et sans réglage
+ * à tenir à jour si la teinte change entre les profils `print` et `preview`.
+ *
+ * Un bloc compte comme encré s'il s'écarte du papier, **ou** s'il contient du
+ * détail — son écart-type interne. Le second critère rattrape les zones de
+ * photo claires mais texturées, qu'une simple comparaison de moyenne laisserait
+ * passer pour du papier.
+ *
+ * Seuils relevés sur le carnet de Gaëlle, rendu à 1100 px de côté :
+ *
+ *     blocs de papier    écart 0 à 2      écart-type ~4
+ *     blocs de contenu   écart 24 à 149   écart-type 30 à 69
+ *
+ * La séparation est franche ; 6 et 10 laissent de la marge des deux côtés.
+ *
+ * ## Une limite, assumée
+ *
+ * Le papier étant estimé comme le ton dominant de la page, une page couverte
+ * d'un **aplat parfaitement uni** n'a aucun ton qui s'en détache : elle mesure
+ * 0 %. Aucun contenu réel n'y arrive — une photo, un texte ou un fond de carte
+ * portent toujours du détail — mais la propriété est réelle, et testée.
+ */
+
+/** Une image décodée, en RGBA, telle que la rend `pngjs` ou `jimp`. */
+export type ImageRGBA = {
+  width: number;
+  height: number;
+  data: Uint8Array | Uint8ClampedArray | Buffer;
+};
+
+/**
+ * Le rôle d'une page, lu sur ses classes CSS (`page--day`, `page--colophon`…).
+ *
+ * Il décide à qui les bornes s'appliquent, et c'est essentiel : le colophon du
+ * gabarit — « Tout commence… par une feuille blanche » — mesure 2 % de
+ * remplissage. Il est vide **par construction**. Une règle qui le signale ne
+ * dit rien d'utile et apprend à ignorer l'outil.
+ */
+export type RolePage = "couverture" | "colophon" | "intro" | "etape" | "quatrieme" | "autre";
+export type CotePage = "gauche" | "droite" | null;
+
+/** Lit le rôle et le côté dans l'attribut `class` d'un élément `.page`. */
+export function roleDepuisClasses(classes: string): { role: RolePage; cote: CotePage } {
+  const a = (nom: string) => classes.split(/\s+/).includes(`page--${nom}`);
+  const role: RolePage = a("cover")
+    ? "couverture"
+    : a("colophon")
+      ? "colophon"
+      : a("intro")
+        ? "intro"
+        : a("day")
+          ? "etape"
+          : a("back")
+            ? "quatrieme"
+            : "autre";
+  return { role, cote: a("gauche") ? "gauche" : a("droite") ? "droite" : null };
+}
+
+export type MesurePage = {
+  page: number;
+  role: RolePage;
+  cote: CotePage;
+  /** Part de la page occupée, en pourcentage. */
+  remplissagePct: number;
+  /** Le plus grand blanc d'un seul tenant entre le premier et le dernier contenu. */
+  videInterieurPct: number;
+  /** Hauteur vide sous le dernier contenu. */
+  basDePageVidePct: number;
+  /** Part de l'encre située sur la moitié gauche — 50 signifie équilibré. */
+  encreGauchePct: number;
+};
+
+/**
+ * Deux gravités, parce que le seuil juste n'existe pas au point près.
+ *
+ * Une page à 7,8 % de remplissage est un défaut que personne ne défendra. Une
+ * page à 20,3 % — c'est le cas de deux pages de `samples/showcase.json` — est
+ * discutable : un peu maigre, pas cassée. Bloquer les deux de la même façon
+ * obligerait à desserrer le seuil jusqu'à ne plus rien attraper, ou à retoucher
+ * des échantillons de référence pour verdir la CI.
+ *
+ * `bloquant` fait échouer la commande ; `signal` s'affiche et laisse passer.
+ */
+export type Gravite = "bloquant" | "signal";
+
+export type Anomalie = {
+  page?: number;
+  regle: "plancher" | "vide-interieur" | "double-page" | "equilibre";
+  gravite: Gravite;
+  message: string;
+};
+
+/**
+ * Les bornes. `plancherPct` et `videInterieurMaxPct` se lisent page par page ;
+ * les trois suivantes par double page, parce qu'un livre se lit par double et
+ * qu'un côté dense tient un côté aéré — ce que le carnet de Gaëlle ne fait
+ * pas : la double 16-17 tombe à 11,9 % juste avant que la 18-19 monte à 64,5 %.
+ */
+export type Seuils = {
+  /** En dessous, la page est indéfendable : la commande échoue. */
+  plancherDurPct: number;
+  /** En dessous, la page est maigre : signalée, pas bloquante. */
+  plancherPct: number;
+  /** Au-dessus, le trou est indéfendable. */
+  videInterieurDurPct: number;
+  videInterieurMaxPct: number;
+  doubleMinPct: number;
+  doubleMaxPct: number;
+  ecartMaxEntreDoublesPts: number;
+  encreMaxUnCotePct: number;
+};
+
+export const SEUILS: Seuils = {
+  // 15 et 35 : les huit pages les plus creuses du carnet de Gaëlle tombent
+  // dessous, et aucun des deux échantillons du gabarit n'en approche.
+  plancherDurPct: 15,
+  plancherPct: 22,
+  videInterieurDurPct: 35,
+  videInterieurMaxPct: 18,
+  doubleMinPct: 28,
+  doubleMaxPct: 55,
+  ecartMaxEntreDoublesPts: 20,
+  /**
+   * 65 et non 55 : sur les pages du gabarit, une mise en page normale penche
+   * déjà à 57-60 % sans que rien ne cloche. Les pages vraiment déséquilibrées
+   * du carnet de Gaëlle sont à 68-76 %. Un seuil qui sonne sur le cas normal
+   * finit ignoré, et ne protège plus de rien.
+   */
+  encreMaxUnCotePct: 65,
+};
+
+const BLOC = 4;
+/** Écart de luminance au papier au-delà duquel un bloc est encré. */
+const ECART_PAPIER = 6;
+/** Écart-type interne au-delà duquel un bloc porte du détail. */
+const DETAIL_BLOC = 10;
+
+/** Mesure une page déjà rastérisée. */
+export function mesurerPage(
+  image: ImageRGBA,
+  page = 1,
+  classes = "page page--day",
+): MesurePage {
+  const { width: W, height: H, data } = image;
+  const BW = Math.floor((W - BLOC) / BLOC);
+  const BH = Math.floor((H - BLOC) / BLOC);
+  const { role, cote } = roleDepuisClasses(classes);
+  const vide: MesurePage = {
+    page,
+    role,
+    cote,
+    remplissagePct: 0,
+    videInterieurPct: 0,
+    basDePageVidePct: 0,
+    encreGauchePct: 0,
+  };
+  if (BW <= 0 || BH <= 0) return vide;
+
+  const luminance = new Float64Array(BW * BH);
+  const ecartType = new Float64Array(BW * BH);
+
+  for (let by = 0; by < BH; by += 1) {
+    for (let bx = 0; bx < BW; bx += 1) {
+      let somme = 0;
+      let sommeCarres = 0;
+      for (let y = by * BLOC; y < by * BLOC + BLOC; y += 1) {
+        for (let x = bx * BLOC; x < bx * BLOC + BLOC; x += 1) {
+          const p = (y * W + x) * 4;
+          const l = 0.299 * data[p]! + 0.587 * data[p + 1]! + 0.114 * data[p + 2]!;
+          somme += l;
+          sommeCarres += l * l;
+        }
+      }
+      const n = BLOC * BLOC;
+      const moyenne = somme / n;
+      luminance[by * BW + bx] = moyenne;
+      ecartType[by * BW + bx] = Math.sqrt(Math.max(0, sommeCarres / n - moyenne * moyenne));
+    }
+  }
+
+  const papier = [...luminance].sort((a, b) => a - b)[Math.floor(luminance.length * 0.75)]!;
+
+  const encre = new Uint8Array(BW * BH);
+  let total = 0;
+  let aGauche = 0;
+  for (let i = 0; i < BW * BH; i += 1) {
+    if (Math.abs(luminance[i]! - papier) > ECART_PAPIER || ecartType[i]! > DETAIL_BLOC) {
+      encre[i] = 1;
+      total += 1;
+      if (i % BW < BW / 2) aGauche += 1;
+    }
+  }
+
+  // Une rangée porte du contenu dès qu'elle en a plus qu'une poussière : le
+  // seuil suit la largeur, pour que la mesure ne dépende pas de la résolution.
+  const minParRangee = Math.max(2, Math.floor(BW / 80));
+  const rangeePleine: boolean[] = [];
+  for (let by = 0; by < BH; by += 1) {
+    let compte = 0;
+    for (let bx = 0; bx < BW; bx += 1) if (encre[by * BW + bx]) compte += 1;
+    rangeePleine.push(compte >= minParRangee);
+  }
+
+  const pleines = rangeePleine.flatMap((plein, i) => (plein ? [i] : []));
+  // Page entièrement blanche : le vide fait toute la hauteur. Dire 0 ici
+  // laisserait croire qu'elle ne porte aucun trou, alors qu'elle n'est que ça.
+  if (pleines.length === 0) {
+    return { ...vide, videInterieurPct: 100, basDePageVidePct: 100 };
+  }
+  const premiere = pleines[0]!;
+  const derniere = pleines[pleines.length - 1]!;
+
+  let plusGrandVide = 0;
+  let courant = 0;
+  for (let by = premiere; by <= derniere; by += 1) {
+    if (rangeePleine[by]) {
+      plusGrandVide = Math.max(plusGrandVide, courant);
+      courant = 0;
+    } else courant += 1;
+  }
+  plusGrandVide = Math.max(plusGrandVide, courant);
+
+  const pc = (v: number) => Math.round((v / BH) * 1000) / 10;
+  return {
+    page,
+    role,
+    cote,
+    remplissagePct: Math.round((total / (BW * BH)) * 1000) / 10,
+    videInterieurPct: pc(plusGrandVide),
+    basDePageVidePct: pc(BH - 1 - derniere),
+    encreGauchePct: total === 0 ? 0 : Math.round((aGauche / total) * 100),
+  };
+}
+
+/**
+ * Confronte les mesures aux bornes.
+ *
+ * **Seules les pages d'étape sont jugées.** Couverture, colophon, page
+ * d'introduction et quatrième ont leur propre économie : le colophon du
+ * gabarit mesure 2 % et c'est très bien ainsi.
+ *
+ * Les doubles se forment par `page--gauche` suivie de `page--droite` — ce que
+ * le gabarit sait déjà, plutôt qu'une arithmétique sur les numéros qui se
+ * décale dès qu'une page s'ajoute devant.
+ */
+export function verifierPlancher(mesures: MesurePage[], seuils: Seuils = SEUILS): Anomalie[] {
+  const anomalies: Anomalie[] = [];
+  const etapes = mesures.filter((m) => m.role === "etape");
+
+  for (const m of etapes) {
+    if (m.remplissagePct < seuils.plancherPct) {
+      anomalies.push({
+        page: m.page,
+        regle: "plancher",
+        gravite: m.remplissagePct < seuils.plancherDurPct ? "bloquant" : "signal",
+        message:
+          `${m.remplissagePct} % de remplissage — plancher ${seuils.plancherPct} %. ` +
+          `La page est aux trois quarts vide : fusionne l'étape avec la suivante, ` +
+          `ou passe-la sur un layout qui tient la hauteur.`,
+      });
+    }
+    if (m.videInterieurPct > seuils.videInterieurMaxPct) {
+      anomalies.push({
+        page: m.page,
+        regle: "vide-interieur",
+        gravite: m.videInterieurPct > seuils.videInterieurDurPct ? "bloquant" : "signal",
+        message:
+          `${m.videInterieurPct} % de la hauteur vide d'un seul tenant — maximum ` +
+          `${seuils.videInterieurMaxPct} %. Un bloc flotte en bas de page : ` +
+          `remonte-le contre le texte.`,
+      });
+    }
+    if (m.encreGauchePct > seuils.encreMaxUnCotePct || 100 - m.encreGauchePct > seuils.encreMaxUnCotePct) {
+      const cote = m.encreGauchePct > 50 ? "gauche" : "droite";
+      anomalies.push({
+        page: m.page,
+        regle: "equilibre",
+        gravite: "signal",
+        message:
+          `${Math.max(m.encreGauchePct, 100 - m.encreGauchePct)} % de l'encre à ${cote} — ` +
+          `maximum ${seuils.encreMaxUnCotePct} %. Fais alterner le côté du bloc d'encart.`,
+      });
+    }
+  }
+
+  let precedente: number | null = null;
+  for (let i = 0; i < mesures.length - 1; i += 1) {
+    const g = mesures[i]!;
+    const d = mesures[i + 1]!;
+    // Une double, c'est une page de gauche et la page de droite qui lui fait
+    // face. On ne juge que les doubles entièrement faites de pages d'étape.
+    if (g.cote !== "gauche" || d.cote !== "droite") continue;
+    if (g.role !== "etape" || d.role !== "etape") continue;
+
+    const moyenne = Math.round(((g.remplissagePct + d.remplissagePct) / 2) * 10) / 10;
+    if (moyenne < seuils.doubleMinPct || moyenne > seuils.doubleMaxPct) {
+      anomalies.push({
+        page: g.page,
+        regle: "double-page",
+        gravite: "signal",
+        message:
+          `double ${g.page}-${d.page} à ${moyenne} % — attendu entre ` +
+          `${seuils.doubleMinPct} et ${seuils.doubleMaxPct} %.`,
+      });
+    } else if (
+      precedente !== null &&
+      Math.abs(moyenne - precedente) > seuils.ecartMaxEntreDoublesPts
+    ) {
+      anomalies.push({
+        page: g.page,
+        regle: "double-page",
+        gravite: "signal",
+        message:
+          `double ${g.page}-${d.page} : ${Math.round(Math.abs(moyenne - precedente))} points ` +
+          `d'écart avec la double précédente — maximum ${seuils.ecartMaxEntreDoublesPts}.`,
+      });
+    }
+    precedente = moyenne;
+  }
+
+  return anomalies;
+}

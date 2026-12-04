@@ -1,0 +1,254 @@
+import { describe, expect, it } from "vitest";
+import {
+  mesurerPage,
+  roleDepuisClasses,
+  SEUILS,
+  verifierPlancher,
+  type ImageRGBA,
+  type MesurePage,
+} from "../src/services/remplissage.js";
+
+/**
+ * La mesure est calibrée, pas estimée : ces tests figent la calibration.
+ *
+ * Le premier est le plus important. Sans moyennage par blocs, le grain du
+ * papier faisait monter une page blanche à 49 % de remplissage — la mesure
+ * était inexploitable et le défaut invisible. S'il tombe, la mesure est
+ * redevenue du bruit.
+ */
+
+const PAPIER = 244;
+
+/** Une image RGBA unie, avec un grain pseudo-aléatoire d'amplitude `grain`. */
+function page(
+  largeur: number,
+  hauteur: number,
+  fond = PAPIER,
+  grain = 0,
+): ImageRGBA & { peindre: (x0: number, y0: number, x1: number, y1: number, l: number) => void } {
+  const data = new Uint8ClampedArray(largeur * hauteur * 4);
+  let germe = 1;
+  const bruit = () => {
+    germe = (germe * 1103515245 + 12345) % 2147483648;
+    return ((germe / 2147483648) * 2 - 1) * grain;
+  };
+  for (let i = 0; i < largeur * hauteur; i += 1) {
+    const l = Math.max(0, Math.min(255, fond + bruit()));
+    data[i * 4] = l;
+    data[i * 4 + 1] = l;
+    data[i * 4 + 2] = l;
+    data[i * 4 + 3] = 255;
+  }
+  const img = { width: largeur, height: hauteur, data };
+  return {
+    ...img,
+    peindre(x0, y0, x1, y1, l) {
+      for (let y = y0; y < y1; y += 1)
+        for (let x = x0; x < x1; x += 1) {
+          const p = (y * largeur + x) * 4;
+          data[p] = l;
+          data[p + 1] = l;
+          data[p + 2] = l;
+        }
+    },
+  };
+}
+
+describe("mesurerPage", () => {
+  it("ne prend pas le grain du papier pour de l'encre", () => {
+    // Le cas qui a cassé la première mesure : ±8 de luminance sur chaque
+    // pixel, soit bien plus que le seuil d'écart au papier, mais qui s'annule
+    // dès qu'on moyenne par blocs.
+    const blanche = page(400, 560, PAPIER, 8);
+    expect(mesurerPage(blanche).remplissagePct).toBeLessThan(2);
+  });
+
+  it("rend 0 % sur une page vide et ~100 % sur une photo pleine page", () => {
+    expect(mesurerPage(page(400, 560)).remplissagePct).toBe(0);
+    // Une vraie photo pleine page porte du détail : c'est lui qui la distingue
+    // du papier, autant que sa teinte.
+    const photo = page(400, 560, 90, 40);
+    expect(mesurerPage(photo).remplissagePct).toBeGreaterThan(98);
+  });
+
+  it("limite connue : une page d'un seul ton uni se lit comme du papier", () => {
+    // Le papier est estimé par le ton dominant de la page. Une page remplie
+    // d'un aplat parfaitement uni n'a donc aucun ton de référence qui s'en
+    // détache : elle mesure 0 %. Un aplat sans la moindre variation n'existe
+    // pas dans un carnet — ni photo, ni texte, ni fond de carte n'y arrivent —
+    // mais mieux vaut que ce soit écrit que découvert.
+    const aplat = page(400, 560, 30);
+    expect(mesurerPage(aplat).remplissagePct).toBe(0);
+  });
+
+  it("dit que le vide fait toute la hauteur d'une page blanche", () => {
+    // Annoncer 0 laisserait croire qu'elle n'a pas de trou, alors qu'elle
+    // n'est que ça.
+    const m = mesurerPage(page(400, 560));
+    expect(m.videInterieurPct).toBe(100);
+    expect(m.basDePageVidePct).toBe(100);
+  });
+
+  it("compte la moitié d'une page couverte à moitié", () => {
+    const p = page(400, 560);
+    p.peindre(0, 0, 400, 280, 40);
+    const m = mesurerPage(p);
+    expect(m.remplissagePct).toBeGreaterThan(45);
+    expect(m.remplissagePct).toBeLessThan(55);
+    // Le contenu s'arrête au milieu : pas de trou intérieur, mais un bas vide.
+    expect(m.videInterieurPct).toBeLessThan(2);
+    expect(m.basDePageVidePct).toBeGreaterThan(45);
+  });
+
+  it("mesure le trou entre deux blocs, pas le blanc des bords", () => {
+    // Le défaut type du carnet : quelques lignes en haut, un trou, un encart
+    // collé en bas.
+    const p = page(400, 560);
+    p.peindre(20, 20, 380, 70, 40);
+    p.peindre(20, 460, 380, 510, 40);
+    const m = mesurerPage(p);
+    // Le trou va de ~70 à ~460 sur 560, soit environ 70 % de la hauteur.
+    expect(m.videInterieurPct).toBeGreaterThan(65);
+    expect(m.videInterieurPct).toBeLessThan(75);
+  });
+
+  it("repère un déséquilibre gauche / droite", () => {
+    const p = page(400, 560);
+    p.peindre(10, 100, 180, 400, 40);
+    expect(mesurerPage(p).encreGauchePct).toBeGreaterThan(90);
+
+    const equilibree = page(400, 560);
+    equilibree.peindre(20, 100, 380, 400, 40);
+    const part = mesurerPage(equilibree).encreGauchePct;
+    expect(part).toBeGreaterThan(45);
+    expect(part).toBeLessThan(55);
+  });
+
+  it("ne dépend pas de la résolution", () => {
+    const petite = page(400, 560);
+    petite.peindre(0, 0, 400, 280, 40);
+    const grande = page(800, 1120);
+    grande.peindre(0, 0, 800, 560, 40);
+    expect(Math.abs(mesurerPage(petite).remplissagePct - mesurerPage(grande).remplissagePct)).toBeLessThan(3);
+  });
+});
+
+describe("roleDepuisClasses", () => {
+  it("lit le rôle et le côté posés par le gabarit", () => {
+    expect(roleDepuisClasses("page page--colophon page--droite")).toEqual({
+      role: "colophon",
+      cote: "droite",
+    });
+    expect(roleDepuisClasses("page page--day page--photos page--gauche")).toEqual({
+      role: "etape",
+      cote: "gauche",
+    });
+    expect(roleDepuisClasses("page page--cover")).toEqual({ role: "couverture", cote: null });
+    expect(roleDepuisClasses("page page--back page--suite")).toEqual({
+      role: "quatrieme",
+      cote: null,
+    });
+  });
+});
+
+describe("verifierPlancher", () => {
+  /** Une page d'étape ; impaire à gauche, paire à droite, comme le gabarit. */
+  const m = (page: number, remplissage: number, extra: Partial<MesurePage> = {}): MesurePage => ({
+    page,
+    role: "etape",
+    cote: page % 2 === 1 ? "gauche" : "droite",
+    remplissagePct: remplissage,
+    videInterieurPct: 0,
+    basDePageVidePct: 0,
+    encreGauchePct: 50,
+    ...extra,
+  });
+
+  it("ne dit rien d'un carnet régulier", () => {
+    const pages = Array.from({ length: 10 }, (_, i) => m(i + 1, 38));
+    expect(verifierPlancher(pages)).toEqual([]);
+  });
+
+  it("ne juge pas les pages de structure", () => {
+    // Le colophon du gabarit mesure 2 % : vide par construction. Le signaler
+    // apprendrait à ignorer l'outil.
+    const pages = [
+      m(1, 1, { role: "couverture", cote: null }),
+      m(2, 2, { role: "colophon", cote: "droite" }),
+      m(3, 9, { role: "intro", cote: "gauche" }),
+      m(4, 5, { role: "quatrieme", cote: null }),
+    ];
+    expect(verifierPlancher(pages)).toEqual([]);
+  });
+
+  it("signale une page d'étape sous le plancher", () => {
+    const anomalies = verifierPlancher([m(1, 40), m(2, 40), m(3, 7.8)]);
+    expect(anomalies.filter((a) => a.regle === "plancher")).toHaveLength(1);
+    expect(anomalies[0]!.page).toBe(3);
+    expect(anomalies[0]!.message).toContain("7.8");
+  });
+
+  it("sépare l'indéfendable du discutable", () => {
+    // 7,8 % est la page 11 du carnet de Gaëlle ; 20,3 % est une page de
+    // `samples/showcase.json`. Les traiter pareil obligerait à desserrer le
+    // seuil jusqu'à ne plus rien attraper.
+    expect(verifierPlancher([m(1, 7.8)])[0]!.gravite).toBe("bloquant");
+    expect(verifierPlancher([m(1, 20.3)])[0]!.gravite).toBe("signal");
+
+    expect(verifierPlancher([m(1, 40, { videInterieurPct: 55.8 })])[0]!.gravite).toBe("bloquant");
+    expect(verifierPlancher([m(1, 40, { videInterieurPct: 20 })])[0]!.gravite).toBe("signal");
+  });
+
+  it("ne bloque jamais sur un déséquilibre ou une double page", () => {
+    // Ces deux-là tiennent du jugement éditorial : on les montre, on n'arrête
+    // pas la chaîne pour eux.
+    const anomalies = [
+      ...verifierPlancher([m(1, 40, { encreGauchePct: 80 })]),
+      ...verifierPlancher([m(1, 14), m(2, 10)]).filter((a) => a.regle === "double-page"),
+    ];
+    expect(anomalies).not.toHaveLength(0);
+    expect(anomalies.every((a) => a.gravite === "signal")).toBe(true);
+  });
+
+  it("signale un trou trop large", () => {
+    const anomalies = verifierPlancher([m(1, 40, { videInterieurPct: 55.8 })]);
+    expect(anomalies.some((a) => a.regle === "vide-interieur")).toBe(true);
+  });
+
+  it("forme les doubles par gauche puis droite, pas par parité de numéro", () => {
+    // Une double creuse : (1 gauche, 2 droite).
+    const creuse = verifierPlancher([m(1, 14), m(2, 10)]);
+    expect(creuse.some((a) => a.regle === "double-page" && a.message.includes("double 1-2"))).toBe(
+      true,
+    );
+    // Deux pages de droite qui se suivent ne forment pas une double.
+    const pasUneDouble = verifierPlancher([
+      m(1, 14, { cote: "droite" }),
+      m(2, 10, { cote: "droite" }),
+    ]);
+    expect(pasUneDouble.some((a) => a.regle === "double-page")).toBe(false);
+  });
+
+  it("signale une marche trop raide entre deux doubles", () => {
+    const marche = verifierPlancher([m(1, 30), m(2, 30), m(3, 54), m(4, 54)]);
+    expect(marche.some((a) => a.regle === "double-page" && a.message.includes("écart"))).toBe(true);
+  });
+
+  it("laisse passer un penchant normal, signale un vrai déséquilibre", () => {
+    // 60 % arrive sur une mise en page saine du gabarit ; 76 % est le cas de
+    // la page 17 du carnet de Gaëlle.
+    const normal = verifierPlancher([m(1, 40, { encreGauchePct: 60 })]);
+    expect(normal.some((a) => a.regle === "equilibre")).toBe(false);
+    for (const part of [76, 18]) {
+      expect(
+        verifierPlancher([m(1, 40, { encreGauchePct: part })]).some((a) => a.regle === "equilibre"),
+      ).toBe(true);
+    }
+  });
+
+  it("accepte des seuils desserrés", () => {
+    const pages = [m(1, 15), m(2, 15)];
+    expect(verifierPlancher(pages).length).toBeGreaterThan(0);
+    expect(verifierPlancher(pages, { ...SEUILS, plancherPct: 10, doubleMinPct: 10 })).toEqual([]);
+  });
+});

@@ -5,6 +5,7 @@ on:
     paths:
       - 'MemoBook Generator/templates/travel-journal/**'
       - 'backend/src/services/bookPdf.ts'
+      - 'backend/src/services/remplissage.ts'
       - 'backend/src/lib/templates.ts'
       - 'backend/scripts/**'
       - 'backend/test/visual/**'
@@ -53,6 +54,20 @@ jobs:
 
       - name: Non-régression visuelle
         run: npm run test:visual
+
+      # Le reste de la chaîne compte des signes **avant** composition : le
+      # barème, les capacités, le validateur de payload. Personne ne regarde la
+      # page produite. Douze pages du carnet de Gaëlle occupent moins de 22 %
+      # de leur surface sans violer un seul compte (`docs/revue-carnet-gaelle.md`).
+      #
+      # Ici, c'est gratuit : le conteneur porte déjà Chromium, et le rendu vient
+      # d'être fait deux fois au-dessus. Les pages maigres sortent en signal,
+      # seules les pages indéfendables font échouer — sans quoi il faudrait
+      # retoucher les échantillons de référence pour verdir la CI.
+      - name: Plancher de remplissage
+        run: |
+          npm run plancher
+          npm run plancher -- --payload showcase
 
       - name: Publier les pages en artefact
         uses: actions/upload-artifact@v4
