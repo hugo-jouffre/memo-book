@@ -160,6 +160,18 @@ Le contrat demande que *« la matière vienne du récit »*, ce qui est juste, m
 n'interdit pas d'en reprendre la phrase. L'encart de la p. 10 reprend huit mots
 consécutifs. Une limite de quatre mots consécutifs communs suffit à l'attraper.
 
+> **Fait.** `EDITORIAL_LIMITS.maxMotsConsecutifsRepris` vaut 4, et
+> `payloadValidator` refuse au-delà — donc sur les deux chemins, puisque
+> l'atelier tourne sur le bundle généré. Règle 5 de § « Les fun facts » dans
+> LAYOUT_KB. Les 19 encarts des quatre échantillons du dépôt passent sans un
+> refus ; la p. 10 du carnet de Gaëlle est refusée avec ses huit mots.
+>
+> Le contrôle attrape le copier-coller, pas la redite de sens : la p. 35
+> (« la vue panoramique à 360° » puis « offre une vue à 360° sur la ville »)
+> ne partage que trois mots et passe. Descendre le seuil à deux refuserait
+> « le pastel de Belém » et « les macaques de Gibraltar », qui doivent pouvoir
+> nommer leur sujet. Cette redite-là reste à l'œil.
+
 ### B5. Un quiz peut précéder sa réponse
 
 Le contrat exige *« un récit qui ne donne pas la réponse »* sur la page du quiz

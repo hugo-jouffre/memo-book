@@ -1003,6 +1003,19 @@ Quatre règles, à appliquer strictement :
    minorité et seulement si elle éclaire ce qui est raconté.
 4. **Score de pertinence.** En dessous du seuil, **ne rien mettre** : omettre
    `fun_facts` est toujours préférable à un encart de remplissage.
+5. **Jamais la phrase du récit.** La matière vient du récit (règle 3), mais
+   l'encart ne la redit pas. Le carnet de Gaëlle en porte le cas d'école : le
+   récit annonce « le dress code est annoncé : noir et blanc, avec une touche
+   de rouge », et l'encart répond « le dress code noir et blanc avec une touche
+   de rouge est souvent utilisé pour des soirées élégantes ». Un encart est
+   signalé par un cadre et un titre : il promet un supplément, et quand il rend
+   la phrase d'à côté il perçoit l'attention du lecteur sans rien donner.
+   `payloadValidator` refuse au-delà de **quatre mots consécutifs** repris au
+   récit de l'étape (`maxMotsConsecutifsRepris`). Quatre laissent passer les
+   reprises inévitables — un nom de lieu, un plat — sans laisser passer la
+   paraphrase. Le contrôle attrape le copier-coller, pas la redite de sens :
+   « la vue panoramique à 360° » suivi de « offre une vue à 360° sur la ville »
+   ne partage que trois mots et passe. Celle-là reste à l'œil.
 
 | Ce fait mérite-t-il un encart ? | Verdict |
 |---|---|
