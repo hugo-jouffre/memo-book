@@ -80,17 +80,27 @@ else if (typeof window !== "undefined") window.RatioPhotos = RatioPhotos;
 `;
 }
 
-const attendu = construire();
-if (process.argv.includes("--check")) {
-  const actuel = readFileSync(CIBLE, "utf8");
-  if (actuel !== attendu) {
-    console.error(
-      `${CIBLE} n'est pas à jour avec photoRatio.ts. Lance : npm run ratio:build`,
-    );
-    process.exit(1);
+// `ratioPhotosAtelier.test.ts` importe `construire` : sans cette garde, le
+// corps du module s'exécute à l'import et réécrit la cible, si bien que le
+// test de péremption se compare à un fichier qu'il vient d'écrire — il ne peut
+// jamais échouer. Le fichier n'avait pas dérivé, mais rien ne l'empêchait.
+const lanceEnScript =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]).endsWith("build-ratio-photos.ts");
+
+if (lanceEnScript) {
+  const attendu = construire();
+  if (process.argv.includes("--check")) {
+    const actuel = readFileSync(CIBLE, "utf8");
+    if (actuel !== attendu) {
+      console.error(
+        `${CIBLE} n'est pas à jour avec photoRatio.ts. Lance : npm run ratio:build`,
+      );
+      process.exit(1);
+    }
+    console.log("ratio-photos.js est à jour.");
+  } else {
+    writeFileSync(CIBLE, attendu);
+    console.log(`${CIBLE} régénéré (${attendu.length} octets).`);
   }
-  console.log("ratio-photos.js est à jour.");
-} else {
-  writeFileSync(CIBLE, attendu);
-  console.log(`${CIBLE} régénéré (${attendu.length} octets).`);
 }

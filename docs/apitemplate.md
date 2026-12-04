@@ -26,6 +26,26 @@ dépôt pointait sur la mauvaise région ; c'est corrigé dans `env.ts`
 Autres régions connues : `rest.apitemplate.io` (défaut / US),
 `rest-sg.apitemplate.io` (Singapour). **À VÉRIFIER** : liste complète.
 
+## Le filigrane vient du plan, pas du gabarit
+
+Les PDF produits portent deux marques que **le dépôt ne pose nulle part** :
+
+- `REV`, en haut de chaque page ;
+- `APITemplate.io — Page X of Y`, en pied de chaque page.
+
+Ni l'une ni l'autre n'apparaît dans `index.html`, `style.css`, l'atelier ou le
+back-end — vérifié par recherche sur tout le dépôt (la seule occurrence de
+« REV » est fortuite, dans le base64 de `fonts.css`). Elles sont ajoutées par
+APITemplate.io au titre du plan utilisé.
+
+Conséquence : **chercher le correctif dans le gabarit est une perte de temps**.
+Il est du côté du compte. Le carnet de Gaëlle les porte sur ses 52 pages
+(`docs/revue-carnet-gaelle.md`).
+
+**À VÉRIFIER** : quel palier d'abonnement les retire, et si un rendu local par
+`npm run render:local` en est exempt — ce qui donnerait une épreuve propre sans
+changer de plan.
+
 ## Secrets
 
 Jamais dans le dépôt ni dans l'app. Deux emplacements :

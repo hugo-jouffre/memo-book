@@ -3796,6 +3796,28 @@ async function genererCarnet(bouton) {
     const { payload, poids, base, palier } = await preparerEnvoi();
     debugCarnet("envoi", { base, poids, palier });
 
+    // Le back-end refuse un payload hors barème (`jobs/structure.ts` lève sur
+    // `validatePayload`) ; l'atelier n'avait aucun contrôle, et composait
+    // librement. Le carnet de Gaëlle en porte la trace : une étape de 2 826
+    // signes, au-dessus du plafond de 2 300, partie à l'impression en trois
+    // pages de fourre-tout (`docs/revue-carnet-gaelle.md`). Les deux chemins
+    // refusent désormais la même chose.
+    //
+    // `ValidateurPayload` est généré depuis `payloadValidator.ts` :
+    // `npm run validateur:build`. Ne pas éditer la copie à la main.
+    const controle = ValidateurPayload.validatePayload(payload);
+    for (const ecart of controle.warnings) {
+      noter(`barème : ${ecart.path || "(racine)"} — ${ecart.message}`);
+    }
+    if (!controle.valid) {
+      const details = controle.errors
+        .map((e) => `${e.path || "(racine)"}: ${e.message}`)
+        .join(" ; ");
+      throw new Error(
+        `le carnet composé ne respecte pas le barème, rien n'a été envoyé — ${details}`,
+      );
+    }
+
     etat.carnetStatut = {
       type: "info",
       texte: `Envoi à APITemplate (${(poids / 1024).toFixed(0)} Ko${palier ? `, photos en ${palier.cote} px` : ""})… compte 10 à 40 secondes.`,
