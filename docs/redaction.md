@@ -211,6 +211,51 @@ seulement qu'elle se perd.
 1 à 2 $. Les compteurs sont tenus par treize cas, dont deux qui vérifient les
 données du banc elles-mêmes.
 
+### 03/12/2026 — Les ordres qui battent les tests (T266)
+
+**Trois défauts sur trois avaient la même forme**, et ça fait une hypothèse :
+une règle énoncée comme un **ordre** — impératif, chiffré, absolu — écrase une
+règle énoncée comme un **test**. Le tiret cadratin venait d'une règle de
+typographie, le prénom figé d'une règle de cohérence, l'argot d'une règle sur
+la voix. À chaque fois, la clarté ou la fidélité perdait sans que personne
+l'ait décidé.
+
+**L'audit a relu les 830 lignes en cherchant ce motif.** Trois candidats, dont
+deux se démontrent sans banc parce que la consigne se contredit elle-même.
+
+🔴 **1. L'exemple du § 5 jetait deux lieux.** « On a vu le marché, puis la
+cathédrale, puis le musée, puis le port » devenait « on a traversé la ville du
+marché jusqu'au port » — la cathédrale et le musée disparaissaient. La règle est
+bonne (une liste n'est pas un récit), son illustration faisait exactement ce que
+le § 2 interdit. **Corrigé** : l'exemple ramasse le rythme sans rien perdre, et
+une ligne dit que si tout ne tient pas, c'est la taille de l'étape qui monte,
+pas le récit qui maigrit.
+
+⚠️ **2. « Un mot plein ne se répète ni dans un paragraphe, ni d'un paragraphe
+au suivant »** est un absolu de **fluidité**, le quatrième principe. Il était
+déjà tempéré pour les noms fixés dans la fiche — « la cohérence prime » —, mais
+pas pour les **mots signature du voyageur**, que le § 4 demande justement de
+garder. Chercher un synonyme pour « dingue », c'est échanger sa voix contre la
+nôtre. **Corrigé** de la même façon, en citant l'ordre des principes.
+
+⚠️ **3. « Personne … se fige à la première étape et ne varie plus »** reste
+**non corrigé**, et c'est délibéré. Un voyageur qui dit « je » seul et « on »
+accompagné serait aplati sur une forme, ce qui invente une présence. Mais le
+banc ne peut pas le mesurer : son voyageur dit « on » partout (0 à 1 « je » par
+vocal contre 8 à 26 « on »). On ne change pas une consigne qu'on ne peut pas
+mesurer — c'est ce que T291 a fait, et retiré.
+
+**Ce que l'audit n'a pas trouvé** : d'autres ordres de cette forme. Le § 8.4
+(« chaque phrase porte un sujet et un verbe ») réconcilie déjà son exception
+avec le § 4 ; le § 9 (les tailles) dit explicitement « la règle du § 2 tient :
+on ne gonfle pas » ; les béquilles disent quoi faire du surplus. Le § 5 était le
+maillon faible, et c'est logique : **c'est le principe le moins prioritaire,
+énoncé dans les termes les plus absolus.**
+
+⚠️ **Rien n'est mesuré** : ces deux corrections rendent la consigne cohérente
+avec elle-même, elles ne prouvent pas un effet. Au prochain passage de banc,
+avec l'argot.
+
 ### 02/12/2026 (soir) — L'argot que le § 4 demandait de garder (T266)
 
 **Le compteur a servi au premier passage.** Hugo a lancé le banc et le carnet a
