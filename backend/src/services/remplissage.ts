@@ -10,10 +10,11 @@
  * produite.
  *
  * Le carnet de Gaëlle montre la limite : douze de ses cinquante-deux pages
- * occupent moins de 22 % de leur surface, et **aucune** ne viole le barème en
- * signes. Elles sont conformes au compte et vides à l'œil
- * (`docs/revue-carnet-gaelle.md`, contrôle B1). La borne basse existante porte
- * sur l'étape, pas sur la page : elle ne se déclenche jamais ici.
+ * occupent moins de 22 % de leur surface — dix hors couverture et quatrième —
+ * et **aucune** ne viole le barème en signes. Elles sont conformes au compte et
+ * vides à l'œil (`docs/revue-carnet-gaelle.md`, contrôle B1). La borne basse
+ * existante porte sur l'étape, pas sur la page : elle ne se déclenche jamais
+ * ici.
  *
  * ## La méthode, et pourquoi elle est ce qu'elle est
  *
@@ -101,10 +102,10 @@ export type MesurePage = {
  * Deux gravités, parce que le seuil juste n'existe pas au point près.
  *
  * Une page à 7,8 % de remplissage est un défaut que personne ne défendra. Une
- * page à 20,3 % — c'est le cas de deux pages de `samples/showcase.json` — est
- * discutable : un peu maigre, pas cassée. Bloquer les deux de la même façon
- * obligerait à desserrer le seuil jusqu'à ne plus rien attraper, ou à retoucher
- * des échantillons de référence pour verdir la CI.
+ * page à 16,6 % — c'est la page 10 du carnet de Gaëlle — est discutable : un
+ * peu maigre, pas cassée. Bloquer les deux de la même façon obligerait à
+ * desserrer le seuil jusqu'à ne plus rien attraper, ou à retoucher des
+ * échantillons de référence pour verdir la CI.
  *
  * `bloquant` fait échouer la commande ; `signal` s'affiche et laisse passer.
  */
@@ -138,10 +139,30 @@ export type Seuils = {
 };
 
 export const SEUILS: Seuils = {
-  // 15 et 35 : les huit pages les plus creuses du carnet de Gaëlle tombent
-  // dessous, et aucun des deux échantillons du gabarit n'en approche.
+  // 15 et 35 : six des dix pages de contenu les plus creuses du carnet de
+  // Gaëlle tombent dessous — quatre par le remplissage, deux par le seul vide
+  // intérieur — et aucun des deux échantillons du gabarit n'en approche.
   plancherDurPct: 15,
-  plancherPct: 22,
+  /**
+   * 18 et non 22 : le plancher doit passer sous la page la plus maigre qu'on
+   * accepte, avec plus de marge que la mesure n'a de bruit.
+   *
+   * La page la plus maigre acceptée est la 4 de `samples/showcase.json`, jugée
+   * maigre et non cassée : 20,3 % en profil `print`. Or la même page mesure
+   * 21,7 % en profil `preview` — la teinte du papier déplace le chiffre de
+   * 1,4 point, et la page 5 du même échantillon saute de 21,4 à 31,5 %. La
+   * confrontation à la mesure Swift de l'audit donnait déjà 1,75 point d'écart
+   * moyen. Un plancher à 20 tiendrait 0,3 point sous la plus basse de ces
+   * lectures : son verdict dépendrait du profil de rendu.
+   *
+   * 18 est donc le plus haut plancher qui passe sous chaque page acceptée de
+   * plus que l'écart mesuré. Ce qu'il coûte : des dix pages de contenu du
+   * carnet de Gaëlle sous 22 %, huit restent prises — six par un bloquant, la
+   * 10 par ce plancher, la 39 par le vide intérieur. Échappent la 12 (18,6 %,
+   * maigre mais étalée) et la 29 (20,4 %), dont le vrai défaut est une moitié
+   * basse vide à 53 % : `basDePageVidePct` la mesure, aucune règle ne la lit.
+   */
+  plancherPct: 18,
   videInterieurDurPct: 35,
   videInterieurMaxPct: 18,
   doubleMinPct: 28,
