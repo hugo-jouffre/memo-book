@@ -387,6 +387,58 @@ describe("verifierPlancher", () => {
     expect(marche.some((a) => a.regle === "double-page" && a.message.includes("écart"))).toBe(true);
   });
 
+  it("ne reproche pas sa densité à une double qui porte une planche", () => {
+    // Les quatre doubles du dépôt au-dessus de l'ancien plafond portaient
+    // toutes une planche. `showcase` 7-8 est la plus parlante : une page de
+    // récit à 42,2 % face à une planche à 82,5 %, soit une double voulue.
+    const avec = [m(1, 42.2), m(2, 82.5, { planche: true })];
+    expect(verifierPlancher(avec).filter((a) => a.regle === "double-page")).toEqual([]);
+
+    // La même densité sans planche reste signalée : deux pages de récit à ras
+    // bord, ce qu'aucun des deux carnets ne produit.
+    const sans = verifierPlancher([m(1, 42.2), m(2, 82.5)]).filter((a) => a.regle === "double-page");
+    expect(sans).toHaveLength(1);
+    expect(sans[0]!.message).toContain("maximum 60 %");
+  });
+
+  it("laisse passer la double la plus dense sans planche des deux carnets", () => {
+    // 46,5 % est `layouts` 15-16 ; 54,7 % est la double 14-15 du carnet de
+    // Gaëlle (59,3 / 50,0), dense mais saine. 55 ne lui laissait que trois
+    // dixièmes de marge, pour une mesure qui dérive de plusieurs points selon
+    // le profil de rendu.
+    for (const [gauche, droite] of [
+      [47.2, 45.8],
+      [59.34, 49.96],
+      [59.12, 49.57],
+    ] as const) {
+      expect(
+        verifierPlancher([m(1, gauche), m(2, droite)]).filter((a) => a.regle === "double-page"),
+      ).toEqual([]);
+    }
+  });
+
+  it("juge quand même une planche vide", () => {
+    // Le plancher des doubles s'applique à tout le monde : une planche sous
+    // 28 % est une planche vide, et c'est un vrai défaut.
+    const creuse = verifierPlancher([m(1, 10, { planche: true }), m(2, 10, { planche: true })]);
+    const double = creuse.filter((a) => a.regle === "double-page");
+    expect(double).toHaveLength(1);
+    expect(double[0]!.message).toContain("minimum 28 %");
+  });
+
+  it("enjambe la planche pour mesurer le rythme", () => {
+    // Une planche est une rupture de rythme : c'est sa fonction. La double
+    // qui la suit se compare à la dernière double de récit, pas à elle.
+    const planche = { planche: true };
+    const avec = [m(1, 30), m(2, 30), m(3, 84, planche), m(4, 84, planche), m(5, 36), m(6, 36)];
+    expect(verifierPlancher(avec).filter((a) => a.regle === "double-page")).toEqual([]);
+
+    // Sans les planches, la même suite sonne deux fois : 84 dépasse le
+    // plafond, et la double d'après accuse 48 points d'écart avec elle.
+    const sans = [m(1, 30), m(2, 30), m(3, 84), m(4, 84), m(5, 36), m(6, 36)];
+    expect(verifierPlancher(sans).filter((a) => a.regle === "double-page")).toHaveLength(2);
+  });
+
   it("laisse passer un penchant normal, signale un vrai déséquilibre", () => {
     // 60 % arrive sur une mise en page saine du gabarit ; 76 % est le cas de
     // la page 17 du carnet de Gaëlle.
