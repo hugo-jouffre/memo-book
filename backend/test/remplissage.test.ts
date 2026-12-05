@@ -134,6 +134,66 @@ describe("mesurerPage", () => {
   });
 });
 
+/**
+ * Le décor ne comble pas un vide.
+ *
+ * Relevé sur le carnet recomposé de Gaëlle : les pages 14, 22 et 32 laissent
+ * 29,9 % de hauteur vide sous leur dernier contenu et sont signalées ; la
+ * page 23, **aussi vide qu'elles** au rendu, mesure 6,1 % parce qu'une rose
+ * des vents s'est posée en bas à gauche. Les trois signalées n'étaient pas
+ * les trois mauvaises : c'étaient les trois où aucun sticker n'avait atterri.
+ */
+describe("mesurerPage, le décor mis à part", () => {
+  /** Une page remplie jusqu'à 60 %, et un sticker posé tout en bas. */
+  const avecSticker = () => {
+    const p = page(400, 800);
+    p.peindre(40, 40, 360, 480, 20);
+    p.peindre(40, 700, 110, 760, 20);
+    return p;
+  };
+  /** La même, sans lui. */
+  const sansSticker = () => {
+    const p = page(400, 800);
+    p.peindre(40, 40, 360, 480, 20);
+    return p;
+  };
+
+  it("sans la page nue, un sticker fait taire le bas de page", () => {
+    // Le défaut, tel qu'il était : la règle ne voit pas le vide qu'elle mesure.
+    expect(mesurerPage(avecSticker()).basDePageVidePct).toBeLessThan(10);
+  });
+
+  it("avec elle, le vide se voit de nouveau", () => {
+    const m = mesurerPage(avecSticker(), 1, "page page--day", sansSticker());
+    expect(m.basDePageVidePct).toBeGreaterThan(35);
+  });
+
+  it("mais le sticker compte toujours au remplissage", () => {
+    // Il occupe la page : la retirer du remplissage dirait qu'une page
+    // décorée est plus vide qu'elle n'est.
+    const entiere = mesurerPage(avecSticker());
+    const m = mesurerPage(avecSticker(), 1, "page page--day", sansSticker());
+    expect(m.remplissagePct).toBe(entiere.remplissagePct);
+    expect(m.remplissagePct).toBeGreaterThan(mesurerPage(sansSticker()).remplissagePct);
+  });
+
+  it("vaut aussi pour un trou au milieu", () => {
+    const trouee = page(400, 800);
+    trouee.peindre(40, 40, 360, 200, 20);
+    trouee.peindre(40, 600, 360, 760, 20);
+    const bouche = page(400, 800);
+    bouche.peindre(40, 40, 360, 200, 20);
+    bouche.peindre(40, 380, 110, 440, 20);
+    bouche.peindre(40, 600, 360, 760, 20);
+    expect(mesurerPage(bouche).videInterieurPct).toBeLessThan(
+      mesurerPage(trouee).videInterieurPct,
+    );
+    expect(mesurerPage(bouche, 1, "page page--day", trouee).videInterieurPct).toBe(
+      mesurerPage(trouee).videInterieurPct,
+    );
+  });
+});
+
 describe("roleDepuisClasses", () => {
   it("lit le rôle et le côté posés par le gabarit", () => {
     expect(roleDepuisClasses("page page--colophon page--droite")).toEqual({

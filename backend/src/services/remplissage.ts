@@ -281,11 +281,30 @@ const ECART_PAPIER = 6;
 /** Écart-type interne au-delà duquel un bloc porte du détail. */
 const DETAIL_BLOC = 10;
 
-/** Mesure une page déjà rastérisée. */
+/**
+ * Mesure une page déjà rastérisée.
+ *
+ * `sansDecor` est la même page rendue sans ses autocollants ni son tracé
+ * pointillé. Quand elle est fournie, **les deux mesures de vide s'y lisent**,
+ * et seules elles : le remplissage et le penchant restent lus sur la page
+ * entière, où une décoration occupe bel et bien sa place.
+ *
+ * Sans cette distinction, un sticker posé dans le blanc fait taire la règle
+ * qui mesure ce blanc. Relevé sur le carnet recomposé de Gaëlle : les pages
+ * 14, 22 et 32 laissent 29,9 % de hauteur vide sous leur dernier contenu et
+ * sont signalées ; la page 23, **aussi vide qu'elles**, mesure 6,1 % parce
+ * qu'une rose des vents s'est posée en bas à gauche. Les trois signalées
+ * n'étaient pas les trois mauvaises : c'étaient les trois où aucun sticker
+ * n'avait atterri.
+ *
+ * Le message de la règle dit « allonge le récit, donne-lui une photo de
+ * plus » : c'est de substance qu'elle parle, pas de décor.
+ */
 export function mesurerPage(
   image: ImageRGBA,
   page = 1,
   classes = "page page--day",
+  sansDecor?: ImageRGBA,
 ): MesurePage {
   const { width: W, height: H, data } = image;
   const BW = Math.floor((W - BLOC) / BLOC);
@@ -369,6 +388,10 @@ export function mesurerPage(
   plusGrandVide = Math.max(plusGrandVide, courant);
 
   const pc = (v: number) => Math.round((v / BH) * 1000) / 10;
+  // La même mesure sur la page débarrassée de son décor, s'il y en a une :
+  // un sticker occupe la page — il compte donc au remplissage — mais il ne
+  // continue pas le récit, et ne comble donc aucun vide.
+  const sansEux = sansDecor ? mesurerPage(sansDecor, page, classes) : null;
   return {
     page,
     role,
@@ -376,8 +399,8 @@ export function mesurerPage(
     planche,
     mesurePar: "encre",
     remplissagePct: Math.round((total / (BW * BH)) * 1000) / 10,
-    videInterieurPct: pc(plusGrandVide),
-    basDePageVidePct: pc(BH - 1 - derniere),
+    videInterieurPct: sansEux ? sansEux.videInterieurPct : pc(plusGrandVide),
+    basDePageVidePct: sansEux ? sansEux.basDePageVidePct : pc(BH - 1 - derniere),
     encreGauchePct: total === 0 ? 0 : Math.round((aGauche / total) * 100),
   };
 }

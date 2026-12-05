@@ -155,14 +155,45 @@ const boites: { page: Rect; elements: Rect[] }[] = await page
     GEOMETRIE_PLANCHE,
   );
 
+/**
+ * Le décor : les autocollants et le tracé pointillé qui les relie.
+ *
+ * Ils se posent **dans** le blanc que laissent le texte et les photos — c'est
+ * leur rôle. Mais ils ne continuent pas le récit, et une page qui s'arrête à
+ * mi-hauteur ne s'arrête pas moins parce qu'une rose des vents occupe le bas.
+ * Les deux mesures de vide se lisent donc sur la page sans eux.
+ */
+const DECOR = ".mb-sticker, .mb-path";
+
+const aDuDecor: boolean[] = await page
+  .locator(".page")
+  .evaluateAll((elements: Element[], sel: string) => elements.map((e) => e.querySelector(sel) !== null), DECOR);
+
+const captures: Buffer[] = [];
+for (let i = 0; i < nombre; i += 1) {
+  captures.push(await page.locator(".page").nth(i).screenshot({ animations: "disabled" }));
+}
+
+// `visibility` et non `display` : le décor disparaît sans que rien ne bouge.
+// Avec `display: none`, la page se recomposerait et on mesurerait une autre
+// page que celle qui s'imprime.
+await page.addStyleTag({ content: `${DECOR} { visibility: hidden !important; }` });
+const sansDecor: (Buffer | null)[] = [];
+for (let i = 0; i < nombre; i += 1) {
+  sansDecor.push(
+    aDuDecor[i] ? await page.locator(".page").nth(i).screenshot({ animations: "disabled" }) : null,
+  );
+}
+
 const mesures: MesurePage[] = [];
 for (let i = 0; i < nombre; i += 1) {
-  const capture = await page.locator(".page").nth(i).screenshot({ animations: "disabled" });
-  const png = PNG.sync.read(capture);
+  const png = PNG.sync.read(captures[i]!);
+  const nu = sansDecor[i] ? PNG.sync.read(sansDecor[i]!) : null;
   const encre = mesurerPage(
     { width: png.width, height: png.height, data: png.data },
     i + 1,
     classes[i],
+    nu ? { width: nu.width, height: nu.height, data: nu.data } : undefined,
   );
   // Sur une planche, la luminance ment : une photo lisse ne se distingue pas
   // du papier, et la page mesure 0 % alors qu'elle est pleine. La géométrie
