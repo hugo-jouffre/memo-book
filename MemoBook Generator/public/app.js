@@ -299,6 +299,20 @@ const etat = {
   carnet: {
     titre: "",
     destination: "",
+    /**
+     * Ce que le voyageur veut dire au modèle qui découpe, en toutes lettres.
+     *
+     * La consigne de découpage lui réserve une place depuis le début —
+     * « Indications du voyageur, prioritaires sur tout le reste » — et le
+     * moteur comme le serveur la transmettent. Seul l'atelier ne l'avait
+     * jamais remplie : le levier existait sans être branché à rien.
+     *
+     * Il sert à ce que le découpage seul ne peut pas deviner. « Une étape par
+     * journée » en est le cas type : à 17 étapes sur un voyage de 12 jours, la
+     * parité impose 34 pages d'étape là où le format en vise 30, et chaque
+     * page tombe à 262 signes pour une bande de 380 à 559.
+     */
+    indicationsDecoupage: "",
     dateDebut: "",
     dateFin: "",
     voyageurs: "",
@@ -890,6 +904,7 @@ async function classer(nouveaux) {
       cleAnthropic: etat.reglages.cleAnthropic,
       dejaTitrees,
       dejaConnus: { voyageurs: listeVoyageurs(), rencontres: etat.rencontres },
+      indications: (etat.carnet.indicationsDecoupage || "").trim() || undefined,
       blocs,
     });
 
@@ -5268,6 +5283,26 @@ function rendreGroupe() {
         "Le carnet tel qu'il est, étape par étape. Corrige ici puis applique : les crochets « [Voice message.ogg] » rattachent chaque texte à son vocal.",
       ),
       zone,
+      h(
+        "p",
+        { class: "aide" },
+        "Indications pour le découpage, reprises à chaque appel au modèle et " +
+          "prioritaires sur ses propres règles. « Une étape par journée du voyage » " +
+          "quand le carnet en compte trop ; « garde la traversée en une seule » " +
+          "quand il coupe un moment en deux.",
+      ),
+      h("textarea", {
+        id: "indications-decoupage",
+        rows: 2,
+        value: etat.carnet.indicationsDecoupage,
+        placeholder: "une étape par journée du voyage",
+        spellcheck: true,
+        // Écrit dans l'état sans redessiner : reconstruire la carte à chaque
+        // frappe couperait le curseur, comme pour le texte groupé au-dessus.
+        oninput: (ev) => {
+          etat.carnet.indicationsDecoupage = ev.target.value;
+        },
+      }),
       h(
         "div",
         { class: "rangee", id: "actions-groupe" },
