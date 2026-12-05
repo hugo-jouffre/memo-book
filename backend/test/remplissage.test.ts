@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  mesurerGeometrie,
   mesurerPage,
   roleDepuisClasses,
   SEUILS,
@@ -165,6 +166,78 @@ describe("roleDepuisClasses", () => {
   });
 });
 
+describe("mesurerGeometrie", () => {
+  // Un repère décalé : les rectangles sont dans le même espace que la page,
+  // pas dans un repère local. Le vérifier ici évite une classe entière de
+  // bugs d'un point.
+  const PAGE = { x: 10, y: 20, largeur: 100, hauteur: 200 };
+
+  it("voit une photo pleine page là où l'encre ne voit rien", () => {
+    // Le cas qui justifie toute cette mesure. Une photo lisse couvre la page
+    // de bord à bord ; la luminance la prend pour du papier et rend 0 %, ce
+    // qui est sous le plancher dur et bloque une page pleine.
+    const douce = page(827, 1169, 120, 0);
+    douce.peindre(0, 0, 827, 1169, 120);
+    expect(mesurerPage(douce, 1, "page page--day page--photos").remplissagePct).toBe(0);
+
+    expect(mesurerGeometrie(PAGE, [{ x: 10, y: 20, largeur: 100, hauteur: 200 }])).toEqual({
+      remplissagePct: 100,
+      videInterieurPct: 0,
+      basDePageVidePct: 0,
+    });
+  });
+
+  it("prend l'union des photos, jamais leur somme", () => {
+    // Deux tirages qui se chevauchent couvrent la page une fois. Les
+    // additionner donnerait 120 %, ce qui ne veut rien dire.
+    const gauche = { x: 10, y: 20, largeur: 60, hauteur: 200 };
+    const droite = { x: 50, y: 20, largeur: 60, hauteur: 200 };
+    expect(mesurerGeometrie(PAGE, [gauche, droite]).remplissagePct).toBe(100);
+  });
+
+  it("découpe ce qui déborde de la page", () => {
+    // Une photo à fond perdu déborde volontairement : ce qui compte est ce
+    // qui tombe sur la page.
+    const debordante = { x: -40, y: -40, largeur: 400, hauteur: 400 };
+    expect(mesurerGeometrie(PAGE, [debordante]).remplissagePct).toBe(100);
+  });
+
+  it("mesure le bas de page d'une planche d'album", () => {
+    // Un seul tirage dans la moitié haute : la p.24 de `samples/layouts.json`
+    // est de cette forme, et son bas vide est réel — c'est pour ça que la
+    // règle de bas de page exempte les planches, quelle que soit la mesure.
+    expect(mesurerGeometrie(PAGE, [{ x: 10, y: 20, largeur: 100, hauteur: 100 }])).toEqual({
+      remplissagePct: 50,
+      videInterieurPct: 0,
+      basDePageVidePct: 50,
+    });
+  });
+
+  it("lit le trou entre deux bandes", () => {
+    const haut = { x: 10, y: 20, largeur: 100, hauteur: 40 };
+    const bas = { x: 10, y: 140, largeur: 100, hauteur: 80 };
+    expect(mesurerGeometrie(PAGE, [haut, bas])).toEqual({
+      remplissagePct: 60,
+      videInterieurPct: 40,
+      basDePageVidePct: 0,
+    });
+  });
+
+  it("ne prétend pas qu'une page sans photo est pleine", () => {
+    // Sans rectangle, il n'y a rien à mesurer. Le script garde alors la
+    // mesure à l'encre plutôt que cette réponse-là.
+    expect(mesurerGeometrie(PAGE, [])).toEqual({
+      remplissagePct: 0,
+      videInterieurPct: 100,
+      basDePageVidePct: 100,
+    });
+    // Un rectangle vide ne compte pas davantage.
+    expect(
+      mesurerGeometrie(PAGE, [{ x: 10, y: 20, largeur: 0, hauteur: 200 }]).remplissagePct,
+    ).toBe(0);
+  });
+});
+
 describe("verifierPlancher", () => {
   /** Une page d'étape ; impaire à gauche, paire à droite, comme le gabarit. */
   const m = (page: number, remplissage: number, extra: Partial<MesurePage> = {}): MesurePage => ({
@@ -172,6 +245,7 @@ describe("verifierPlancher", () => {
     role: "etape",
     cote: page % 2 === 1 ? "gauche" : "droite",
     planche: false,
+    mesurePar: "encre",
     remplissagePct: remplissage,
     videInterieurPct: 0,
     basDePageVidePct: 0,

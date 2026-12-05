@@ -104,6 +104,14 @@ export type MesurePage = {
   page: number;
   role: RolePage;
   cote: CotePage;
+  /**
+   * Comment les trois mesures de page ont été obtenues.
+   *
+   * `encre` : à la luminance, le cas de toutes les pages de récit. `geometrie` :
+   * à la place qu'occupent les photos, le seul cas où la luminance ment — voir
+   * `mesurerGeometrie`.
+   */
+  mesurePar: "encre" | "geometrie";
   /** Page de photos (`page--photos`) : son bas de page n'est pas jugé. */
   planche: boolean;
   /** Part de la page occupée, en pourcentage. */
@@ -245,6 +253,7 @@ export function mesurerPage(
     role,
     cote,
     planche,
+    mesurePar: "encre",
     remplissagePct: 0,
     videInterieurPct: 0,
     basDePageVidePct: 0,
@@ -322,10 +331,131 @@ export function mesurerPage(
     role,
     cote,
     planche,
+    mesurePar: "encre",
     remplissagePct: Math.round((total / (BW * BH)) * 1000) / 10,
     videInterieurPct: pc(plusGrandVide),
     basDePageVidePct: pc(BH - 1 - derniere),
     encreGauchePct: total === 0 ? 0 : Math.round((aGauche / total) * 100),
+  };
+}
+
+/** Un rectangle, dans le repère de la page. */
+export type Rect = { x: number; y: number; largeur: number; hauteur: number };
+
+/** Les trois mesures de page, telles que `mesurerPage` les rend. */
+export type MesureSurface = {
+  remplissagePct: number;
+  videInterieurPct: number;
+  basDePageVidePct: number;
+};
+
+/**
+ * Mesure une planche de photos à la place qu'occupent ses images, et non à
+ * l'encre.
+ *
+ * ## Pourquoi la luminance ne suffit pas ici
+ *
+ * Le papier est estimé comme le **ton dominant** de la page. Sur une page
+ * couverte de bord à bord par une photo, il n'y a pas de papier : le ton
+ * dominant est un ton *de la photo*, et la mesure compare la photo à
+ * elle-même. Une photo texturée s'en sort par le critère de détail ; une photo
+ * **lisse** — un ciel, une brume, une mer à l'aube — n'a ni écart ni détail,
+ * et disparaît.
+ *
+ * Mesuré sur une page entièrement couverte par un dégradé vertical, en
+ * faisant varier l'écart de luminance entre son haut et son bas :
+ *
+ *     amplitude 40   67,7 %       amplitude 12   21 %
+ *     amplitude 24   48,5 %       amplitude  8    0 %  ← sous le plancher dur
+ *
+ * Et le grain ne rattrape rien : le moyennage par blocs qui protège du grain
+ * du papier protège aussi la photo lisse d'être vue. Il faut ±16 de variation
+ * pixel à pixel pour que l'aplat redevienne visible (±14 rend 1,6 %).
+ *
+ * Une planche qui mesure 0 % est donc bloquée alors qu'elle est pleine :
+ * l'exact inverse du vrai. Et la CI rend hors ligne, c'est-à-dire avec des
+ * dégradés de substitution à la place des photos — l'endroit le plus exposé.
+ *
+ * ## Ce que la géométrie répond à la place
+ *
+ * « Cette page est-elle couverte ? » n'est pas une question de pixels mais de
+ * mise en page, et le DOM la connaît exactement. On prend l'**union** des
+ * rectangles — jamais leur somme : deux tirages qui se chevauchent ne comptent
+ * pas double — découpée sur les arêtes des rectangles, ce qui est exact et
+ * sans grille d'approximation.
+ *
+ * Les trois mesures se lisent alors comme sur l'encre : la part couverte, le
+ * plus grand vide entre la première et la dernière rangée couverte, et ce qui
+ * reste sous la dernière.
+ */
+export function mesurerGeometrie(page: Rect, elements: Rect[]): MesureSurface {
+  const x0 = page.x;
+  const y0 = page.y;
+  const x1 = page.x + page.largeur;
+  const y1 = page.y + page.hauteur;
+  if (page.largeur <= 0 || page.hauteur <= 0) {
+    return { remplissagePct: 0, videInterieurPct: 100, basDePageVidePct: 100 };
+  }
+
+  const boites = elements
+    .map((e) => ({
+      x0: Math.max(x0, e.x),
+      y0: Math.max(y0, e.y),
+      x1: Math.min(x1, e.x + e.largeur),
+      y1: Math.min(y1, e.y + e.hauteur),
+    }))
+    .filter((b) => b.x1 > b.x0 && b.y1 > b.y0);
+
+  if (boites.length === 0) {
+    return { remplissagePct: 0, videInterieurPct: 100, basDePageVidePct: 100 };
+  }
+
+  const uniques = (v: number[]) => [...new Set(v)].sort((a, b) => a - b);
+  const xs = uniques([x0, x1, ...boites.flatMap((b) => [b.x0, b.x1])]).filter(
+    (v) => v >= x0 && v <= x1,
+  );
+  const ys = uniques([y0, y1, ...boites.flatMap((b) => [b.y0, b.y1])]).filter(
+    (v) => v >= y0 && v <= y1,
+  );
+
+  let aire = 0;
+  const rangeePleine: boolean[] = [];
+  for (let j = 0; j < ys.length - 1; j += 1) {
+    const cy = (ys[j]! + ys[j + 1]!) / 2;
+    let pleine = false;
+    for (let i = 0; i < xs.length - 1; i += 1) {
+      const cx = (xs[i]! + xs[i + 1]!) / 2;
+      if (boites.some((b) => cx > b.x0 && cx < b.x1 && cy > b.y0 && cy < b.y1)) {
+        aire += (xs[i + 1]! - xs[i]!) * (ys[j + 1]! - ys[j]!);
+        pleine = true;
+      }
+    }
+    rangeePleine.push(pleine);
+  }
+
+  const pc = (v: number) => Math.round((v / page.hauteur) * 1000) / 10;
+  const pleines = rangeePleine.flatMap((plein, j) => (plein ? [j] : []));
+  if (pleines.length === 0) {
+    return { remplissagePct: 0, videInterieurPct: 100, basDePageVidePct: 100 };
+  }
+  const premiere = pleines[0]!;
+  const derniere = pleines[pleines.length - 1]!;
+
+  let plusGrandVide = 0;
+  let courant = 0;
+  for (let j = premiere; j <= derniere; j += 1) {
+    const h = ys[j + 1]! - ys[j]!;
+    if (rangeePleine[j]) {
+      plusGrandVide = Math.max(plusGrandVide, courant);
+      courant = 0;
+    } else courant += h;
+  }
+  plusGrandVide = Math.max(plusGrandVide, courant);
+
+  return {
+    remplissagePct: Math.round((aire / (page.largeur * page.hauteur)) * 1000) / 10,
+    videInterieurPct: pc(plusGrandVide),
+    basDePageVidePct: pc(y1 - ys[derniere + 1]!),
   };
 }
 
