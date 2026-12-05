@@ -1279,3 +1279,79 @@ describe("mise en page de l'atelier", () => {
     });
   });
 });
+
+/**
+ * Un encart qui redit la page qu'il surplombe ne la rejoint pas.
+ *
+ * Le validateur refuse un payload où plus de quatre mots consécutifs d'un
+ * encart se retrouvent dans le récit de sa page, et l'atelier n'envoie rien
+ * d'invalide : un seul encart redondant arrêtait tout le carnet. LAYOUT_KB
+ * tranche dans l'autre sens — « omettre est toujours préférable ». Les deux
+ * vrais carnets du dépôt en portaient un chacun : « Un chaton de deux mois
+ * s'était installé dans le sac des voyageurs » pour un récit qui disait « Un
+ * chaton de deux mois, littéralement, qui s'était installé dans notre sac ».
+ *
+ * L'écart se fait **avant** le placement : retirer l'encart ensuite laisserait
+ * sa case vide sur une planche, et le gabarit compose la grille à partir de ce
+ * compte (`{% set cases = (day.photos | length) + (1 if day.case_fun_fact …) %}`).
+ */
+describe("un encart ne redit pas le récit de sa page", () => {
+  const RECIT = paragrapheDe("le port de Naoussa", 6);
+  const composer = (texte: string, journal: (t: string) => void = () => {}) =>
+    M.composerJours(
+      [
+        etape(RECIT, [photo("a"), photo("b")], {
+          photos: [],
+          funFacts: [{ texte, registre: "histoire", paragraphe: 0, pertinence: 9 }],
+        }),
+      ],
+      { funFacts: true, journal },
+    );
+  const encarts = (jours: Jour[]) => jours.filter((j) => ((j["fun_facts"] as string[]) || []).length);
+
+  it("garde l'encart qui apporte un fait", () => {
+    expect(encarts(composer("Naoussa comptait trois cents habitants en 1900."))).not.toHaveLength(0);
+  });
+
+  it("écarte celui qui reprend plus de quatre mots d'affilée", () => {
+    // Six mots du récit, mot pour mot.
+    expect(encarts(composer("Le matin nous sommes allés voir, dit la légende locale."))).toHaveLength(0);
+  });
+
+  it("ne laisse pas de case vide derrière lui", () => {
+    // Une case d'encart abandonnée décalerait la grille de photos : le gabarit
+    // compte les emplacements à partir de `case_fun_fact`.
+    const jours = composer("Le matin nous sommes allés voir, dit la légende locale.");
+    for (const j of jours) {
+      expect(j["case_fun_fact"]).toBeUndefined();
+      expect(j["fun_facts_title"]).toBeUndefined();
+    }
+  });
+
+  it("ne le déplace pas sur la page d'en face", () => {
+    // Avec un contrôle page par page — celui du validateur — l'encart du
+    // carnet de Gaëlle ne disparaissait pas : il glissait sur l'autre page de
+    // la même double. Le payload passait, et le lecteur voyait toujours la
+    // répétition d'un seul coup d'œil.
+    const long = `${paragrapheDe("le port de Naoussa", 5)}${paragrapheDe("la plage de Kolymbithres", 5)}`;
+    const jours = M.composerJours(
+      [
+        etape(long, [photo("a"), photo("b"), photo("c"), photo("d")], {
+          photos: [],
+          funFacts: [
+            { texte: "Le matin nous sommes allés voir, dit-on.", registre: "histoire", paragraphe: 0, pertinence: 9 },
+          ],
+        }),
+      ],
+      { funFacts: true },
+    );
+    expect(jours.length).toBeGreaterThan(1);
+    expect(encarts(jours)).toHaveLength(0);
+  });
+
+  it("le dit dans le journal plutôt que de le taire", () => {
+    const lignes: string[] = [];
+    composer("Le matin nous sommes allés voir, dit la légende locale.", (t) => lignes.push(t));
+    expect(lignes.join(" ")).toMatch(/1 encart\(s\) écarté\(s\)/);
+  });
+});

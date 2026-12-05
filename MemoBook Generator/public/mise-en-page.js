@@ -31,6 +31,15 @@
   // Les trajets racontés et leurs moyens de transport (`voyage.js`).
   const Voyage = typeof module !== "undefined" && module.exports ? require("./voyage.js") : racine.Voyage;
 
+  // Le barème, pour une seule chose : savoir si un encart redit le récit qu'il
+  // surplombe. `validateur-payload.js` est généré depuis `payloadValidator.ts`
+  // et `index.html` le charge avant ce fichier. Le composeur refuse ainsi
+  // exactement ce que le validateur refuserait, sans recompter de son côté.
+  const Validateur =
+    typeof module !== "undefined" && module.exports
+      ? require("./validateur-payload.js")
+      : racine.ValidateurPayload;
+
   /** Le moyen de transport qui a mené à `nom` pendant l'étape, si le récit le raconte. */
   function modeArrivee(analyse, nom) {
     const cle = normaliser(nom);
@@ -1571,6 +1580,43 @@
   function placerEncarts(plans, etapes, journal = () => {}) {
     const restants = etapes.map((etape) => encartsDe(etape.analyse));
     const raisons = [];
+
+    /**
+     * Un encart qui redit la page qu'il surplombe ne la rejoint pas.
+     *
+     * Le validateur refuse un payload où plus de quatre mots consécutifs d'un
+     * encart se retrouvent dans le récit de sa page, et l'atelier n'envoie
+     * rien d'invalide : un seul encart redondant arrêtait donc tout le carnet.
+     * LAYOUT_KB tranche pourtant dans l'autre sens — « omettre est toujours
+     * préférable ». On écarte l'encart ici, **avant** qu'il reçoive un
+     * emplacement : le retirer plus tard laisserait sa case vide sur la
+     * planche, et le gabarit compose la grille à partir de ce compte.
+     *
+     * Le contrôle porte sur **toute l'étape**, pas sur la seule page. Le
+     * validateur, lui, ne voit qu'une page à la fois : avec sa portée, l'encart
+     * du carnet de Gaëlle qui redisait « le dress code est annoncé : noir et
+     * blanc » ne disparaissait pas — il glissait sur la page d'en face, dans la
+     * même double. Le payload passait, et le lecteur voyait toujours la
+     * répétition d'un seul coup d'œil. Un encart qui ne donne rien n'en donne
+     * pas davantage deux pages plus loin.
+     *
+     * Le composeur est donc plus strict que le validateur. C'est le bon sens
+     * de l'écart : il ne produit jamais ce que le barème refuse, et il évite en
+     * plus ce que le barème ne peut pas voir.
+     */
+    const ecartes = new Set();
+    const places = new Set();
+    const MAX_REPRIS = Validateur?.EDITORIAL_LIMITS?.maxMotsConsecutifsRepris;
+    const recits = etapes.map((etape) => ({
+      body_html: paragraphesEnHtml(enParagraphes(etape?.recit || "")),
+    }));
+    const redit = (encart, plan) => {
+      if (MAX_REPRIS === undefined || !Validateur?.motsReprisAuRecit) return false;
+      const recit = recits[plan.etape];
+      if (!recit || Validateur.motsReprisAuRecit(encart.texte, recit) <= MAX_REPRIS) return false;
+      ecartes.add(encart);
+      return true;
+    };
     etapes.forEach((etape, e) => {
       if (!restants[e].length) raisons.push(`étape ${e + 1} : ${raisonSansEncart(etape.analyse)}`);
     });
@@ -1584,6 +1630,7 @@
         for (const { plan, i, place } of candidats) {
           for (const encart of restants[plan.etape] || []) {
             if (encart.pertinence < seuil) continue;
+            if (redit(encart, plan)) continue;
             // La promesse est une fréquence : une page d'écart à la cible coûte
             // 2,5 points de note — un 9 à côté cède à un 7 pile à sa place.
             // Le passage et la page de récit départagent le reste.
@@ -1637,6 +1684,7 @@
       }
       restants[choix.plan.etape] = restants[choix.plan.etape].filter((x) => x !== choix.encart);
       poses.push(choix.i);
+      places.add(choix.encart);
       dernier = choix.i;
       precedent = choix.encart;
     }
@@ -1645,6 +1693,15 @@
       if (plan.encart && !plan.caseEncart && plan.layout === "layout_hero_top") {
         plan.layout = plan.ouvreLeCarnet ? "layout_story_opener" : "layout_story_facts";
       }
+    }
+    // Un encart écarté d'une page a pu en rejoindre une autre : seuls comptent
+    // ceux qui n'ont trouvé aucune place.
+    for (const encart of places) ecartes.delete(encart);
+    if (ecartes.size) {
+      journal(
+        `${ecartes.size} encart(s) écarté(s) : ils redisaient le récit de leur étape ` +
+          `(plus de ${MAX_REPRIS} mots consécutifs). Un encart qui ne donne rien se retire.`,
+      );
     }
     if (raisons.length) journal(`fun facts non imprimés — ${raisons.join(" ; ")}.`);
     if (poses.length > 1) {
