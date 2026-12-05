@@ -413,7 +413,7 @@ pas le compte de signes qui l'a précédée.
 |---|---|
 | `backend/src/services/remplissage.ts` | la mesure et les bornes, sans dépendance |
 | `backend/scripts/mesurer-remplissage.ts` | rend les pages, mesure, applique le plancher |
-| `backend/test/remplissage.test.ts` | 24 tests, dont la calibration |
+| `backend/test/remplissage.test.ts` | 30 tests, dont la calibration |
 | `npm run plancher` | `-- --data`, `-- --profile`, `-- --rapport` |
 
 Les pages sont capturées élément par élément (`.page`) avec Playwright, comme
@@ -577,18 +577,75 @@ continue de juger les planches : une planche qui mesure vide l'est vraiment.
   échappe encore — 18,6 % de remplissage étalés sans trou ni bas vide, le cas
   que cette mesure ne sait pas distinguer d'une page simplement sobre.
 
+### Une planche se mesure à la géométrie
+
+La fragilité notée ci-dessus a été chiffrée, puis corrigée.
+
+**Chiffrée d'abord.** Une page entièrement couverte par un dégradé vertical,
+en faisant varier l'écart de luminance entre son haut et son bas :
+
+| Amplitude | 40 | 24 | 16 | 12 | **8** | 0 |
+|---|---|---|---|---|---|---|
+| Remplissage mesuré | 67,7 % | 48,5 % | 34,7 % | 21 % | **0 %** | 0 % |
+
+En dessous d'une dizaine de niveaux d'écart sur toute la hauteur, la page tombe
+à zéro — sous le plancher dur de 15 %, donc **bloquante**, alors qu'elle est
+pleine. Et le grain ne rattrape rien : le moyennage par blocs qui protège du
+grain du papier protège aussi la photo lisse d'être vue. Il faut **±16 de
+variation pixel à pixel** pour que l'aplat redevienne visible (±14 rend 1,6 %,
+±18 rend 56,7 %).
+
+**Corrigée ensuite.** « Cette page est-elle couverte ? » n'est pas une question
+de pixels mais de mise en page, et le DOM la connaît exactement. Pour une
+planche — et pour elle seule — les trois mesures de page viennent désormais de
+l'**union des rectangles** de `.mb-photo` et `.mb-photowall__header`, découpée
+sur les arêtes des rectangles : exact, sans grille d'approximation, et sans
+double compte quand deux tirages se chevauchent. Les pages de récit gardent la
+mesure optique, qui est la bonne pour elles.
+
+`.mb-photo` est aussi la classe du post-it de fun fact qui prend la place d'une
+photo (`mb-photo--fun-fact`), donc un seul sélecteur suffit. Les stickers et le
+tracé pointillé n'en sont pas : ils se posent **dans** le blanc que laissent les
+photos, et les compter reviendrait à dire qu'une page décorée est une page
+pleine.
+
+**Ce que ça change, mesuré sur les planches du dépôt :**
+
+| Page | À l'encre | À la géométrie | Nature |
+|---|---|---|---|
+| `layouts` p.26 | 39,2 % | **100 %** | photo pleine page |
+| `layouts` p.19 | 73,5 % | 86,7 % | planche |
+| `layouts` p.20 | 79,0 % | 81,7 % | planche |
+| `layouts` p.22 | 82,0 % | 83,6 % | planche |
+| `layouts` p.23 | 55,0 % | 57,2 % | planche |
+| `layouts` p.24 | 36,6 % | 37,6 % | album, deux tirages inclinés |
+| `showcase` p.8 | 73,6 % | 82,5 % | planche |
+
+La p.26 est le cas qui comptait : 39,2 % relevés sur une page couverte à 100 %.
+Les autres gagnent quelques points — l'encre sous-estimait partout, sans
+jamais mentir au point de déclencher quoi que ce soit.
+
+**Une approximation assumée.** `getBoundingClientRect` rend la boîte
+**alignée sur les axes** : un tirage incliné est donc compté un peu plus large
+qu'il n'est. Mesuré sur la p.24 de `layouts.json`, qui porte deux tirages
+inclinés, l'écart est de **1 point** (36,6 % à l'encre, 37,6 % à la géométrie).
+Rien qui justifie de projeter les quatre coins.
+
+**La règle de bas de page continue d'exempter les planches**, et ce n'est pas
+une question de mesure : une planche n'a rien à dire sous sa dernière image,
+que ce vide soit relevé à l'encre ou à la géométrie. La p.24 laisse 32,8 % de
+bas vide à la géométrie — un chiffre juste, sur une page juste.
+
 ### Reste à faire
 
-- Le dernier signal de `showcase.json` : la double 7-8 à 57,9 % de remplissage
-  moyen, pour un plafond de 55 %. C'est un plafond de double page, pas le
-  plancher — à regarder à part.
-- **Une fragilité repérée en passant, non corrigée.** Le remplissage d'une
-  planche de photos n'est pas fiable : rendue hors ligne, la p.26 de
-  `layouts.json` est un dégradé plein cadre et mesure 39,2 % là où la page est
-  couverte à 100 %. C'est la limite déjà documentée — un aplat uni n'a aucun
-  ton qui se détache du papier. Elle ne déclenche rien aujourd'hui, mais une
-  photo lisse et sombre pourrait passer sous le plancher dur et **bloquer à
-  tort**. La CI rend justement hors ligne.
+- Le dernier signal de `showcase.json` : la double 7-8, à 62,4 % de remplissage
+  moyen depuis que sa planche est mesurée juste, pour un plafond de 55 %. C'est
+  un plafond de double page, pas le plancher — à regarder à part.
+- `samples/layouts.json` gagne un signal de double page (25-26 à 63,5 %) pour
+  la même raison : ses planches pèsent désormais leur vrai poids dans la
+  moyenne des doubles. L'échantillon n'est pas rendu par la CI, et c'est une
+  fixture de layouts, pas un carnet composé — mais le plafond de double page
+  mérite d'être revu avec ces chiffres-là plutôt qu'avec les anciens.
 
 ### Ce que j'ai retiré de cette liste
 

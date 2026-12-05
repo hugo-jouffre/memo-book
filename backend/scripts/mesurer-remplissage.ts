@@ -32,10 +32,12 @@ import { PNG } from "pngjs";
 import { loadNamedPayload, loadSamplePayload } from "../src/lib/templates.js";
 import { installOfflineRouting, renderTemplateToHtml, settle } from "../src/services/bookPdf.js";
 import {
+  mesurerGeometrie,
   mesurerPage,
   SEUILS,
   verifierPlancher,
   type MesurePage,
+  type Rect,
 } from "../src/services/remplissage.js";
 
 const { values } = parseArgs({
@@ -124,12 +126,53 @@ const nombre = await page.locator(".page").count();
 const classes: string[] = await page
   .locator(".page")
   .evaluateAll((elements: Element[]) => elements.map((e) => (e as HTMLElement).className));
+/**
+ * Les rectangles qui portent le contenu d'une planche, relevés dans le DOM.
+ *
+ * `.mb-photo` est l'emplacement d'une photo — et aussi celui du post-it de fun
+ * fact, qui prend la place d'une photo et porte la même classe
+ * (`mb-photo--fun-fact`). `.mb-photowall__header` est le bandeau jour · lieu ·
+ * date de la planche qui ouvre une étape. Les stickers et le tracé pointillé
+ * n'en sont pas : ils se posent **dans** le blanc que laissent les photos, les
+ * compter reviendrait à dire qu'une page décorée est une page pleine.
+ */
+const GEOMETRIE_PLANCHE = ".mb-photo, .mb-photowall__header";
+
+const boites: { page: Rect; elements: Rect[] }[] = await page
+  .locator(".page")
+  .evaluateAll(
+    (elements: Element[], selecteur: string) =>
+      elements.map((e) => {
+        const r = e.getBoundingClientRect();
+        return {
+          page: { x: r.x, y: r.y, largeur: r.width, hauteur: r.height },
+          elements: [...e.querySelectorAll(selecteur)].map((c) => {
+            const b = c.getBoundingClientRect();
+            return { x: b.x, y: b.y, largeur: b.width, hauteur: b.height };
+          }),
+        };
+      }),
+    GEOMETRIE_PLANCHE,
+  );
+
 const mesures: MesurePage[] = [];
 for (let i = 0; i < nombre; i += 1) {
   const capture = await page.locator(".page").nth(i).screenshot({ animations: "disabled" });
   const png = PNG.sync.read(capture);
+  const encre = mesurerPage(
+    { width: png.width, height: png.height, data: png.data },
+    i + 1,
+    classes[i],
+  );
+  // Sur une planche, la luminance ment : une photo lisse ne se distingue pas
+  // du papier, et la page mesure 0 % alors qu'elle est pleine. La géométrie
+  // des photos répond à la même question, exactement. Sans rectangle à
+  // mesurer, on garde l'encre plutôt que de prétendre que la page est vide.
+  const geo = boites[i];
   mesures.push(
-    mesurerPage({ width: png.width, height: png.height, data: png.data }, i + 1, classes[i]),
+    encre.planche && geo && geo.elements.length > 0
+      ? { ...encre, ...mesurerGeometrie(geo.page, geo.elements), mesurePar: "geometrie" }
+      : encre,
   );
 }
 await browser.close();
@@ -141,9 +184,10 @@ console.log(`\n${nombre} pages mesurées, profil ${values.profile}.\n`);
 console.log("  page  rôle        remplissage   vide int.   bas vide   encre G");
 for (const m of mesures) {
   const marque = fautives.has(m.page) ? "✗" : m.role === "etape" ? " " : "·";
+  const source = m.mesurePar === "geometrie" ? "▣" : " ";
   console.log(
-    `${marque} ${String(m.page).padStart(4)}  ${m.role.padEnd(10)} ${`${m.remplissagePct} %`.padStart(11)} ` +
-      `${`${m.videInterieurPct} %`.padStart(11)} ${`${m.basDePageVidePct} %`.padStart(10)} ` +
+    `${marque} ${String(m.page).padStart(4)}  ${m.role.padEnd(10)} ${`${m.remplissagePct} %`.padStart(11)}${source}` +
+      `${`${m.videInterieurPct} %`.padStart(10)} ${`${m.basDePageVidePct} %`.padStart(10)} ` +
       `${`${m.encreGauchePct} %`.padStart(9)}`,
   );
 }
@@ -154,6 +198,12 @@ console.log(
   `\n  ${etapes.length} pages d'étape jugées sur ${mesures.length} — remplissage moyen ${moyenne.toFixed(1)} %`,
 );
 console.log("  (· = page de structure, hors des bornes par nature)");
+if (mesures.some((m) => m.mesurePar === "geometrie")) {
+  console.log(
+    "  (▣ = planche de photos, mesurée à la géométrie : sur une photo lisse,\n" +
+      "   la luminance ne distingue pas l'image du papier)",
+  );
+}
 
 if (anomalies.length === 0) {
   console.log("  Aucune page hors des bornes.\n");
