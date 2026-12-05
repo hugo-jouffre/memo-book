@@ -138,16 +138,30 @@ describe("roleDepuisClasses", () => {
     expect(roleDepuisClasses("page page--colophon page--droite")).toEqual({
       role: "colophon",
       cote: "droite",
+      planche: false,
     });
     expect(roleDepuisClasses("page page--day page--photos page--gauche")).toEqual({
       role: "etape",
       cote: "gauche",
+      planche: true,
     });
-    expect(roleDepuisClasses("page page--cover")).toEqual({ role: "couverture", cote: null });
+    expect(roleDepuisClasses("page page--cover")).toEqual({
+      role: "couverture",
+      cote: null,
+      planche: false,
+    });
     expect(roleDepuisClasses("page page--back page--suite")).toEqual({
       role: "quatrieme",
       cote: null,
+      planche: false,
     });
+  });
+
+  it("reconnaît une planche de photos", () => {
+    // `page--photos` est ce qui distingue une planche d'une page de récit, et
+    // c'est la seule chose qui dispense du contrôle de bas de page.
+    expect(roleDepuisClasses("page page--day page--photos page--droite").planche).toBe(true);
+    expect(roleDepuisClasses("page page--day page--droite").planche).toBe(false);
   });
 });
 
@@ -157,6 +171,7 @@ describe("verifierPlancher", () => {
     page,
     role: "etape",
     cote: page % 2 === 1 ? "gauche" : "droite",
+    planche: false,
     remplissagePct: remplissage,
     videInterieurPct: 0,
     basDePageVidePct: 0,
@@ -209,6 +224,58 @@ describe("verifierPlancher", () => {
     }
     // Et il reste au-dessus de la page 10 du carnet de Gaëlle.
     expect(verifierPlancher([m(1, 16.62)]).some((a) => a.regle === "plancher")).toBe(true);
+  });
+
+  it("signale une page qui s'arrête en route", () => {
+    // La page 29 du carnet de Gaëlle : 20,4 % de remplissage et 2,6 % de vide
+    // intérieur — rien d'anormal aux deux premières bornes depuis que le
+    // plancher est à 18 % — mais sa moitié basse est vide à 53,3 %.
+    const p29 = m(1, 20.4, { videInterieurPct: 2.6, basDePageVidePct: 53.3 });
+    expect(verifierPlancher([p29]).filter((a) => a.regle === "plancher")).toEqual([]);
+    expect(verifierPlancher([p29]).filter((a) => a.regle === "vide-interieur")).toEqual([]);
+    const bas = verifierPlancher([p29]).filter((a) => a.regle === "bas-de-page");
+    expect(bas).toHaveLength(1);
+    expect(bas[0]!.gravite).toBe("bloquant");
+    expect(bas[0]!.message).toContain("53.3");
+  });
+
+  it("laisse passer le bas de page d'une mise en page saine", () => {
+    // Plus haut bas de page vide des quatre échantillons du dépôt, planches
+    // exclues : 21,3 % (p.4 de `showcase.json`). Sur le carnet de Gaëlle, le
+    // groupe normal plafonne à 23 %. Entre 23 et 53 il n'y a rien : 25 se pose
+    // dans ce creux.
+    for (const bas of [0, 10.2, 20.8, 21.3, 23]) {
+      expect(
+        verifierPlancher([m(1, 40, { basDePageVidePct: bas })]).filter(
+          (a) => a.regle === "bas-de-page",
+        ),
+      ).toEqual([]);
+    }
+    // 27 % est la page 51 du carnet : discutable, pas indéfendable.
+    const p51 = verifierPlancher([m(1, 30.7, { basDePageVidePct: 27 })]).filter(
+      (a) => a.regle === "bas-de-page",
+    );
+    expect(p51).toHaveLength(1);
+    expect(p51[0]!.gravite).toBe("signal");
+  });
+
+  it("ne juge pas le bas de page d'une planche de photos", () => {
+    // La p.24 de `samples/layouts.json` laisse 31,5 % de hauteur vide sous sa
+    // photo, la p.26 40,6 %. Les deux sont justes : une planche n'a rien à
+    // dire sous sa dernière image. La condamner apprendrait à ignorer l'outil.
+    for (const bas of [31.5, 40.6, 100]) {
+      expect(
+        verifierPlancher([m(1, 36.6, { basDePageVidePct: bas, planche: true })]).filter(
+          (a) => a.regle === "bas-de-page",
+        ),
+      ).toEqual([]);
+    }
+    // La même page sans la classe `page--photos` est bien reprise.
+    expect(
+      verifierPlancher([m(1, 36.6, { basDePageVidePct: 40.6 })]).some(
+        (a) => a.regle === "bas-de-page",
+      ),
+    ).toBe(true);
   });
 
   it("ne bloque jamais sur un déséquilibre ou une double page", () => {
