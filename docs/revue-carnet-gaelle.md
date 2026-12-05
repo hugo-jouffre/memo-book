@@ -413,7 +413,7 @@ pas le compte de signes qui l'a précédée.
 |---|---|
 | `backend/src/services/remplissage.ts` | la mesure et les bornes, sans dépendance |
 | `backend/scripts/mesurer-remplissage.ts` | rend les pages, mesure, applique le plancher |
-| `backend/test/remplissage.test.ts` | 30 tests, dont la calibration |
+| `backend/test/remplissage.test.ts` | 34 tests, dont la calibration |
 | `npm run plancher` | `-- --data`, `-- --profile`, `-- --rapport` |
 
 Les pages sont capturées élément par élément (`.page`) avec Playwright, comme
@@ -636,16 +636,69 @@ une question de mesure : une planche n'a rien à dire sous sa dernière image,
 que ce vide soit relevé à l'encre ou à la géométrie. La p.24 laisse 32,8 % de
 bas vide à la géométrie — un chiffre juste, sur une page juste.
 
+### Le plafond de double page, recalibré
+
+Le relevé est sans ambiguïté. Sur les quatre échantillons, **toutes** les
+doubles au-dessus de l'ancien plafond de 55 % portent une planche de photos :
+
+| Double | Moyenne | Pages | |
+|---|---|---|---|
+| `showcase` 7-8 | 62,4 % | 42,2 / 82,5 | planche à droite |
+| `layouts` 19-20 | 84,2 % | 86,7 / 81,7 | planches des deux côtés |
+| `layouts` 21-22 | 55,0 % | 26,3 / 83,6 | planche à droite |
+| `layouts` 25-26 | 63,5 % | 27,0 / 100 | planche à droite |
+
+Sans planche, la double la plus dense du dépôt est à **46,5 %**.
+
+Le plafond ne mesurait donc pas une densité excessive : **il punissait un
+layout du gabarit.** Une photo pleine page face à une page de récit est une
+double voulue — « une photo exceptionnelle en pleine page, une fois par
+chapitre au plus » — et depuis que les planches sont mesurées à leur vraie
+couverture, toute double qui en porte une dépasse mécaniquement.
+
+**Trois changements, tous dans le même sens :**
+
+1. **Le plafond ne juge plus une double qui porte une planche.** Même
+   raisonnement que pour le bas de page : la densité d'une planche est sa forme,
+   pas son défaut.
+2. **L'écart entre doubles ne la juge pas non plus, et l'enjambe.** Une planche
+   *est* une rupture de rythme, c'est sa fonction ; la double suivante se
+   compare à la dernière double de récit. Sans cela, les doubles qui encadrent
+   les planches de `layouts.json` accusaient jusqu'à 52 points d'écart.
+3. **Le plafond passe de 55 à 60 %** pour les doubles qui restent jugées. La
+   plus dense sans planche est à 46,5 % dans les échantillons et à **54,7 %**
+   dans le carnet de Gaëlle (double 14-15, 59,3 / 50,0 : dense mais saine).
+   55 ne lui laissait que trois dixièmes de marge, pour une mesure qui dérive
+   de plusieurs points selon le profil.
+
+**Le plancher des doubles, lui, s'applique à tout le monde.** Une planche sous
+28 % est une planche vide, et c'est un vrai défaut.
+
+**Ce que ça donne :**
+
+| Échantillon | Avant | Après |
+|---|---|---|
+| `data.json` | 0 | 0 |
+| `plats.json` | 0 | 0 |
+| **`showcase.json`** | 1 signal | **0** |
+| `layouts.json` | 7 signaux | 4 signaux |
+
+`showcase.json` sort à zéro — c'est le dernier des trois signaux qui avaient
+lancé cette série. Les quatre signaux restants de `layouts.json` ne sont plus
+des doubles : une page maigre, son trou, et deux déséquilibres gauche/droite.
+C'est une fixture écrite à la main pour exercer des layouts, pas un carnet
+composé, et la CI ne la rend pas.
+
+**Sur le carnet de Gaëlle, rien ne change** : ses deux doubles denses restent
+signalées (18-19 à 64,5 % et 32-33 à 62,5 %). Faute de classes CSS sur un PDF,
+toutes ses pages sont relues comme du récit — la lecture prudente. La 18-19 est
+pourtant 29,2 / **99,8** : sa page de droite est une photo pleine page, et un
+carnet composé par l'atelier l'exempterait.
+
 ### Reste à faire
 
-- Le dernier signal de `showcase.json` : la double 7-8, à 62,4 % de remplissage
-  moyen depuis que sa planche est mesurée juste, pour un plafond de 55 %. C'est
-  un plafond de double page, pas le plancher — à regarder à part.
-- `samples/layouts.json` gagne un signal de double page (25-26 à 63,5 %) pour
-  la même raison : ses planches pèsent désormais leur vrai poids dans la
-  moyenne des doubles. L'échantillon n'est pas rendu par la CI, et c'est une
-  fixture de layouts, pas un carnet composé — mais le plafond de double page
-  mérite d'être revu avec ces chiffres-là plutôt qu'avec les anciens.
+Rien sur le remplissage. Les contrôles ouverts par cette revue sont posés,
+calibrés sur les deux carnets, et les quatre échantillons du dépôt passent.
 
 ### Ce que j'ai retiré de cette liste
 

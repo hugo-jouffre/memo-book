@@ -221,7 +221,50 @@ export const SEUILS: Seuils = {
   basDePageVideDurPct: 45,
   basDePageVideMaxPct: 25,
   doubleMinPct: 28,
-  doubleMaxPct: 55,
+  /**
+   * 60 et non 55, et jamais sur une double qui porte une planche.
+   *
+   * Relevé sur les quatre échantillons, toutes les doubles au-dessus de 55 %
+   * portent une planche de photos — sans exception :
+   *
+   *     showcase 7-8    62,4 %   (42,2 / 82,5)   planche à droite
+   *     layouts 19-20   84,2 %   (86,7 / 81,7)   planches des deux côtés
+   *     layouts 21-22     55 %   (26,3 / 83,6)   planche à droite
+   *     layouts 25-26   63,5 %   (  27 /  100)   planche à droite
+   *
+   * Le plafond ne mesurait donc pas une densité excessive : il punissait un
+   * layout du gabarit. Une photo pleine page face à une page de récit est une
+   * double voulue — « une photo exceptionnelle en pleine page, une fois par
+   * chapitre au plus » — et depuis que les planches sont mesurées à leur
+   * vraie couverture, toute double qui en porte une dépasse mécaniquement.
+   *
+   * Le plafond ne juge donc plus ces doubles-là. Reste à le placer pour les
+   * autres : la plus dense sans planche est à **46,5 %** dans les
+   * échantillons, et à **54,7 %** dans le carnet de Gaëlle (sa double 14-15,
+   * 59,3 / 50,0 — dense mais saine). 55 ne lui laissait que trois dixièmes de
+   * marge, pour une mesure qui dérive de plusieurs points selon le profil.
+   * 60 passe au-dessus des deux.
+   *
+   * Il n'attrape plus rien dans le corpus actuel, et c'est voulu : une double
+   * sans planche au-dessus de 60 % serait deux pages pleines à ras bord, ce
+   * qu'aucun des deux carnets ne produit. Mieux vaut une borne qui se tait
+   * qu'une borne qui sonne sur le cas normal.
+   *
+   * Le plancher des doubles, lui, s'applique à tout le monde : une planche qui
+   * mesure moins de 28 % est une planche vide, et c'est un vrai défaut.
+   */
+  doubleMaxPct: 60,
+  /**
+   * L'écart entre deux doubles ignore lui aussi les planches, et les enjambe :
+   * une planche **est** une rupture de rythme, c'est sa fonction. La comparer
+   * à la double de récit qui la précède reviendrait à reprocher au livre de
+   * respirer. La double suivante se compare donc à la dernière double sans
+   * planche, pas à la planche.
+   *
+   * Sans cette règle, les six doubles de `layouts.json` qui encadrent ses
+   * planches sonnaient jusqu'à 52 points d'écart. Avec, ses doubles de récit
+   * s'échelonnent de 6 à 15 points, toutes sous la borne.
+   */
   ecartMaxEntreDoublesPts: 20,
   /**
    * 65 et non 55 : sur les pages du gabarit, une mise en page normale penche
@@ -533,16 +576,23 @@ export function verifierPlancher(mesures: MesurePage[], seuils: Seuils = SEUILS)
     if (g.role !== "etape" || d.role !== "etape") continue;
 
     const moyenne = Math.round(((g.remplissagePct + d.remplissagePct) / 2) * 10) / 10;
-    if (moyenne < seuils.doubleMinPct || moyenne > seuils.doubleMaxPct) {
+    // Une double qui porte une planche est dense par construction, et c'est
+    // une rupture de rythme voulue : ni le plafond ni l'écart ne la jugent.
+    // Le plancher, lui, la juge comme les autres.
+    const avecPlanche = g.planche || d.planche;
+    const tropVide = moyenne < seuils.doubleMinPct;
+    const tropDense = !avecPlanche && moyenne > seuils.doubleMaxPct;
+    if (tropVide || tropDense) {
       anomalies.push({
         page: g.page,
         regle: "double-page",
         gravite: "signal",
-        message:
-          `double ${g.page}-${d.page} à ${moyenne} % — attendu entre ` +
-          `${seuils.doubleMinPct} et ${seuils.doubleMaxPct} %.`,
+        message: tropVide
+          ? `double ${g.page}-${d.page} à ${moyenne} % — minimum ${seuils.doubleMinPct} %.`
+          : `double ${g.page}-${d.page} à ${moyenne} % — maximum ${seuils.doubleMaxPct} %.`,
       });
     } else if (
+      !avecPlanche &&
       precedente !== null &&
       Math.abs(moyenne - precedente) > seuils.ecartMaxEntreDoublesPts
     ) {
@@ -555,7 +605,9 @@ export function verifierPlancher(mesures: MesurePage[], seuils: Seuils = SEUILS)
           `d'écart avec la double précédente — maximum ${seuils.ecartMaxEntreDoublesPts}.`,
       });
     }
-    precedente = moyenne;
+    // Une planche n'entre pas dans la suite : la double d'après se compare à
+    // la dernière double de récit, par-dessus elle.
+    if (!avecPlanche) precedente = moyenne;
   }
 
   return anomalies;
