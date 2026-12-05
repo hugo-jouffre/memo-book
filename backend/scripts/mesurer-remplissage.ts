@@ -61,6 +61,7 @@ if (values.help) {
       "  --strict           fait échouer aussi sur les signaux",
       "",
       `Bornes : plancher ${SEUILS.plancherPct} %, vide intérieur ${SEUILS.videInterieurMaxPct} %,`,
+      `bas de page vide ${SEUILS.basDePageVideMaxPct} %,`,
       `double page ${SEUILS.doubleMinPct} à ${SEUILS.doubleMaxPct} %.`,
     ].join("\n"),
   );

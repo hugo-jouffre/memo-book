@@ -67,8 +67,20 @@ export type ImageRGBA = {
 export type RolePage = "couverture" | "colophon" | "intro" | "etape" | "quatrieme" | "autre";
 export type CotePage = "gauche" | "droite" | null;
 
-/** Lit le rôle et le côté dans l'attribut `class` d'un élément `.page`. */
-export function roleDepuisClasses(classes: string): { role: RolePage; cote: CotePage } {
+/**
+ * Lit le rôle, le côté et la nature dans l'attribut `class` d'un élément
+ * `.page`.
+ *
+ * `planche` distingue les pages de photos (`page--photos`) : une planche n'a
+ * rien à dire sous sa dernière image, et le vide qui reste en bas est voulu.
+ * Mesuré sur `samples/layouts.json` : la p.24 laisse 31,5 % de hauteur vide
+ * sous sa photo, la p.26 40,6 %, et les deux sont justes.
+ */
+export function roleDepuisClasses(classes: string): {
+  role: RolePage;
+  cote: CotePage;
+  planche: boolean;
+} {
   const a = (nom: string) => classes.split(/\s+/).includes(`page--${nom}`);
   const role: RolePage = a("cover")
     ? "couverture"
@@ -81,13 +93,19 @@ export function roleDepuisClasses(classes: string): { role: RolePage; cote: Cote
           : a("back")
             ? "quatrieme"
             : "autre";
-  return { role, cote: a("gauche") ? "gauche" : a("droite") ? "droite" : null };
+  return {
+    role,
+    cote: a("gauche") ? "gauche" : a("droite") ? "droite" : null,
+    planche: a("photos"),
+  };
 }
 
 export type MesurePage = {
   page: number;
   role: RolePage;
   cote: CotePage;
+  /** Page de photos (`page--photos`) : son bas de page n'est pas jugé. */
+  planche: boolean;
   /** Part de la page occupée, en pourcentage. */
   remplissagePct: number;
   /** Le plus grand blanc d'un seul tenant entre le premier et le dernier contenu. */
@@ -113,16 +131,18 @@ export type Gravite = "bloquant" | "signal";
 
 export type Anomalie = {
   page?: number;
-  regle: "plancher" | "vide-interieur" | "double-page" | "equilibre";
+  regle: "plancher" | "vide-interieur" | "bas-de-page" | "double-page" | "equilibre";
   gravite: Gravite;
   message: string;
 };
 
 /**
- * Les bornes. `plancherPct` et `videInterieurMaxPct` se lisent page par page ;
- * les trois suivantes par double page, parce qu'un livre se lit par double et
- * qu'un côté dense tient un côté aéré — ce que le carnet de Gaëlle ne fait
- * pas : la double 16-17 tombe à 11,9 % juste avant que la 18-19 monte à 64,5 %.
+ * Les bornes. `plancherPct`, `videInterieurMaxPct` et `basDePageVideMaxPct` se
+ * lisent page par page — combien d'encre, si elle est trouée, et si la page
+ * s'arrête en route ; les trois suivantes se lisent par double page, parce
+ * qu'un livre se lit par double et qu'un côté dense tient un côté aéré — ce
+ * que le carnet de Gaëlle ne fait pas : la double 16-17 tombe à 11,9 % juste
+ * avant que la 18-19 monte à 64,5 %.
  */
 export type Seuils = {
   /** En dessous, la page est indéfendable : la commande échoue. */
@@ -132,6 +152,10 @@ export type Seuils = {
   /** Au-dessus, le trou est indéfendable. */
   videInterieurDurPct: number;
   videInterieurMaxPct: number;
+  /** Au-dessus, la page s'arrête à mi-hauteur : indéfendable. */
+  basDePageVideDurPct: number;
+  /** Au-dessus, la page s'arrête en route : signalée. */
+  basDePageVideMaxPct: number;
   doubleMinPct: number;
   doubleMaxPct: number;
   ecartMaxEntreDoublesPts: number;
@@ -165,6 +189,29 @@ export const SEUILS: Seuils = {
   plancherPct: 18,
   videInterieurDurPct: 35,
   videInterieurMaxPct: 18,
+  /**
+   * 45 et 25 : ce que le plancher ne voit pas.
+   *
+   * Descendre le plancher à 18 % a laissé filer la page 29 du carnet de
+   * Gaëlle — 20,4 % de remplissage, 2,6 % de vide intérieur, rien d'anormal
+   * aux deux bornes — alors que **sa moitié basse est vide à 53,3 %**. Le
+   * remplissage dit combien d'encre il y a, le vide intérieur dit si elle est
+   * trouée ; ni l'un ni l'autre ne dit qu'elle s'arrête en route.
+   *
+   * Relevé sur les quatre échantillons du dépôt, planches de photos exclues,
+   * le bas de page vide d'une page d'étape saine ne dépasse pas **21,3 %**
+   * (p.4 de `showcase.json`). Sur les cinquante-deux pages du carnet, le
+   * groupe normal plafonne à 23 %, la page 51 monte à 27 % et la 29 à 53,3 % :
+   * entre 23 et 53 il n'y a rien. 25 se pose dans le premier creux, 45 dans le
+   * second.
+   *
+   * La mesure le permet : contrairement au remplissage, qui bouge de 1,4 à
+   * 10 points selon la teinte du papier, le bas de page vide est géométrique.
+   * Mesuré sur les dix pages de `showcase.json` dans les deux profils, il ne
+   * dérive que de **0,5 point au maximum**. Un creux de deux points suffit.
+   */
+  basDePageVideDurPct: 45,
+  basDePageVideMaxPct: 25,
   doubleMinPct: 28,
   doubleMaxPct: 55,
   ecartMaxEntreDoublesPts: 20,
@@ -192,11 +239,12 @@ export function mesurerPage(
   const { width: W, height: H, data } = image;
   const BW = Math.floor((W - BLOC) / BLOC);
   const BH = Math.floor((H - BLOC) / BLOC);
-  const { role, cote } = roleDepuisClasses(classes);
+  const { role, cote, planche } = roleDepuisClasses(classes);
   const vide: MesurePage = {
     page,
     role,
     cote,
+    planche,
     remplissagePct: 0,
     videInterieurPct: 0,
     basDePageVidePct: 0,
@@ -273,6 +321,7 @@ export function mesurerPage(
     page,
     role,
     cote,
+    planche,
     remplissagePct: Math.round((total / (BW * BH)) * 1000) / 10,
     videInterieurPct: pc(plusGrandVide),
     basDePageVidePct: pc(BH - 1 - derniere),
@@ -316,6 +365,19 @@ export function verifierPlancher(mesures: MesurePage[], seuils: Seuils = SEUILS)
           `${m.videInterieurPct} % de la hauteur vide d'un seul tenant — maximum ` +
           `${seuils.videInterieurMaxPct} %. Un bloc flotte en bas de page : ` +
           `remonte-le contre le texte.`,
+      });
+    }
+    // Une planche de photos n'a rien à dire sous sa dernière image : juger ce
+    // qu'il reste en bas la condamnerait pour sa forme même.
+    if (!m.planche && m.basDePageVidePct > seuils.basDePageVideMaxPct) {
+      anomalies.push({
+        page: m.page,
+        regle: "bas-de-page",
+        gravite: m.basDePageVidePct > seuils.basDePageVideDurPct ? "bloquant" : "signal",
+        message:
+          `${m.basDePageVidePct} % de la hauteur vide sous le dernier contenu — maximum ` +
+          `${seuils.basDePageVideMaxPct} %. La page s'arrête en route : allonge le récit, ` +
+          `donne-lui une photo de plus, ou laisse l'étape tenir sur moins de pages.`,
       });
     }
     if (m.encreGauchePct > seuils.encreMaxUnCotePct || 100 - m.encreGauchePct > seuils.encreMaxUnCotePct) {

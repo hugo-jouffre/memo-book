@@ -413,7 +413,7 @@ pas le compte de signes qui l'a précédée.
 |---|---|
 | `backend/src/services/remplissage.ts` | la mesure et les bornes, sans dépendance |
 | `backend/scripts/mesurer-remplissage.ts` | rend les pages, mesure, applique le plancher |
-| `backend/test/remplissage.test.ts` | 20 tests, dont la calibration |
+| `backend/test/remplissage.test.ts` | 24 tests, dont la calibration |
 | `npm run plancher` | `-- --data`, `-- --profile`, `-- --rapport` |
 
 Les pages sont capturées élément par élément (`.page`) avec Playwright, comme
@@ -524,17 +524,71 @@ passent sont celles que le remplissage seul départageait, et c'est justement la
 bande où il est le moins fiable.
 
 La page 29 n'est pourtant pas défendable : sa **moitié basse est vide à 53 %**.
-`basDePageVidePct` la mesure déjà, à chaque page, et **aucune règle ne la lit**.
-C'est la règle qui rattraperait ce que le plancher abandonne — elle n'est pas
-écrite.
+`basDePageVidePct` la mesure déjà, à chaque page, et aucune règle ne la lisait.
+C'est l'objet de la section suivante.
+
+### La borne de bas de page
+
+Le remplissage dit **combien** d'encre porte la page. Le vide intérieur dit si
+elle est **trouée**. Ni l'un ni l'autre ne dit qu'elle **s'arrête en route** —
+c'est le cas de la page 29, et c'est précisément ce que descendre le plancher a
+laissé filer.
+
+**La mesure s'y prête mieux que le remplissage.** Le remplissage est une
+surface, donc sensible à la teinte du papier : il bouge de 1,4 à 10 points
+entre les profils `print` et `preview`. Le bas de page vide est géométrique —
+la hauteur sous la dernière rangée qui porte du contenu. Sur les dix pages de
+`showcase.json` mesurées dans les deux profils, il ne dérive que de **0,5 point
+au maximum**. Un creux de deux points suffit donc à poser une borne, là où le
+plancher en demandait quatre.
+
+**Deux crans, posés dans les creux de la distribution.** Relevé sur les quatre
+échantillons du dépôt, planches de photos exclues, le bas de page vide d'une
+page d'étape saine ne dépasse pas **21,3 %** (p.4 de `showcase.json`). Sur les
+cinquante-deux pages du carnet, le groupe normal plafonne à 23 %, puis la
+page 51 monte à 27 % et la 29 à 53,3 %. Entre 23 et 53, il n'y a rien.
+
+| | Borne | Ce qu'elle attrape |
+|---|---|---|
+| signal | 25 % | p.51 du carnet (27 %) |
+| bloquant | 45 % | p.29 du carnet (53,3 %) |
+
+**Une planche de photos ne se juge pas là-dessus.** La p.24 de
+`samples/layouts.json` laisse 31,5 % de hauteur vide sous sa photo, la p.26
+40,6 % : les deux sont justes, une planche n'a rien à dire sous sa dernière
+image. Le gabarit les marque déjà d'une classe, `page--photos` ; la règle la
+lit et les exempte. Sans cette exemption, elle aurait sonné sur six pages du
+catalogue de layouts, et un contrôle qui sonne sur le cas normal finit ignoré —
+c'est le même raisonnement que pour le seuil de déséquilibre passé de 55 à
+65 %.
+
+C'est la seule règle qui regarde la classe au-delà du rôle. Le remplissage, lui,
+continue de juger les planches : une planche qui mesure vide l'est vraiment.
+
+### Vérifié (bas de page)
+
+- Les quatre échantillons du dépôt : **aucune anomalie de bas de page**, y
+  compris `layouts.json` et ses six planches.
+- Les cinquante-deux pages du carnet rejouées dans `verifierPlancher` :
+  **deux anomalies**, la p.29 en bloquant et la p.51 en signal.
+- Le bilan sur les dix pages creuses du carnet remonte de **8 sur 10 à 9 sur
+  10**, et la p.29 passe de *signal* (ancien plancher à 22 %) à **bloquant** :
+  elle est mieux prise qu'avant le changement de plancher. Seule la p.12
+  échappe encore — 18,6 % de remplissage étalés sans trou ni bas vide, le cas
+  que cette mesure ne sait pas distinguer d'une page simplement sobre.
 
 ### Reste à faire
 
-- Une borne sur `basDePageVidePct`, qui reprendrait la page 29 et les pages du
-  même genre : du contenu correct qui s'arrête à mi-hauteur.
 - Le dernier signal de `showcase.json` : la double 7-8 à 57,9 % de remplissage
   moyen, pour un plafond de 55 %. C'est un plafond de double page, pas le
   plancher — à regarder à part.
+- **Une fragilité repérée en passant, non corrigée.** Le remplissage d'une
+  planche de photos n'est pas fiable : rendue hors ligne, la p.26 de
+  `layouts.json` est un dégradé plein cadre et mesure 39,2 % là où la page est
+  couverte à 100 %. C'est la limite déjà documentée — un aplat uni n'a aucun
+  ton qui se détache du papier. Elle ne déclenche rien aujourd'hui, mais une
+  photo lisse et sombre pourrait passer sous le plancher dur et **bloquer à
+  tort**. La CI rend justement hors ligne.
 
 ### Ce que j'ai retiré de cette liste
 
