@@ -93,6 +93,10 @@ COPY ["MemoBook Generator/templates", "/app/MemoBook Generator/templates"]
 # qu'un `require` du composeur n'y soit pas copié.
 COPY ["MemoBook Generator/public/mise-en-page.js", "/app/MemoBook Generator/public/mise-en-page.js"]
 COPY ["MemoBook Generator/public/voyage.js", "/app/MemoBook Generator/public/voyage.js"]
+# Le composeur y lit une seule chose : `motsReprisAuRecit`, pour écarter un
+# encart qui redit le récit de son étape. C'est le bundle que l'atelier
+# charge dans le navigateur — les deux côtés comptent donc à l'identique.
+COPY ["MemoBook Generator/public/validateur-payload.js", "/app/MemoBook Generator/public/validateur-payload.js"]
 COPY agents /app/agents
 COPY assets /app/assets
 

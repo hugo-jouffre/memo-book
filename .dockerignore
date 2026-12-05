@@ -39,6 +39,7 @@ MemoBook Generator/server.mjs
 MemoBook Generator/public/*
 !MemoBook Generator/public/mise-en-page.js
 !MemoBook Generator/public/voyage.js
+!MemoBook Generator/public/validateur-payload.js
 MemoBook Generator/*.md
 
 # Les exports Figma des aperçus de personnalisation : 146 Mo que le serveur ne
