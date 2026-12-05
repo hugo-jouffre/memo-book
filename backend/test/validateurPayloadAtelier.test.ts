@@ -141,3 +141,56 @@ describe("validateur-payload.js, la copie de l'atelier", () => {
     expect(plafond(avecEtape(recit(EDITORIAL_LIMITS.stepMaxChars + 1)))).toHaveLength(1);
   });
 });
+
+/**
+ * Un champ optionnel en `format: uri` s'omet, il ne se vide pas.
+ *
+ * `MemoBook Generator/public/app.js` écrivait `logo_url: ""` en dur et
+ * `cover_photo: ""` quand aucune photo n'était élue pour la une. Ni l'un ni
+ * l'autre n'est obligatoire, et le gabarit teste leur présence
+ * (`{% if cover_photo %}`, `{% if back_cover.logo_url %}`) : vide ou absent
+ * donnent la même page. Mais `""` n'est pas une URI, et le schéma le refuse.
+ *
+ * Sans conséquence tant que rien ne contrôlait. Puis le validateur est entré
+ * dans le chemin d'envoi de l'atelier, qui lève une erreur sur un payload
+ * invalide : **chaque carnet composé était refusé avant d'être envoyé**.
+ *
+ * Ce test fige la règle côté schéma. Il ne relit pas `app.js` — pour cela il
+ * faudrait composer un payload dans l'atelier, donc un navigateur.
+ */
+describe("champs optionnels en format uri", () => {
+  type Objet = Record<string, unknown>;
+  const modifie = (chemin: string[], agir: (parent: Objet, cle: string) => void, base = data) => {
+    const copie = JSON.parse(JSON.stringify(base)) as Objet;
+    let noeud = copie;
+    for (const cle of chemin.slice(0, -1)) noeud = noeud[cle] as Objet;
+    agir(noeud, chemin[chemin.length - 1]!);
+    return copie;
+  };
+  const sans = (chemin: string[], base?: Objet) =>
+    modifie(chemin, (parent, cle) => void delete parent[cle], base);
+  const avec = (chemin: string[], valeur: unknown) =>
+    modifie(chemin, (parent, cle) => void (parent[cle] = valeur));
+  const formats = (p: unknown) =>
+    atelier.validatePayload(p).errors.filter((e) => e.message.includes("uri"));
+
+  for (const chemin of [["cover_photo"], ["back_cover", "logo_url"]]) {
+    const nom = chemin.join(".");
+
+    it(`refuse ${nom} vide`, () => {
+      expect(formats(avec(chemin, ""))).toHaveLength(1);
+      // Et les deux validateurs disent la même chose.
+      expect(validatePayload(avec(chemin, "")).valid).toBe(false);
+    });
+
+    it(`accepte ${nom} absent`, () => {
+      expect(formats(sans(chemin))).toEqual([]);
+    });
+  }
+
+  it("accepte le carnet sans photo de une ni logo, ce que l'atelier compose", () => {
+    const depouille = sans(["back_cover", "logo_url"], sans(["cover_photo"]));
+    expect(formats(depouille)).toEqual([]);
+    expect(atelier.validatePayload(depouille).valid).toBe(true);
+  });
+});

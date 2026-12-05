@@ -1761,7 +1761,11 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
     book_subtitle: SOUS_TITRE,
     authors: listeVoyageurs().join(" et "),
     date_range: plageDates(),
-    cover_photo: couverture ? photoDe(couverture.data) : "",
+    // Absente plutôt que vide : le schéma la veut en `format: uri`, et `""`
+    // n'en est pas une. Le gabarit teste `{% if cover_photo %}`, donc l'absence
+    // et la chaîne vide donnent la même page — mais une seule des deux passe le
+    // barème.
+    ...(couverture ? { cover_photo: photoDe(couverture.data) } : {}),
     brand_name: "MemoBook",
     year: String(new Date().getFullYear()),
     footer_tagline: "Racontez. Revivez. Partagez.",
@@ -1814,7 +1818,10 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
       // N rencontres en chemin » parlait de l'outil interne et d'un mot de
       // l'atelier, pas du voyage. La quatrième garde « À suivre. » et l'adresse.
       cta: "memobook.fr",
-      logo_url: "",
+      // Pas de `logo_url` : l'atelier n'en pose pas, et le champ est optionnel.
+      // Il valait `""` jusqu'ici, ce que le schéma refuse (`format: uri`) —
+      // sans conséquence tant que rien ne contrôlait, puis bloquant dès que le
+      // validateur est entré dans le chemin d'envoi.
     },
   };
   if (imprimeur && Couverture.pagesDuPdf(payload) % 2 === 1) payload.page_blanche_finale = true;
