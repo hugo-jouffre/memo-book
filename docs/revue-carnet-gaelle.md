@@ -413,7 +413,7 @@ pas le compte de signes qui l'a précédée.
 |---|---|
 | `backend/src/services/remplissage.ts` | la mesure et les bornes, sans dépendance |
 | `backend/scripts/mesurer-remplissage.ts` | rend les pages, mesure, applique le plancher |
-| `backend/test/remplissage.test.ts` | 34 tests, dont la calibration |
+| `backend/test/remplissage.test.ts` | 38 tests, dont la calibration |
 | `npm run plancher` | `-- --data`, `-- --profile`, `-- --rapport` |
 
 Les pages sont capturées élément par élément (`.page`) avec Playwright, comme
@@ -694,6 +694,45 @@ signalées (18-19 à 64,5 % et 32-33 à 62,5 %). Faute de classes CSS sur un PDF
 toutes ses pages sont relues comme du récit — la lecture prudente. La 18-19 est
 pourtant 29,2 / **99,8** : sa page de droite est une photo pleine page, et un
 carnet composé par l'atelier l'exempterait.
+
+### Un sticker ne remplit pas le bas d'une page
+
+Défaut trouvé en relisant les signaux du carnet de Gaëlle recomposé, et il
+portait sur la borne de bas de page elle-même.
+
+Cinq pages y partagent le gabarit `layout_recit_photo` et portent 414 à 559
+signes pour une capacité de 860. Trois étaient signalées à **29,9 %** de
+hauteur vide ; une quatrième mesurait **6,1 %**. Le rendu des deux côte à côte
+ne montrait aucune différence : même texte court, même photo s'arrêtant aux
+deux tiers, même tiers bas blanc. La seule chose qui les séparait était une
+**rose des vents** posée en bas à gauche de la page 23.
+
+| Page | Avant | Après | Décor |
+|---|---|---|---|
+| 14 | 29,9 % | 29,9 % | aucun |
+| 22 | 29,9 % | 29,9 % | aucun |
+| **23** | **6,1 %** | **29,9 %** | sticker en bas à gauche |
+| 27 | 7,1 % | 7,1 % | (grande photo : vide réel) |
+| 32 | 29,9 % | 29,9 % | aucun |
+
+`basDePageVidePct` comptait un autocollant comme du contenu. Les trois pages
+signalées n'étaient donc pas les trois mauvaises : c'étaient les trois où
+aucun sticker n'avait atterri. Le message de la règle dit « allonge le récit,
+donne-lui une photo de plus » — c'est de substance qu'elle parle, pas de décor.
+
+**Les deux mesures de vide se lisent désormais sur la page sans son décor**
+(`.mb-sticker` et `.mb-path`), capturée une seconde fois avec
+`visibility: hidden` — et non `display: none`, qui recomposerait la page et
+ferait mesurer autre chose que ce qui s'imprime. La seconde capture n'est
+prise que sur les pages qui portent effectivement un décor.
+
+**Le remplissage et le penchant, eux, restent lus sur la page entière** : un
+sticker occupe bel et bien la place qu'il prend. Il ne comble simplement pas
+un vide.
+
+Effet mesuré : le carnet recomposé passe de 7 à 8 signaux — la quatrième page
+du même genre cesse d'être masquée. Les quatre échantillons du dépôt sont
+inchangés.
 
 ### Reste à faire
 
