@@ -1888,11 +1888,25 @@ li { margin: 0; }
 /* --- Page de journée : bloc texte + éléments flottants ----------------------- */
 .mb-day__body { margin-top: 12pt; }
 
+/* La zone absorbait toute la hauteur que le récit laissait, et ses enfants
+   sont posés contre son bas (`bottom: 24pt` et `bottom: 30pt`). Sur un récit
+   court, elle s'étirait donc jusqu'en bas de feuille en emportant la photo
+   avec elle, et le blanc s'ouvrait d'un bloc entre le texte et l'image —
+   22,8 % de la hauteur sur la p.24 du carnet de Gaëlle, 14,7 % sur les pages
+   de repli du gabarit à récit contourné.
+
+   Elle prend maintenant la hauteur de ce qu'elle porte — la photo, les 30 pt
+   sous elle, et 18 pt au-dessus — et le blanc restant se partage à parts
+   égales de part et d'autre. La photo reste donc près du récit, et ce qui
+   reste descend en pied de page, où le contrôle de remplissage le tolère
+   (`basDePageVideMaxPct`, 25 %, contre 18 % pour un vide intérieur). */
 .mb-day__floats {
   position: relative;
-  flex: 1 1 auto;              /* absorbe la hauteur restante de la page */
+  flex: 0 1 auto;
+  height: calc(162pt * var(--mb-band, 1) + 48pt);
   min-height: 175pt;
-  margin-top: 18pt;
+  margin-top: auto;
+  margin-bottom: auto;
 }
 
 .mb-day__floats .mb-card { position: absolute; bottom: 24pt; left: 4pt; }
@@ -1912,7 +1926,17 @@ li { margin: 0; }
 /* Étape à 0 % : la zone du bas ne porte plus que la carte fun fact. Sans photo
    à côté, elle n'a pas besoin de sa hauteur de conception — le récit l'a déjà
    prise. */
-.mb-day__floats--sans-photo { min-height: 0; }
+/* Sans photo, la zone ne porte que la carte fun fact, posée elle aussi contre
+   son bas : elle garde l'ancien comportement — elle s'étire, et la carte
+   descend avec elle. Lui donner la hauteur d'une photo qu'elle n'a pas
+   remonterait la carte au milieu de la feuille. */
+.mb-day__floats--sans-photo {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  margin-top: 18pt;
+  margin-bottom: 0;
+}
 
 /* Texte à gauche, carte info à droite (ou l'inverse). */
 .mb-split {
