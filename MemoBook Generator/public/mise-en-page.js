@@ -1874,6 +1874,11 @@
 
   function placesDeLaPage(plan, gauche, ext) {
     if (plan.genre === "planche") {
+      // Une planche n'est faite que d'emplacements, et l'encart en prend un :
+      // tous les coins qu'on poserait ici peuvent tomber sur sa carte. Une
+      // page de récit garde au moins la place du titre, en haut, hors
+      // d'atteinte ; une planche n'en a pas.
+      if (plan.encart) return [];
       const n = casesDe(plan);
       if (n === 1) return [{ place: `bottom-${ext}`, album: true }, { place: `bottom-${gauche ? "right" : "left"}`, album: true }];
       if (n === 2) return [{ place: "top-right", album: true }, { place: "bottom-left", album: true }];
@@ -1910,9 +1915,22 @@
     } else if (plan.layout === "layout_story_full" || plan.layout === "layout_hero_top") {
       const capacite = (plan.layout === "layout_hero_top" ? CAPACITE_PAGE.layout_hero_top : CAPACITE_PAGE.defaut)[plan.sorte];
       if (!plan.encart && libre(capacite)) places.push({ place: `bottom-${ext}`, album: false });
-    } else if (porteUnTrace(plan)) {
+    } else if (porteUnTrace(plan) && !plan.encart) {
       // Une bande de photos en bas de page : ses deux coins extérieurs, en bas
       // de la page et en haut de la bande.
+      //
+      // `!plan.encart` comme les cinq branches du dessus, et pour la même
+      // raison : quand l'encart prend un emplacement **dans la bande**, ces
+      // deux coins sont les siens. Le sticker `band-right` se pose à 12 pt du
+      // bas et 10 pt du bord, en `z-index: 3` — pile sur la carte. Relevé sur
+      // la page 31 du carnet de Gaëlle : « créant une ambiance festive
+      // chaqu… », la fin de la phrase sous un appareil photo.
+      //
+      // La garde est volontairement plus large que nécessaire : elle écarte
+      // aussi un encart posé ailleurs sur la page. Savoir si le coin extérieur
+      // est libre demanderait de suivre le rang de l'emplacement et le sens de
+      // la bande, et un décor en moins ne coûte rien — une phrase coupée coûte
+      // le fun fact.
       places.push({ place: `band-${ext}`, album: false, max: 78, maxH: 90 }, { place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
     }
     return places.slice(0, 2);
