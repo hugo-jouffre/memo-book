@@ -892,3 +892,68 @@ Deux voisins, séparés par cette mesure et laissés ouverts :
   texte, et le bas de la feuille reste nu — exactement 29,9 % sur les p.14, 22,
   23 et 32 du carnet composé, et la p.28 de la V3. Ce n'est pas un problème de
   calage mais de choix de gabarit : 486 signes sur une page qui en tient 860.
+
+## La zone flottante, et ce que la mesure a démenti (06/12/2026)
+
+### Ce que la p.28 de la V3 n'était pas
+
+Je l'avais annoncée comme un mauvais choix de gabarit : `layout_recit_photo`
+posé sur 486 signes alors qu'il en tient 860, à corriger par un plancher de
+signes dans `recitPhotoAdmis`, côté composeur. **C'était faux**, et la mesure
+l'a montré avant qu'une ligne soit écrite.
+
+Les cinq pages concernées du carnet composé portent toutes une photo **3:4
+portrait** (1200 × 1600 ou 1950 × 2600). Le même contenu, passé par chaque
+gabarit atteignable :
+
+| gabarit | rognage de la photo | remplissage | vide int. | bas vide |
+|---|---|---|---|---|
+| `layout_recit_photo` (actuel) | 32 % ✓ | **33,6 %** | 2,5 % | 24,4 % |
+| `layout_hero_top` | **43 %** ✗ | 54,3 % | 2,0 % | 7,1 % |
+| `layout_story_facts` | — | 26,8 % | 14,7 % | 7,6 % |
+| `layout_story_opener` | — | 26,7 % | 14,7 % | 7,6 % |
+
+`hero_top` remplirait le mieux, mais il couperait 43 % de l'image — au-delà du
+plafond d'un tiers que le dépôt s'impose, et `recitPhotoAdmis` a raison de le
+refuser. Les deux replis réellement atteignables sont **moins** remplis que le
+gabarit actuel. Un plancher de signes aurait donc fait passer ces pages de
+33,6 % à 26,8 % de remplissage.
+
+L'autre voie — agrandir la photo contournée pour qu'elle descende plus bas —
+ne marche pas non plus : son emplacement fait 42 % × 290 pt, soit un format de
+0,505, et la grandir en hauteur seule accentue le rognage. La grandir aussi en
+largeur le garderait constant, mais ramènerait la colonne de texte à ~150 pt,
+une vingtaine de signes par ligne. Gain mesuré : 24 % → 18 % de bas vide,
+contre une colonne illisible.
+
+`layout_recit_photo` sur texte court reste donc en l'état, et c'est le moins
+mauvais choix. Une note : sur le carnet complet ces pages mesurent 29,9 % de
+bas vide, mais la même page rejouée seule en donne 24,4 % — sous la borne.
+L'écart n'est pas expliqué.
+
+### Ce qui, en revanche, se corrigeait
+
+La zone flottante (`.mb-day__floats`) absorbait toute la hauteur que le récit
+laissait, et ses enfants sont posés contre son bas (`bottom: 24pt` pour la
+carte, `bottom: 30pt` pour la photo). Sur un récit court, elle s'étirait donc
+jusqu'en bas de feuille en emportant la photo, et le blanc s'ouvrait d'un bloc
+entre le texte et l'image.
+
+Elle prend maintenant la hauteur de ce qu'elle porte — la photo, les 30 pt sous
+elle, 18 pt au-dessus — et le blanc restant se partage à parts égales de part
+et d'autre. Ce qui descend en pied de page y est toléré jusqu'à 25 %, contre
+18 % pour un vide intérieur.
+
+| | avant | après |
+|---|---|---|
+| p.24 du carnet composé, vide intérieur | **22,8 %** | plus de signalement |
+| pages de repli (`story_facts`, `story_opener`) | 14,7 % | **8,1 %** |
+| leur bas de page | 7,6 % | 14,2 % |
+
+Sans photo, la zone garde l'ancien comportement : elle ne porte que la carte
+fun fact, posée contre son bas, et lui donner la hauteur d'une photo absente
+remonterait la carte au milieu de la feuille.
+
+Le carnet composé passe de huit à sept signalements. Les quatre `bas-de-page`
+restants sont les pages à récit contourné ci-dessus, et les trois `equilibre`
+sont une autre affaire — l'encre penche à droite quand la photo y est seule.
