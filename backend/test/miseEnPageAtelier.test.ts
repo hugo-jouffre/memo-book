@@ -1355,3 +1355,63 @@ describe("un encart ne redit pas le récit de sa page", () => {
     expect(lignes.join(" ")).toMatch(/1 encart\(s\) écarté\(s\)/);
   });
 });
+
+/**
+ * Un sticker ne se pose pas sur l'encart.
+ *
+ * `placesSticker` écarte déjà les coins du bas quand la page porte un encart
+ * — cinq branches sur six le disaient. La sixième, celle des pages à bande de
+ * photos, ne le disait pas. Or c'est précisément là que l'encart prend un
+ * emplacement **dans la bande** : le sticker `band-right` se pose à 12 pt du
+ * bas et 10 pt du bord, en `z-index: 3`, pile sur la carte.
+ *
+ * Relevé sur la page 31 du carnet de Gaëlle imprimé : « Le C Club organise
+ * des spectacles avec des tubes célèbres, créant une ambiance festive
+ * chaqu… » — la fin de la phrase disparaît sous un appareil photo. Aucune des
+ * bornes de remplissage ne peut voir ça : un sticker posé sur du texte
+ * *ajoute* de l'encre.
+ */
+describe("un sticker ne couvre pas un encart", () => {
+  const bibliotheque = ["appareil-photo", "carte-postale", "boussole", "globe", "avion"].map(
+    (famille) => ({
+      fichier: `${famille}.png`,
+      famille,
+      url: `https://exemple.test/${famille}.png`,
+      mots: [famille],
+    }),
+  );
+  const composer = (funFacts: boolean) =>
+    M.composerJours(
+      ["Paros", "Naxos", "Ios", "Milos"].map((lieu, n) =>
+        etape(
+          paragrapheDe(`le port de ${lieu}`, 4),
+          ["a", "b", "c", "d"].map((x) => photo(`${lieu}-${x}`)),
+          {
+            photos: [],
+            funFacts: [
+              { texte: `En ${1900 + n}, le port comptait trois cents habitants.`, registre: "histoire", paragraphe: 0, pertinence: 9 },
+            ],
+          },
+          lieu,
+        ),
+      ),
+      { stickers: bibliotheque, decorations: 4, funFacts },
+    );
+  const places = (j: Jour) => ((j["stickers"] as { place: string }[] | undefined) ?? []).map((s) => s.place);
+
+  it("aucune page d'encart ne porte de sticker de bande", () => {
+    const jours = composer(true);
+    const avecEncart = jours.filter((j) => ((j["fun_facts"] as string[]) || []).length);
+    expect(avecEncart.length).toBeGreaterThan(0);
+    for (const j of avecEncart) {
+      expect(places(j).filter((p) => p.startsWith("band"))).toEqual([]);
+    }
+  });
+
+  it("mais les coins de bande restent utilisés quand il n'y a pas d'encart", () => {
+    // Sans ce contre-exemple, le test du dessus passerait aussi si plus aucun
+    // sticker de bande n'était jamais posé.
+    const jours = composer(false);
+    expect(jours.flatMap(places).filter((p) => p.startsWith("band")).length).toBeGreaterThan(0);
+  });
+});

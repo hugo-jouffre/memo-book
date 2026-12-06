@@ -734,6 +734,43 @@ Effet mesuré : le carnet recomposé passe de 7 à 8 signaux — la quatrième p
 du même genre cesse d'être masquée. Les quatre échantillons du dépôt sont
 inchangés.
 
+### Un sticker ne couvre pas un encart
+
+Défaut trouvé sur le carnet **imprimé** — la V2 à 12 étapes, 38 pages —, et
+qu'aucune des six bornes ne pouvait voir : un sticker posé sur du texte
+*ajoute* de l'encre.
+
+Page 31, le post-it « Le saviez-vous ? » se lit *« Le C Club organise des
+spectacles avec des tubes célèbres, créant une ambiance festive chaqu… »*. La
+fin de la phrase disparaît sous un appareil photo. Le carton blanc de la carte
+continue bien en dessous : rien ne déborde, c'est le sticker qui recouvre.
+
+**La protection existait déjà, et il lui manquait deux branches.** Dans
+`placesSticker`, chaque branche qui propose une place en bas vérifie d'abord
+`!plan.encart` — `story_opener`, `story_facts`, `recit_photo`,
+`recit_deux_photos`, `photos_en_tete`, `story_full`, `hero_top`. Deux ne le
+faisaient pas :
+
+| Branche | Places proposées | Garde |
+|---|---|---|
+| page de récit à bande de photos | `band-left/right`, `band-top-*` | **manquante** |
+| planche de photos | `bottom-*`, `top-*`, `band-*` | **manquante** |
+
+Or ce sont exactement les cas où l'encart prend un emplacement **dans la
+bande** (`caseEncart`). Le sticker `band-right` se pose à 12 pt du bas et
+10 pt du bord, en `z-index: 3` : pile sur la carte.
+
+Les deux branches ont désormais la garde. Pour une planche, elle retire toutes
+les places : une planche n'est faite que d'emplacements, et l'encart en prend
+un, donc aucun coin n'est sûr — une page de récit garde au moins la place du
+titre, en haut, hors d'atteinte.
+
+La garde est volontairement plus large que nécessaire : savoir si le coin
+extérieur est libre demanderait de suivre le rang de l'emplacement et le sens
+de la bande. Un décor en moins ne coûte rien ; une phrase coupée coûte le fun
+fact. Mesuré sur une composition de six étapes à quatre photos : **un sticker
+en moins sur douze**.
+
 ### Reste à faire
 
 Rien sur le remplissage. Les contrôles ouverts par cette revue sont posés,
