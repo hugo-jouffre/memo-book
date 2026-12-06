@@ -615,7 +615,21 @@
          bornes sont dans le CSS (`.mb-gallery`, plancher 160 pt) et dans la
          table des gabarits, qui ne laisse jamais la bande voler une ligne au
          récit. #}
-      <div class="page__content{% if day.bande_max %} page__content--bande{% endif %}"{% if day.band_scale or day.bande_max %} style="{% if day.band_scale %}--mb-band: {{ day.band_scale }};{% endif %}{% if day.bande_max %} --mb-bande-max: {{ day.bande_max }}pt;{% endif %}"{% endif %}>
+      {# La page porte-t-elle une bande de photos ? La cale qui partage le blanc
+         (`.page__content--bande`) en dépend, et **elle seule** : elle ne doit
+         pas dépendre de `bande_max`, qui dit autre chose — que les photos
+         peuvent être pesées et la bande grandie (`bandeAjustee`).
+
+         Les deux étaient confondues, et une seule photo de groupe le montrait :
+         une photo de groupe ne se rogne pas, donc `bandeAjustee` renvoie
+         `null`, donc la page perdait **aussi** la cale. La bande retombait sur
+         son `margin-top: auto`, collée en bas de feuille, et tout le blanc
+         s'ouvrait d'un bloc entre le récit et les photos — 23,4 % sur la p.9 du
+         carnet de Gaëlle (V3 du 06/12/2026), 19,3 % sur la p.35, contre 4,9 %
+         sous les images. Mesuré en retirant `bande_max` du carnet composé : le
+         trou passe de 12,8 % à 26,5 % sur la même page. #}
+      {% set a_bande = (day.layout_chapter_map or day.layout_split_left or day.layout_collage) and day.photos and day.photos | length >= 2 %}
+      <div class="page__content{% if a_bande %} page__content--bande{% endif %}"{% if day.band_scale or day.bande_max %} style="{% if day.band_scale %}--mb-band: {{ day.band_scale }};{% endif %}{% if day.bande_max %} --mb-bande-max: {{ day.bande_max }}pt;{% endif %}"{% endif %}>
 
         {% if day.day_intro %}
           <!-- Bandeau : ruban jour + lieu + date -->
