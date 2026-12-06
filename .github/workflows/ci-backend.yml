@@ -1,15 +1,33 @@
 name: CI back-end
 
+# `MemoBook Generator/public/**` est là parce que huit suites de `backend/test`
+# testent l'atelier : `miseEnPageAtelier`, `composeurEmbarque`,
+# `couvertureAtelier`, `carteAtelier`, `voyageAtelier`, `ratioPhotosAtelier`,
+# `validateurPayloadAtelier`, `gabaritPages`. Sans ce chemin elles ne se
+# déclenchaient que sur leurs voisines de dossier, jamais sur le fichier
+# qu'elles testent.
+#
+# Le précédent est documenté dans `composeurEmbarque.test.ts` : `voyage.js` est
+# arrivé dans les `require` du composeur le 08/10/2026 sans que le Dockerfile
+# suive, et **toute composition a échoué en production jusqu'au 04/11**, sur
+# « Cannot find module './voyage.js' ». Le test écrit pour ça existe ; il ne
+# tournait pas sur le fichier qui déclenche la panne.
+#
+# Réserve : `app.js` reste hors de portée. Il est couplé au DOM, aucun test ne
+# le charge, et le brancher demanderait un navigateur dans la CI. Ce chemin
+# protège les six autres fichiers du composeur, pas lui.
 on:
   push:
     paths:
       - 'backend/**'
       - 'MemoBook Generator/templates/travel-journal/**'
+      - 'MemoBook Generator/public/**'
       - '.github/workflows/ci-backend.yml'
   pull_request:
     paths:
       - 'backend/**'
       - 'MemoBook Generator/templates/travel-journal/**'
+      - 'MemoBook Generator/public/**'
       - '.github/workflows/ci-backend.yml'
 
 defaults:
