@@ -781,6 +781,16 @@ de photos, page de texte » sur trois pages :
    L'atelier alterne d'une étape à l'autre **dans la même situation** — récit
    tenant sur une page, nombre de pages naturel impair, ou pair —, en
    commençant par A (`structurerEtape`, `mise-en-page.js`).
+
+   **L'alternance n'arbitre qu'entre des structures qui se valent.** Le même
+   nombre de pages ne suffit pas : à nombre de pages égal, deux structures
+   peuvent être très inégales, et la variété ne se paie jamais une page vide.
+   L'atelier écarte donc du tirage toute structure qui coûte une page de récit
+   sans photo de plus que la meilleure. Sans cette borne, le jour 08 du carnet
+   de Gaëlle (V3 du 06/12/2026) est sorti en quatre pages de récit dont deux
+   sans la moindre image, là où trois pages pleines et une planche de fin
+   coûtaient cinq fois moins ; sa dernière page occupait 8,8 % de la feuille —
+   `plancher` et `bas-de-page` de `remplissage.ts` la refusent toutes les deux.
 4. **Étape courte** (le récit tient sur une page) : la première fois, le récit se
    partage sur **deux pages** (A) ; la fois suivante où la situation se
    reproduit, tout le texte sur une page avec une ou deux photos, puis une page

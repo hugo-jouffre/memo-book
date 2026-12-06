@@ -872,6 +872,17 @@
   const ETIRER = 10;
 
   /**
+   * Ce que coûte une page de récit laissée sans photo. C'est la plus chère des
+   * pénalités : une page de texte seul est maigre à l'œil même bien remplie —
+   * 860 signes, la capacité d'une page de suite, ne couvrent qu'une vingtaine
+   * de lignes sur la trentaine que tient la feuille.
+   *
+   * Sert aussi d'écart maximum entre deux structures qu'on tient pour
+   * équivalentes (`structurerEtape`, choix du scénario).
+   */
+  const COUT_SANS_PHOTO = 15;
+
+  /**
    * Le corps du récit s'ajuste d'un point au plus (Hugo, 12/10/2026) :
    *
    * - **serré** (11 pt) : un récit qui dépasse de 8 % au plus ce que ses pages
@@ -1080,7 +1091,7 @@
             // elle porte une photo au-dessus de sa carte.
             const sansPhoto = N ? r.recit.filter((l) => !l.length).length : 0;
             const cout =
-              sansPhoto * 15 +
+              sansPhoto * COUT_SANS_PHOTO +
               tailles.reduce((c, t) => c + (t === 1 ? 8 : t === 2 ? 4 : 0), 0) +
               (d.plus && T > 1 ? ETIRER : 0);
             candidats.push({
@@ -1139,12 +1150,26 @@
     const moins = Math.min(...valides.map((c) => c.total));
     let parmi = valides.filter((c) => c.total === moins);
     const situation = T <= 1 ? "court" : T % 2 ? "impair" : "pair";
-    // A et B possibles au même nombre de pages : on alterne d'une étape à
-    // l'autre dans la même situation, en commençant par A.
-    if (parmi.some((c) => c.scenario === "A") && parmi.some((c) => c.scenario === "B")) {
+    // A et B possibles au même nombre de pages **et au même prix** : on alterne
+    // d'une étape à l'autre dans la même situation, en commençant par A.
+    //
+    // L'alternance passait avant le coût, et pouvait donc imposer une structure
+    // bien pire que celle d'à côté. C'est ce qui a donné la p.25 du carnet de
+    // Gaëlle (V3 du 06/12/2026) : 1750 signes de récit, trois pages de récit
+    // avec chacune sa photo et une planche de fin — coût 8 — contre quatre
+    // pages de récit dont deux sans la moindre image — coût 40. L'alternance a
+    // retenu la seconde, et la dernière page est sortie à 8,8 % de remplissage,
+    // deux tiers de feuille blanche (`remplissage.ts`, règles `plancher` et
+    // `bas-de-page`). La variété ne se paie pas une page vide : on n'alterne
+    // qu'entre des structures qui se valent.
+    const meilleur = Math.min(...parmi.map((c) => c.cout));
+    const comparables = parmi.filter((c) => c.cout < meilleur + COUT_SANS_PHOTO);
+    if (comparables.some((c) => c.scenario === "A") && comparables.some((c) => c.scenario === "B")) {
       const voulu = memoire.get(situation) === "A" ? "B" : "A";
-      parmi = parmi.filter((c) => c.scenario === voulu);
+      parmi = comparables.filter((c) => c.scenario === voulu);
       memoire.set(situation, voulu);
+    } else {
+      parmi = comparables;
     }
     return { ...parmi.sort((a, b) => a.cout - b.cout)[0], ecartees };
   }

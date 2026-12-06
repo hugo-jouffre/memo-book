@@ -794,3 +794,48 @@ Les échantillons sont des fixtures écrites à la main pour exercer des layouts
 pas des carnets composés : ils ne respectent pas la parité, et l'avertissement
 le dit. Sur une vraie composition, il ne dit rien. Il n'y a donc rien à
 recalibrer, et rien ne noiera le journal de l'atelier.
+
+## La page moignon de la V3 (06/12/2026)
+
+Le carnet régénéré sur le découpage par les dates annoncées (V3, 40 pages) tient
+la mesure : 37,3 % de remplissage moyen, trente-trois pages de contenu sur
+trente-huit au-dessus de 30 %, et chaque étape sur un nombre pair de pages. Une
+page tombe hors de tout : la **p.25**, fin de l'étape « La vieille Lisbonne à
+pied », à **8,8 % de remplissage et 66,8 % de hauteur vide** sous le dernier mot
+— neuf lignes de texte en haut, rien d'autre. Les deux règles écrites la veille,
+`plancher` et `bas-de-page`, la refusent toutes les deux, en bloquant.
+
+### D'où elle venait
+
+Pas du découpage du texte, et pas du nombre de pages : l'étape fait 1750 signes
+en neuf paragraphes, avec quatre photos. Reproduite dans `composerJours`, elle
+donne cinq structures possibles à quatre pages, et le composeur a pris la pire :
+
+| Structure | Coût | Pages de récit sans image |
+|---|---|---|
+| 3 pages de récit (442 / 644 / 662 signes) + 1 planche | **8** | 0 |
+| 4 pages de récit (297 / 491 / 542 / 417 signes) | **40** | 2 |
+
+Le coût était calculé juste. Il n'était simplement jamais lu : l'alternance des
+scénarios A et B — la règle de variété de LAYOUT_KB § « Structure d'une étape »
+— filtrait les candidats **avant** le tri par coût, et pour la première étape
+d'une situation elle impose A. A, ici, c'est la quatrième page de texte nu.
+
+### Ce qui a changé
+
+L'alternance n'arbitre plus qu'entre des structures comparables : celles qui ne
+coûtent pas une page de récit sans photo de plus que la meilleure
+(`COUT_SANS_PHOTO`, `structurerEtape`). Quand les deux scénarios se valent, la
+variété joue comme avant — le test qui la vérifie sur trois étapes courtes passe
+sans changement. Quand ils ne se valent pas, c'est le coût qui tranche.
+
+L'étape de Lisbonne sort désormais en trois pages de récit pleines, chacune avec
+sa photo, suivies d'une planche. Le défaut est propre à l'atelier : le composeur
+du backend n'a pas d'alternance de scénarios.
+
+### Reste ouvert
+
+La bande blanche entre le texte et le bandeau photo — p.9, p.28 et p.35 de la V3,
+comme les p.22, p.23 et p.31 de la V2. Signalée par `vide-interieur` et
+`bas-de-page`, jamais corrigée : c'est un problème de hauteur de bandeau, pas de
+structure d'étape.

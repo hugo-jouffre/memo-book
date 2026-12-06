@@ -206,6 +206,45 @@ describe("mise en page de l'atelier", () => {
       expect(etapes[1]![0]!.photos.length).toBeLessThanOrEqual(2);
     });
 
+    it("ne paie pas la variété d'une page de récit sans photo", () => {
+      // « La vieille Lisbonne à pied », jour 08 du carnet de Gaëlle (V3 du
+      // 06/12/2026) : 1750 signes en neuf paragraphes, quatre photos dont
+      // trois d'une même scène. L'alternance A/B passait avant le coût et
+      // étalait le récit sur quatre pages — la dernière sans image, à 8,8 % de
+      // remplissage. Trois pages pleines et une planche coûtent cinq fois
+      // moins.
+      const recit = [
+        "Réveil à 7h15. J'ai dormi d'un trait ! Séb n'a pas trop bien dormi par contre. Ce matin, on a la suite de notre excursion à Lisbonne, tout à pieds dans la vieille ville. Pasteis de Belém achetés hier en guise de petit déjeuner ! On commence par le quartier Alfama.",
+        "On marche, on monte, on monte... Pas mal d'escaliers !",
+        "Et on arrive au belvédère de Santa Luzia pour une belle vue sur la ville et notre navire. On continue vers l'église de Santo António. Puis la cathédrale de Lisbonne. Place du commerce, puis on prend la rue Augusta en passant sous l'arc de triomphe.",
+        "On arrive à l'ascenseur de Santa Justa, actuellement fermé car exploité par la même société que le funiculaire, à l'arrêt depuis l'accident de septembre 2025.",
+        "Place du Largo do Carmo, avec la fontaine Chafariz do Carmo. Continuation vers le Miradouro de Sao Pedro de Alcantara.",
+        "On descend par la Calçada da Gloria, rue où le funiculaire a été accidenté en septembre 2025. On passe devant un olivier et un monument hommage aux 16 victimes de l'accident. Et on arrive Place des Restaurateurs, fin de notre excursion. On y prend le bus, 25 minutes pour retourner au port. Arrivée au bateau à 12h30, pile pour l'heure du tous à bord.",
+        "Un verre avant d'aller manger au self, tout en quittant Lisbonne.",
+        "Café, casino, et reste de l'après-midi en cabine, une bonne sieste pour moi ! Dress code pour la soirée : total black. Pour cette soirée dark night, le menu était tenu secret jusqu'à ce que nous arrivions au restaurant. On le découvre donc à table.",
+        "Cette nuit, on change d'heure, on revient à l'heure française, donc on ne traîne pas ce soir. On rentre à la cabine. Bonne nuit !",
+      ].join("\n\n");
+      const photos = ["ruelle", "palmier", "facade", "gloria"].map((id) => photo(id));
+      const analyse = {
+        photos: [
+          { id: "ruelle", paragraphe: 2, scene: "vieille ville" },
+          { id: "palmier", paragraphe: 2, scene: "vieille ville" },
+          { id: "facade", paragraphe: 2, scene: "vieille ville" },
+          { id: "gloria", paragraphe: 5, scene: "calçada da gloria" },
+        ],
+      };
+      const jours = M.composerJours([etape(recit, photos, analyse, "Lisbonne")]);
+      expect(jours).toHaveLength(4);
+      // Aucune page de récit sans image.
+      const recitPages = jours.filter((j) => !estPlanche(j));
+      expect(recitPages.map((j) => j.photos.length).every((n) => n > 0)).toBe(true);
+      // Et aucune page de récit maigre : le texte se serre sur trois pages.
+      const signes = recitPages.map((j) => j.body_html.replace(/<[^>]+>/g, "").length);
+      expect(recitPages).toHaveLength(3);
+      expect(Math.min(...signes)).toBeGreaterThan(400);
+      expect(normal(texteDes(jours))).toBe(normal(recit.replace(/\n\n/g, " ")));
+    });
+
     it("répartit le récit d'une étape courte sans photo sur deux pages", () => {
       const recit = paragrapheDe("la plage", 3);
       const jours = M.composerJours([etape(recit, [])]);
