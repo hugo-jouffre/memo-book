@@ -162,8 +162,12 @@ describe("composition du carnet de l'app", () => {
       expect(M.TOLERANCE_PAGES_CIBLE).toBe(PAGE_TARGET_TOLERANCE);
     });
 
-    // À 100 %, les planches font déjà 44 pages : la cible est plus haute.
-    for (const [ratio, cible] of [[50, 40], [75, 40], [100, 60]] as const) {
+    // La cible doit rester au-dessus de ce que le carnet fait naturellement,
+    // sans quoi le test ne prouve rien : c'est le rembourrage qu'il surveille.
+    // À 100 %, les planches font déjà 44 pages. Aux paliers 50 et 75, le
+    // carnet en fait 41 depuis qu'une bande de récit ne porte plus que deux
+    // photos (`PHOTOS_PAR_BANDE`) ; la cible est passée de 40 à 55.
+    for (const [ratio, cible] of [[50, 55], [75, 55], [100, 60]] as const) {
       it(`fait tenir un carnet à cible ${cible} entre ${cible - 5} et ${cible + 5} pages, au palier ${ratio} %`, () => {
         const voyage = voyageAu(ratio);
         const sans = composerCarnet(voyage, { ratio, funFacts: false, decorations: 2 });

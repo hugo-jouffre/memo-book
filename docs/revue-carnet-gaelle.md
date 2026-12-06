@@ -957,3 +957,75 @@ remonterait la carte au milieu de la feuille.
 Le carnet composé passe de huit à sept signalements. Les quatre `bas-de-page`
 restants sont les pages à récit contourné ci-dessus, et les trois `equilibre`
 sont une autre affaire — l'encre penche à droite quand la photo y est seule.
+## Deux photos par bande, pas trois (06/12/2026)
+
+Hugo, sur deux pages de la V3 et une maquette faite à la main : « la
+proportion des images n'est pas terrible… tu as beaucoup de place, n'hésite
+pas à agrandir les photos ». La maquette montre deux grandes images qui
+remplissent la moitié basse de la page.
+
+### Pourquoi les photos étaient petites
+
+La colonne fait 349 pt. `photosParPageDeRecit` en mettait trois dès que
+l'étape n'était pas surtout en paysage, en raisonnant sur le **rognage** —
+trois colonnes étroites coupent une photo en largeur de 58 %, une portrait
+non. C'est juste, et ça ne dit rien de la **taille** des images.
+
+Mesuré sur une page du carnet composé, à colonne égale :
+
+| | largeur de chaque photo | bande plafonnée à |
+|---|---|---|
+| trois cases | 156 pt | 229 pt |
+| **deux cases** | **217 pt** | **310 pt** |
+
+Près du double dans chaque dimension, quatre fois la surface.
+
+### Deux fausses pistes, écartées par la mesure
+
+**Monter le plafond de la bande à trois.** `bandeAjustee` l'arrête à la
+hauteur où les photos se rogneraient de plus d'un quart ; le dépôt tolère un
+tiers, donc il y avait du jeu. Rendu à 256 pt : les images ne s'élargissent
+pas, elles se font trancher — l'enseigne coupée, la carte réduite à une
+lanière. C'est la largeur qui manque, et seule une case de moins la donne.
+
+**Pénaliser la bande à trois dans le calcul de coût.** Aucun effet, et la
+raison vaut d'être notée : `structurerEtape` retient d'abord le **nombre de
+pages minimum**, et ne compare les coûts qu'à nombre de pages égal. Déplacer
+une photo vers une planche ajoute une page, donc ces candidats sont éliminés
+avant d'être jugés. Les grandes photos se paient en pages ; il n'y a pas de
+contournement.
+
+### Ce qui a changé, et ce que ça coûte
+
+Deux photos par bande de récit. Le **trio** échappe à la règle : une page de
+suite assez courte pour lui garde droit à trois images, parce qu'une grande
+photo en tête et deux dessous remplit sa page là où trois colonnes égales la
+rétrécissent. Si le trio ne prend finalement pas — rognage —, la page retombe
+sur une bande serrée et `COUT_BANDE_SERREE` le dit.
+
+Mesuré sur cinquante étapes synthétiques (400 à 1800 signes, 2 à 9 photos,
+avec et sans encart) :
+
+| | avant | après |
+|---|---|---|
+| bandes à trois colonnes | 8 | **0** |
+| trios | 4 | 4 |
+| photos posées | 240/240 | 240/240 |
+| pages | 152 | **160** |
+
+Aucune photo écartée : la troisième part sur les planches de fin d'étape, dont
+les emplacements sont plus grands encore. Le carnet s'allonge de 5 %, et c'est
+le prix accepté.
+
+Effet de bord voulu : à deux photos, `placeEncart` pose le fun fact **sur la
+page** plutôt que dans une case de la bande, qui aurait repris aux images la
+largeur qu'on vient de leur donner.
+
+### Deux tests à remettre d'aplomb
+
+Les trois tests du trio passaient six photos ; ils en passent cinq, et
+vérifient exactement les mêmes choses — trio portrait, paysage en bas, côtés
+qui alternent. Et le garde-fou « carnet visé à 40 pages » exigeait que le
+carnet **sans** cible fasse moins de 35 pages, pour prouver que la cible le
+rallonge ; il en fait 41, donc déjà dans la fourchette. La cible des paliers
+50 et 75 passe à 55, pour que le rembourrage reste surveillé.

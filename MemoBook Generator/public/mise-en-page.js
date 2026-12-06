@@ -133,6 +133,14 @@
   /** Une page de récit porte au plus trois photos (`layout_collage`). */
   const MAX_PHOTOS_RECIT = PHOTOS_RENDUES.layout_collage;
 
+  /**
+   * Les photos d'une bande de récit. Le gabarit en accepte trois
+   * (`MAX_PHOTOS_RECIT`) ; le carnet n'en met que deux, pour qu'elles soient
+   * grandes — voir `photosParPageDeRecit` pour les largeurs mesurées. Le trio
+   * garde ses trois images.
+   */
+  const PHOTOS_PAR_BANDE = 2;
+
   /** Le gabarit « page pleine de photos » exige au moins trois images. */
   const MIN_PAGE_PHOTOS = 3;
 
@@ -373,16 +381,41 @@
   }
 
   /**
-   * Combien de photos une page de récit peut porter, d'après les formats de
-   * l'étape. Les trois emplacements d'un collage sont des colonnes étroites
-   * (format 0,56) : une photo paysage y perd 58 % de sa surface, bien au-delà du
-   * plafond de rognage. Une étape surtout en paysage met donc deux photos par
-   * page de récit (format 0,90 : 32 % au plus), et le surplus va sur les
-   * planches, dont les grands emplacements leur conviennent.
+   * Combien de photos une bande de récit porte : **deux**.
+   *
+   * La règle en mettait trois dès que l'étape n'était pas surtout en paysage,
+   * en raisonnant sur le rognage — trois colonnes étroites coupent une photo
+   * en largeur de 58 %, une portrait non. C'est juste, et ça ne dit rien de la
+   * **taille** des images, qui est ce que le lecteur voit.
+   *
+   * Mesuré sur une page du carnet de Gaëlle, à colonne égale (349 pt) :
+   *
+   *     trois cases   156 pt de large   bande plafonnée à 229 pt
+   *     deux cases    217 pt            bande plafonnée à 310 pt
+   *
+   * Près du double en largeur comme en hauteur, soit quatre fois la surface.
+   * Le plafond est celui de `bandeAjustee` : la hauteur où les photos se
+   * rogneraient de plus d'un quart. Le relever ne sert à rien — à trois
+   * colonnes, une bande plus haute n'élargit pas les images, elle les tranche
+   * (rendu du 06/12/2026, écarté). C'est la largeur qui manque, et seule une
+   * case de moins la donne.
+   *
+   * La troisième photo n'est pas perdue : elle part sur les planches de fin
+   * d'étape, dont les emplacements sont plus grands encore. Mesuré sur
+   * cinquante étapes synthétiques, aucune photo n'est écartée — le carnet
+   * s'allonge d'environ 5 %, et c'est le prix assumé (Hugo, 06/12/2026 :
+   * « deux pages de plus pour des photos deux fois plus grandes, oui »).
+   *
+   * Effet de bord voulu : à deux photos, `placeEncart` pose le fun fact **sur
+   * la page** plutôt que dans une case de la bande, qui aurait repris aux
+   * images la largeur qu'on vient de leur donner.
+   *
+   * Le **trio** échappe à la règle, dans `structurerEtape` : une grande photo
+   * en tête et deux dessous, c'est un bon gabarit à trois images, et il
+   * remplit sa page.
    */
-  function photosParPageDeRecit(photos) {
-    const paysages = photos.filter((p) => p.format > 1).length;
-    return paysages * 2 > photos.length ? 2 : MAX_PHOTOS_RECIT;
+  function photosParPageDeRecit() {
+    return PHOTOS_PAR_BANDE;
   }
 
   /**
@@ -883,6 +916,18 @@
   const COUT_SANS_PHOTO = 15;
 
   /**
+   * Ce que coûte une bande de trois colonnes égales — trois photos sur une
+   * page de récit qui n'en fait pas un trio. Chaque image y tombe à 156 pt de
+   * large contre 217 à deux (`photosParPageDeRecit`).
+   *
+   * La pénalité ne départage qu'à nombre de pages égal, comme tous les coûts
+   * ici : elle sert aux pages dont le texte autorisait trois photos pour un
+   * trio, quand le trio ne prend finalement pas. Elle vaut celle d'une planche
+   * d'une seule image.
+   */
+  const COUT_BANDE_SERREE = 8;
+
+  /**
    * Le corps du récit s'ajuste d'un point au plus (Hugo, 12/10/2026) :
    *
    * - **serré** (11 pt) : un récit qui dépasse de 8 % au plus ce que ses pages
@@ -1047,7 +1092,19 @@
     for (const d of liste) {
       const k = d.pages.length;
       const chapitreDeux = chapitre && signes(d.pages[0]) <= CAPACITE_CHAPITRE.deuxPhotos && N >= 2;
-      const base = d.pages.map((_, i) => (i === 0 && chapitre ? (chapitreDeux ? 2 : 1) : maxParPage));
+      // Une page de suite assez courte pour un trio garde droit à trois
+      // photos : le trio est le bon gabarit à trois images — une grande en
+      // tête, deux dessous — et il remplit sa page, là où une bande à trois
+      // colonnes les rétrécit (`photosParPageDeRecit`). Le rognage, lui, ne se
+      // vérifie qu'une fois les photos posées : si le trio ne prend pas, la
+      // page retombe sur une bande serrée et le coût le dit.
+      const placeTrio = (i) =>
+        i > 0 &&
+        signes(d.pages[i]) <= CAPACITE_PAGE.layout_trio.suite &&
+        d.pages[i].length <= CAPACITE_PAGE.layout_trio.paragraphes;
+      const base = d.pages.map((_, i) =>
+        i === 0 && chapitre ? (chapitreDeux ? 2 : 1) : placeTrio(i) ? MAX_PHOTOS_RECIT : maxParPage,
+      );
       const capTotal = base.reduce((a, b) => a + b, 0);
       for (let garde = Math.min(N, capTotal); garde >= 0; garde -= 1) {
         // Toute la place quand les pages de récit gardent tout ce qu'elles
@@ -1090,8 +1147,12 @@
             // La page de chapitre compte comme les autres : depuis le 13/10/2026
             // elle porte une photo au-dessus de sa carte.
             const sansPhoto = N ? r.recit.filter((l) => !l.length).length : 0;
+            const serrees = r.recit.filter(
+              (l, i) => l.length >= 3 && !trioDe(l, d.pages[i], i === 0 ? "bandeau" : "suite"),
+            ).length;
             const cout =
               sansPhoto * COUT_SANS_PHOTO +
+              serrees * COUT_BANDE_SERREE +
               tailles.reduce((c, t) => c + (t === 1 ? 8 : t === 2 ? 4 : 0), 0) +
               (d.plus && T > 1 ? ETIRER : 0);
             candidats.push({
