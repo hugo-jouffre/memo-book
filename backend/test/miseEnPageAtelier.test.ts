@@ -753,16 +753,32 @@ describe("mise en page de l'atelier", () => {
     const layoutDe = (j: Jour) =>
       j["layout_trio_portrait"] ? "trio_portrait" : j["layout_trio_landscape"] ? "trio_landscape" : j["layout_collage"] ? "collage" : "autre";
 
+    it("ne met que deux photos dans une bande de récit, pour qu'elles soient grandes", () => {
+      // Trois colonnes ramènent chaque photo à 156 pt de large, deux à 217 pt
+      // (`photosParPageDeRecit`). Le trio, lui, garde ses trois images.
+      const photos = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => photo(id));
+      const jours = M.composerJours([etape(recit, photos)]);
+      const bandes = jours.filter(
+        (j) => !j["layout_photo_page"] && !j["layout_trio_portrait"] && !j["layout_trio_landscape"],
+      );
+      expect(bandes.length).toBeGreaterThan(0);
+      expect(Math.max(...bandes.map((j) => j.photos.length))).toBeLessThanOrEqual(2);
+      // Et aucune photo n'est perdue en route.
+      expect(jours.flatMap((j) => j.photos.map(url)).sort()).toEqual(photos.map((p) => p.src).sort());
+    });
+
+    // Cinq photos, pas six : une bande de récit n'en porte plus que deux
+    // (`PHOTOS_PAR_BANDE`), le trio garde ses trois.
     it("pose trois portraits d'une page de suite courte en trio portrait", () => {
-      const jours = M.composerJours([etape(recit, ["a", "b", "c", "d", "e", "f"].map((id) => photo(id)))]);
+      const jours = M.composerJours([etape(recit, ["a", "b", "c", "d", "e"].map((id) => photo(id)))]);
       expect(jours).toHaveLength(2);
       expect(jours[0]!["day_intro"]).toBeTruthy();
-      expect(layoutDe(jours[0]!)).toBe("collage");
+      expect(jours[0]!.photos).toHaveLength(2);
       expect(layoutDe(jours[1]!)).toBe("trio_portrait");
     });
 
     it("met la photo paysage en bas d'un trio paysage, sous la grande photo (maquettes du 15/10/2026)", () => {
-      const photos = ["a", "b", "c", "d", "e"].map((id) => photo(id)).concat(photo("large", 1.5));
+      const photos = ["a", "b", "c", "d"].map((id) => photo(id)).concat(photo("large", 1.5));
       const jours = M.composerJours([etape(recit, photos)]);
       expect(layoutDe(jours[1]!)).toBe("trio_landscape");
       expect(url(jours[1]!.photos[2]!)).toContain("/large.");
@@ -1311,7 +1327,7 @@ describe("mise en page de l'atelier", () => {
     it("alterne le côté du récit d'un trio à l'autre", () => {
       const recit = [paragrapheDe("la plage", 2), paragrapheDe("le port", 2), paragrapheDe("la ville", 2)].join(" ");
       const jours = M.composerJours(
-        ["Paros", "Naxos"].map((lieu) => etape(recit, ["a", "b", "c", "d", "e", "f"].map((id) => photo(`${lieu}-${id}`)), null, lieu)),
+        ["Paros", "Naxos"].map((lieu) => etape(recit, ["a", "b", "c", "d", "e"].map((id) => photo(`${lieu}-${id}`)), null, lieu)),
       );
       const trios = jours.filter((j) => j["layout_trio_portrait"] || j["layout_trio_landscape"]);
       expect(trios.map((j) => j["trio_cote"])).toEqual(["gauche", "droite"]);
