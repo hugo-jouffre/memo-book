@@ -839,3 +839,56 @@ La bande blanche entre le texte et le bandeau photo — p.9, p.28 et p.35 de la 
 comme les p.22, p.23 et p.31 de la V2. Signalée par `vide-interieur` et
 `bas-de-page`, jamais corrigée : c'est un problème de hauteur de bandeau, pas de
 structure d'étape.
+
+## La bande blanche sous le récit (06/12/2026)
+
+Les p.9 et p.35 de la V3 ouvrent un blanc d'un seul tenant entre la dernière
+ligne du récit et le haut des photos — 23,4 % et 19,3 % de la hauteur, contre
+4,9 % sous les images. `vide-interieur` les signale ; c'est le même défaut que
+les p.22, p.23 et p.31 de la V2.
+
+### Deux choses qui n'en faisaient qu'une
+
+Le gabarit sait déjà placer une bande de photos. `.page__content--bande` pose
+une cale (`::after` à marges automatiques) qui partage le blanc restant : un
+tiers au-dessus des photos, deux tiers au-dessous. Mesuré sur le carnet
+composé, elle tient : 4,1 / 7,8 %, 12,8 / 25,1 %, 7,9 / 15,4 % — toujours le
+rapport de un à deux.
+
+Mais la cale était posée **sur `bande_max`**, qui dit tout autre chose : que les
+photos peuvent être pesées à leur format et la bande grandie (`bandeAjustee`).
+Or `bandeAjustee` renvoie `null` dès qu'une photo est une photo de groupe —
+elle ne se rogne pas, à juste titre. La page perdait donc *aussi* la cale, la
+bande retombait sur son `margin-top: auto`, collée en bas de feuille, et tout le
+blanc s'ouvrait d'un bloc sous le récit.
+
+Vérifié en retirant `bande_max` du carnet composé, page par page :
+
+| | avec `bande_max` | sans |
+|---|---|---|
+| blanc au-dessus de la bande, au pire | 12,8 % | **26,5 %** |
+| blanc au-dessous | 25,1 % | 4,9 % |
+
+### Ce qui a changé
+
+La cale ne dépend plus que d'une chose : la page porte-t-elle une bande. Les
+poids et la croissance restent conditionnés à `bande_max`, donc une photo de
+groupe n'est toujours pas rognée — elle garde simplement sa place dans la page.
+
+Sur le carnet aux bandes non pesées, les deux signalements `vide-interieur`
+(22,3 % et 24,9 %) disparaissent, et le pire blanc au-dessus tombe de 26,5 % à
+10,6 %. Sur `samples/layouts.json`, les pages 11, 12 et 13 passent de 6,1 /
+10,2 / 8,1 % de vide intérieur à 3,6 / 4,6 / 4,1 %. Les pages déjà pesées ne
+bougent pas d'un point.
+
+### Ce que ça ne corrige pas
+
+Deux voisins, séparés par cette mesure et laissés ouverts :
+
+- **La zone flottante** (`.mb-day__floats`) épingle sa photo à `bottom: 30pt`,
+  quelle que soit la place laissée par le récit : p.24 du carnet composé, 22,8 %
+  de vide intérieur. Même symptôme, autre gabarit.
+- **`layout_recit_photo`** s'arrête en route : son bloc fait la hauteur de son
+  texte, et le bas de la feuille reste nu — exactement 29,9 % sur les p.14, 22,
+  23 et 32 du carnet composé, et la p.28 de la V3. Ce n'est pas un problème de
+  calage mais de choix de gabarit : 486 signes sur une page qui en tient 860.
