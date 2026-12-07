@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 type Lieu = { nom: string; pays: string; lat: number; lon: number; genre?: string };
 const V = require("../../MemoBook Generator/public/voyage.js") as {
   modeDe: (v: unknown) => string | null;
+  familleDe: (mode: string | null) => string | null;
   distanceKm: (a: Lieu, b: Lieu) => number;
   itineraire: (etapes: unknown[]) => (Lieu & { mode: string | null; revisite: boolean })[];
   lieuxDeSejour: (etapes: unknown[]) => (Lieu & { mode: string | null })[];
@@ -50,12 +51,34 @@ const etapes = [
 ];
 
 describe("le voyage raconté", () => {
-  it("ramène chaque moyen de transport à une façon de le dessiner", () => {
-    expect(V.modeDe("ferry")).toBe("bateau");
-    expect(V.modeDe("Vol")).toBe("avion");
-    expect(V.modeDe("scooter")).toBe("terre");
-    expect(V.modeDe("à pied")).toBe("terre");
-    expect(V.modeDe("téléportation")).toBeNull();
+  /**
+   * **Le mode est plus précis que sa famille** (Hugo, 07/12/2026). À pied, en
+   * train et en voiture, c'était la même droite pleine ; la carte sait
+   * maintenant les distinguer. La famille, elle, reste à trois valeurs : elle
+   * commande le trait de repli et le détour des kilomètres.
+   */
+  it("nomme le moyen de transport, et lui donne sa famille de tracé", () => {
+    const attendu: [string, string | null, string | null][] = [
+      ["Vol", "avion", "avion"],
+      ["ferry", "bateau", "bateau"],
+      ["croisière", "bateau", "bateau"],
+      ["navette maritime", "bateau", "bateau"],
+      ["TGV", "train", "terre"],
+      ["scooter", "voiture", "terre"],
+      ["camping-car", "voiture", "terre"],
+      ["autocar", "bus", "terre"],
+      ["navette", "bus", "terre"],
+      ["vélo", "velo", "terre"],
+      ["à pied", "pied", "terre"],
+      ["randonnée", "pied", "terre"],
+      ["tram", "metro", "terre"],
+      ["terre", "terre", "terre"],
+      ["téléportation", null, null],
+    ];
+    for (const [dit, mode, famille] of attendu) {
+      expect(V.modeDe(dit), dit).toBe(mode);
+      expect(V.familleDe(V.modeDe(dit)), dit).toBe(famille);
+    }
   });
 
   it("mesure les distances à vol d'oiseau", () => {
@@ -92,6 +115,22 @@ describe("le voyage raconté", () => {
     const b = lieu("Marseille", "FR", 43.2965, 5.3698, "ville");
     const c = V.chiffresDuVoyage([{ analyse: { lieu: b, lieux: [], trajets: [trajet(a, b, "train")] } }]);
     expect(c.km).toBe(Math.round(V.distanceKm(a, b) * 1.3));
+  });
+
+  /**
+   * Le détour suit la **famille**, pas le mot : élargir les modes ne devait
+   * pas rendre au vol d'oiseau tout ce qui n'est plus écrit « terre ».
+   */
+  it("applique le détour à tout ce qui va par terre, quel que soit le mode", () => {
+    const a = lieu("Lyon", "FR", 45.764, 4.8357, "ville");
+    const b = lieu("Marseille", "FR", 43.2965, 5.3698, "ville");
+    const attendu = Math.round(V.distanceKm(a, b) * 1.3);
+    for (const mode of ["train", "voiture", "bus", "velo", "pied", "metro", "terre"]) {
+      const c = V.chiffresDuVoyage([{ analyse: { lieu: b, lieux: [], trajets: [trajet(a, b, mode)] } }]);
+      expect(c.km, mode).toBe(attendu);
+    }
+    const vol = V.chiffresDuVoyage([{ analyse: { lieu: b, lieux: [], trajets: [trajet(a, b, "avion")] } }]);
+    expect(vol.km).toBe(Math.round(V.distanceKm(a, b)));
   });
 
   it("ne compte pas de kilomètres quand le récit ne raconte aucun trajet", () => {

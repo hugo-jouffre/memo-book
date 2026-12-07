@@ -246,10 +246,21 @@ récit la raconte (`mode` sur le point d'arrivée) :
 
 | Moyen | Trait |
 |---|---|
-| avion | **courbe en pointillés** — l'arc d'un vol, bombé vers le haut |
-| bateau (ferry, navette) | **ligne droite en pointillés** |
-| terre (voiture, bus, train, scooter, à pied) | **ligne droite pleine** |
-| inconnu | ligne droite en pointillés ; terre sur une carte de ville |
+| `avion` | **courbe en pointillés serrés** (1.4 1.8) — l'arc d'un vol, bombé vers le haut |
+| `bateau` (ferry, navette maritime, croisière) | **droite en pointillés** (2 2) |
+| `train` (TGV, TER) | **droite à longs tirets** (3.2 1.2) |
+| `velo` | **droite à tirets moyens** (1.6 1.4) |
+| `pied` (marche, randonnée) | **droite en pointillés courts** (0.6 1.2) |
+| `voiture` (taxi, scooter, camping-car), `bus`, `metro` (tram) | **droite pleine** |
+| `terre` — par la route ou le rail, sans plus de précision | **droite pleine** |
+| inconnu | droite en pointillés ; terre sur une carte de ville |
+
+Le mode est **plus précis que sa famille de tracé**. Les trois familles —
+`avion`, `bateau`, `terre` — restent ce que la carte sait relier, et ce dont
+dépendent les kilomètres de la quatrième (la famille `terre` compte 1,3 fois le
+vol d'oiseau) ; `Voyage.familleDe` les donne. La voiture, le car et le métro
+gardent la droite pleine tant qu'on ne sait pas suivre les routes : un trait
+plein ment moins qu'un pointillé inventé.
 
 On ne devine pas : si le récit ne dit pas comment on est passé d'une île à
 l'autre, le mode reste inconnu. Dans l'app, l'agent le pose sur chaque point

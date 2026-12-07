@@ -463,12 +463,15 @@ $defs:
                 lon: { type: number, minimum: -180, maximum: 180 }
                 mode:
                   type: string
-                  enum: [avion, bateau, terre]
+                  enum: [avion, bateau, train, voiture, bus, velo, pied, metro, terre]
                   description: >
                     Comment le récit dit que le voyageur est arrivé à ce point
-                    depuis le précédent. Avion : courbe en pointillés ; bateau :
-                    droite en pointillés ; terre : droite pleine. Absent quand
-                    le récit ne le dit pas.
+                    depuis le précédent. Le trait en dépend : avion, courbe en
+                    pointillés serrés ; bateau, droite en pointillés ; train,
+                    longs tirets ; vélo, tirets moyens ; pied, pointillés
+                    courts ; voiture, bus et métro, droite pleine. « terre »
+                    reste accepté quand c'est par la route ou le rail sans plus
+                    de précision. Absent quand le récit ne le dit pas.
       layout_hero_top:
         type: boolean
         description: >

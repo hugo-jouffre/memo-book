@@ -7,6 +7,7 @@ import {
   expandMaps,
   renderFramedMapSvg,
   renderMapSvg,
+  type TransportMode,
   voyageFrame,
 } from "../src/services/mapSvg.js";
 
@@ -49,6 +50,39 @@ describe("carte de chapitre de l'atelier", () => {
       ],
     };
     expect(carte.renderMapSvg(contours, request)).toBe(renderMapSvg(request));
+  });
+
+  /**
+   * **Chaque moyen de transport a son trait** (Hugo, 07/12/2026). À pied, en
+   * train et en voiture, c'était la même droite pleine. Ce test fixe le trait
+   * de chacun, et vérifie que les deux moteurs restent d'accord.
+   */
+  it("donne son trait à chaque moyen de transport", () => {
+    const pays = { FR: detail("FR") };
+    const traitDe = (mode: TransportMode | null) => {
+      const points = [
+        { label: "Lyon", lat: 45.76, lon: 4.84 },
+        { label: "Marseille", lat: 43.3, lon: 5.37, mode },
+      ];
+      const request = { cadre: voyageFrame(points, "FR")!, points };
+      const svg = carte.renderCarteCadree(pays, request);
+      expect(svg, String(mode)).toBe(renderFramedMapSvg(pays, request));
+      const chemin = [...svg.matchAll(/<path [^>]*stroke-linecap="round"\/>/g)].at(-1)?.[0] ?? "";
+      return {
+        tirets: chemin.match(/stroke-dasharray="([^"]+)"/)?.[1] ?? null,
+        courbe: /d="M[^"]*Q/.test(chemin),
+      };
+    };
+    expect(traitDe("avion")).toEqual({ tirets: "1.4 1.8", courbe: true });
+    expect(traitDe("bateau")).toEqual({ tirets: "2 2", courbe: false });
+    expect(traitDe("train")).toEqual({ tirets: "3.2 1.2", courbe: false });
+    expect(traitDe("velo")).toEqual({ tirets: "1.6 1.4", courbe: false });
+    expect(traitDe("pied")).toEqual({ tirets: "0.6 1.2", courbe: false });
+    // La voiture, le car et le métro suivent une route qu'on ne sait pas
+    // encore tracer : trait plein, comme « terre » avant eux.
+    for (const mode of ["voiture", "bus", "metro", "terre"] as TransportMode[]) {
+      expect(traitDe(mode), mode).toEqual({ tirets: null, courbe: false });
+    }
   });
 
   it("dessine les étapes parcourues en petit, sans nom, reliées par le trajet", () => {

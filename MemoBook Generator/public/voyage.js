@@ -23,7 +23,32 @@
    * européens. L'avion et le bateau se comptent à vol d'oiseau.
    */
   const DETOUR_TERRE = 1.3;
-  const MODES = ["avion", "bateau", "terre"];
+  /**
+   * Les moyens de transport qu'un récit peut nommer, et la **famille de
+   * tracé** de chacun — les trois seules façons de relier deux points sur la
+   * carte, dont dépendent aussi les kilomètres (`DETOUR_TERRE`).
+   *
+   * Le mode reste plus précis que sa famille (Hugo, 07/12/2026) : à pied, en
+   * train et en voiture, ce n'était qu'une même droite pleine. C'est ce qui
+   * permet à la marche et au rail d'avoir leur trait, et c'est la matière des
+   * comportements plus fins à venir — le bateau qui contourne les terres, la
+   * voiture qui suit les routes.
+   */
+  const FAMILLE_DU_MODE = {
+    avion: "avion",
+    bateau: "bateau",
+    train: "terre",
+    voiture: "terre",
+    bus: "terre",
+    velo: "terre",
+    pied: "terre",
+    metro: "terre",
+    terre: "terre",
+  };
+  const MODES = Object.keys(FAMILLE_DU_MODE);
+
+  /** La famille de tracé d'un mode : `avion`, `bateau` ou `terre`. */
+  const familleDe = (mode) => FAMILLE_DU_MODE[mode] || null;
 
   const normaliser = (t) =>
     String(t || "")
@@ -47,13 +72,25 @@
     return { nom, pays, lat, lon, genre };
   }
 
-  /** Le moyen de transport, ramené aux trois façons de le dessiner. */
+  /**
+   * Le moyen de transport nommé par le récit, ramené à un mode connu.
+   *
+   * L'ordre des règles compte : « navette maritime » est un bateau avant
+   * d'être une navette, et un « camping-car » une voiture avant d'être un
+   * car. Un mot qu'aucune règle ne reconnaît ne devient pas « terre » par
+   * défaut — il vaut mieux ne rien dire du trajet que le dire faux.
+   */
   function modeDe(valeur) {
     const v = normaliser(valeur);
     if (MODES.includes(v)) return v;
     if (/avion|vol|aerien/.test(v)) return "avion";
-    if (/bateau|ferry|ferr|navette maritime|voilier|catamaran|croisiere/.test(v)) return "bateau";
-    if (/train|bus|voiture|scooter|velo|pied|marche|taxi|metro|tram|moto|route|car\b|terre/.test(v)) return "terre";
+    if (/bateau|ferry|ferr|navette maritime|voilier|catamaran|croisiere|paquebot/.test(v)) return "bateau";
+    if (/train|rail|tgv|\bter\b|intercite/.test(v)) return "train";
+    if (/metro|tram|funiculaire|telepherique/.test(v)) return "metro";
+    if (/velo|bicyclette|bike/.test(v)) return "velo";
+    if (/pied|marche|randonnee|rando|trek/.test(v)) return "pied";
+    if (/camping[ -]?car|\bvan\b|voiture|taxi|scooter|moto|route|terre/.test(v)) return "voiture";
+    if (/bus|autocar|car\b|navette/.test(v)) return "bus";
     return null;
   }
 
@@ -195,7 +232,7 @@
     const km = trajets.length
       ? Math.round(
           trajets.reduce(
-            (total, t) => total + distanceKm(t.depart, t.arrivee) * (t.mode === "terre" ? DETOUR_TERRE : 1),
+            (total, t) => total + distanceKm(t.depart, t.arrivee) * (familleDe(t.mode) === "terre" ? DETOUR_TERRE : 1),
             0,
           ),
         )
@@ -218,6 +255,7 @@
   const api = {
     lieuValide,
     modeDe,
+    familleDe,
     distanceKm,
     domicile,
     trajetsDuVoyage,
