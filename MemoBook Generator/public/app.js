@@ -3626,6 +3626,40 @@ const CONTOURS_DETAIL_URL =
   "https://raw.githubusercontent.com/hugo-jouffre/memo-book/main/assets/maps/detail/";
 
 /**
+ * Les limites des régions d'un pays (`assets/maps/regions/`), préparées par
+ * `build-map-regions.ts`. Elles donnent du grain aux cartes de pays, qui
+ * n'avaient que leur contour (Hugo, 07/12/2026) ; les cartes de ville ont
+ * déjà leurs rues. Un fichier par pays, chargé seulement s'il sert.
+ */
+const REGIONS_URL =
+  "https://raw.githubusercontent.com/hugo-jouffre/memo-book/main/assets/maps/regions/";
+
+/** Les régions des pays où le carnet ouvre un chapitre, s'il y en a. */
+async function chargerRegions() {
+  if (!etat.contoursCarte) return;
+  const pays = MiseEnPage.paysDesCartes(etapesPourMiseEnPage(() => ""), etat.contoursCarte);
+  if (!pays.length) return;
+  etat.regions ||= {};
+  try {
+    if (!etat.indexRegions) {
+      const reponse = await fetch(`${REGIONS_URL}index.json`);
+      if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+      etat.indexRegions = await reponse.json();
+    }
+    const codes = pays.filter((code) => etat.indexRegions[code] && !etat.regions[code]);
+    await Promise.all(
+      codes.map(async (code) => {
+        const reponse = await fetch(`${REGIONS_URL}${code}.json`);
+        if (!reponse.ok) throw new Error(`${code} : HTTP ${reponse.status}`);
+        etat.regions[code] = await reponse.json();
+      }),
+    );
+  } catch (erreur) {
+    debugCarnet("régions indisponibles : cartes de pays sans leurs limites", erreur);
+  }
+}
+
+/**
  * La bibliothèque de stickers dessinés (`assets/stickers/stickers.json`) : un
  * sticker par fichier, et les mots du récit qui le déclenchent. Chaque fichier
  * est servi par GitHub à une adresse publique, que le moteur PDF peut charger.
@@ -3735,7 +3769,8 @@ function dessinerCarteChapitre(requete) {
       const vue = Carte.vueDeVille(requete.cadre, requete.widthPt, requete.heightPt);
       requete = { ...requete, rues: etat.ruesDesVilles[Carte.cleDeVue(vue)] || null };
     }
-    return Carte.renderCarteCadreeDataUri(etat.contoursDetail, requete);
+    const limites = etat.regions?.[requete.regions[0]]?.rings || null;
+    return Carte.renderCarteCadreeDataUri(etat.contoursDetail, { ...requete, limites });
   }
   return Carte.renderMapDataUri(etat.contoursCarte, requete);
 }
@@ -3747,7 +3782,7 @@ async function preparerMiseEnPage(statut) {
   // pas la transcription brute.
   await redigerEtapes(statut);
   await Promise.all([analyserEtapes(statut), chargerContoursCarte(), chargerStickers()]);
-  await Promise.all([chargerContoursDetail(), chargerRuesDesVilles()]);
+  await Promise.all([chargerContoursDetail(), chargerRuesDesVilles(), chargerRegions()]);
   // La netteté et l'exposition de chaque photo : quand une étape en a trop,
   // les floues et les sombres sont écartées les premières.
   const aMesurer = photosDesEtapes().filter((p) => p.data && !p.mesure);

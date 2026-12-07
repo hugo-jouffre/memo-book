@@ -88,6 +88,42 @@ describe("carte de chapitre de l'atelier", () => {
     expect(sansSujet).not.toContain('fill="none" stroke="#19532b"');
   });
 
+  /**
+   * **Les régions d'un pays** (Hugo, 07/12/2026) : « quand c'est un pays, il
+   * faudrait qu'il y ait au moins les régions ». Elles viennent de
+   * `assets/maps/regions/`, préparées par `build-map-regions.ts`, et ne se
+   * posent que sur une carte de pays — à l'échelle d'une ville, une limite
+   * administrative ne dit rien que les rues ne disent mieux.
+   */
+  it("pose les limites de région sur une carte de pays, jamais sur une carte de ville", () => {
+    const limites = (
+      JSON.parse(
+        readFileSync(resolve(import.meta.dirname, "../../assets/maps/regions/PT.json"), "utf8"),
+      ) as { rings: [number, number][][] }
+    ).rings;
+    expect(limites.length).toBeGreaterThan(1);
+    const pays = { PT: detail("PT") };
+    const points = [{ label: "Lisbonne", lat: 38.72, lon: -9.14 }];
+    const cadre: [number, number, number, number] = [-9.83, 36.54, -6.09, 42.58];
+
+    const compte = (svg: string) => (svg.match(/stroke-opacity="0\.22"/g) ?? []).length;
+    const sans = carte.renderCarteCadree(pays, { cadre, points, regions: ["PT"] });
+    const avec = carte.renderCarteCadree(pays, { cadre, points, regions: ["PT"], limites });
+    expect(compte(sans)).toBe(0);
+    expect(compte(avec)).toBeGreaterThan(5);
+    expect(avec).toBe(renderFramedMapSvg(pays, { cadre, points, regions: ["PT"], limites }));
+
+    // Une carte de ville garde ses rues et laisse les régions dehors.
+    const enVille = carte.renderCarteCadree(pays, {
+      cadre: [-9.17, 38.69, -9.11, 38.75],
+      points,
+      regions: ["PT"],
+      limites,
+      ville: true,
+    });
+    expect(compte(enVille)).toBe(0);
+  });
+
   it("donne son trait à chaque moyen de transport", () => {
     const pays = { FR: detail("FR") };
     const traitDe = (mode: TransportMode | null) => {

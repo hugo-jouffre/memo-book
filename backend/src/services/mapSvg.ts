@@ -146,9 +146,17 @@ function project(frame: Frame, lon: number, lat: number): [number, number] {
 // ---------------------------------------------------------------------------
 
 const OUTLINE = "#19532b"; // Forest Green, palette MemoBook
-const FILL = "rgba(25, 83, 43, 0.05)";
+const FILL = "rgba(25, 83, 43, 0.05)"; // à peine posé, pour donner du corps
 /** Le trait d'un pays voisin : présent pour situer, jamais au premier plan. */
-const OPACITE_VOISIN = 0.4; // à peine posé, pour donner du corps
+const OPACITE_VOISIN = 0.4;
+/** Le trait d'une limite de région : le plus discret de la carte. */
+const OPACITE_REGION = 0.22;
+/**
+ * Un trait de région se simplifie bien plus fort que la côte (0,45 pt) :
+ * il porte la structure du pays, et il est seul à peser douze fois dans
+ * un carnet — le payload est plafonné à 0,9 Mo.
+ */
+const SIMPLIFICATION_REGION = 2;
 const PIN = "#f86015"; // Carrot
 /** Un halo couleur papier sous les noms : le trajet pointillé passe dessous sans les barrer. */
 const HALO = 'stroke="#fbf8f4" stroke-width="2.2" stroke-opacity="0.9" stroke-linejoin="round" paint-order="stroke"';
@@ -796,6 +804,12 @@ export interface FramedMapRequest {
    * seul est rempli, les autres ne gardent qu'un trait léger.
    */
   regions?: string[];
+  /**
+   * Les limites des régions du pays du chapitre
+   * (`assets/maps/regions/<ISO2>.json`), dessinées en trait de fond sur une
+   * carte de pays. Jamais sur une carte de ville.
+   */
+  limites?: [number, number][][] | null;
   points?: MapPoint[];
   widthPt?: number;
   heightPt?: number;
@@ -822,6 +836,7 @@ export interface FramedMapRequest {
 export function renderFramedMapSvg(detail: Record<string, DetailCountry>, request: FramedMapRequest): string {
   const { cadre, points = [], widthPt = 200, heightPt = 260, ville = false, titre = "", rues = null } = request;
   const paysDuChapitre = String(request.regions?.[0] ?? "").toUpperCase();
+  const limites = request.limites ?? null;
   const padding = 10;
   const frame = cadreElargi(cadre, widthPt, heightPt, padding);
   const { minX, maxX, minY, maxY, scale } = frame;
@@ -860,6 +875,30 @@ export function renderFramedMapSvg(detail: Record<string, DetailCountry>, reques
         `<path d="${smoothPath(pts)}" fill="${voisin ? "none" : FILL}" stroke="${OUTLINE}" ` +
         `stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" ` +
         `stroke-opacity="${voisin ? OPACITE_VOISIN : 1}" stroke-dasharray="3.2 2.6"/>`;
+    }
+  }
+
+
+  // **Les régions du pays du chapitre** (Hugo, 07/12/2026) : « quand c'est
+  // un pays, il faudrait qu'il y ait au moins les régions ». Un trait de
+  // fond, sous tout le reste, et seulement sur une carte de pays : à
+  // l'échelle d'une ville, une limite administrative ne dit rien que les
+  // rues ne disent mieux.
+  if (limites && !ville) {
+    for (const ring of limites) {
+      if (!seCroisent(boiteDe(ring), vue)) continue;
+      const pts = simplifier(
+        couper(
+          ring.map(([lon, lat]) => project(frame, lon, lat)),
+          [-12, -12, widthPt + 12, heightPt + 12],
+        ),
+        SIMPLIFICATION_REGION,
+      );
+      if (pts.length < 3) continue;
+      paths +=
+        `<path d="${smoothPath(pts)}" fill="none" stroke="${OUTLINE}" ` +
+        `stroke-width="0.45" stroke-opacity="${OPACITE_REGION}" ` +
+        `stroke-linejoin="round" stroke-linecap="round"/>`;
     }
   }
 

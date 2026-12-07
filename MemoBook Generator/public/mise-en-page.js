@@ -703,6 +703,11 @@
       .filter(Boolean);
   }
 
+  /** Les pays où le carnet ouvre une carte de chapitre : de quoi charger leurs régions. */
+  function paysDesCartes(etapes, contours) {
+    return [...new Set(lieuxDuVoyage(etapes, contours).map((l) => l.pays))];
+  }
+
   /** Les cadres des cartes de ville (séjour en un seul lieu) : ceux qui prennent les rues d'OpenStreetMap. */
   function cadresDesVilles(etapes, contours) {
     const lieux = lieuxDuVoyage(etapes, contours);
@@ -3049,6 +3054,7 @@
     cadreDuVoyage,
     cadreDuPays,
     cadresDesCartes,
+    paysDesCartes,
     cadresDesVilles,
     sejourUnique,
     lieuxDuVoyage,
