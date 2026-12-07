@@ -1029,3 +1029,71 @@ qui alternent. Et le garde-fou « carnet visé à 40 pages » exigeait que le
 carnet **sans** cible fasse moins de 35 pages, pour prouver que la cible le
 rallonge ; il en fait 41, donc déjà dans la fourchette. La cible des paliers
 50 et 75 passe à 55, pour que le rembourrage reste surveillé.
+
+## V4 — l'avion sur la croisière
+
+Hugo, 07/12/2026 : « ya des sticker d avions ». Le carnet de Gaëlle est une
+croisière : Marseille, Savone, Barcelone, Gibraltar, Lisbonne, Cadix, Malaga,
+sur le Costa Fascinosa. Deux de ses douze titres d'étape sont
+« **Embarquement** sur le Costa Fascinosa » et « **Escale** à Savone ».
+
+`famillesDe` donne la **force 2** — le lien le plus fort après un sticker
+découpé dans une photo — à un mot déclencheur trouvé dans le titre ou le lieu.
+Or `escale` appartenait à la famille `avion` et `embarquement` à la famille
+`billet-avion`. Les deux étapes tiraient donc l'aviation **avant tout le
+reste**, et le paquebot partait en avion :
+
+```
+ 2. Embarquement sur le Costa Fascinosa  -> billet-avion
+ 3. Escale à Savone                      -> avion
+```
+
+Ce sont des mots de mer autant que des mots d'avion ; ils sortent des deux
+familles. Il reste `avion`, `aeroport`, `decollage`, `atterrissage`, `en vol`,
+`billet d avion`, `carte d embarquement`, `check in`,
+`enregistrement des bagages` — aucun ambigu, et un vrai vol avec escale garde
+son avion par « aeroport » ou « en vol ». Les deux étapes retombent sur le
+repli générique (appareil photo, carte postale, boussole, globe, repère,
+carte).
+
+`stickers.json` est généré depuis `source.json` par
+`backend/scripts/preparer-stickers.ts`, qui réclame les PNG bruts de Notion.
+Les mots déclencheurs ne tiennent à aucune image : les deux fichiers sont
+corrigés à la main, du même retrait, et le script redonnera le même index.
+
+### Quatre familles de mer
+
+La bibliothèque avait dix-neuf familles et **pas une seule maritime** — ni
+bateau, ni port, ni ancre. Une croisière n'avait donc rien de thématique à
+poser : onze de ses douze étapes tombaient sur le repli générique. Hugo,
+07/12/2026 : « peut tu creer des sticker maritime dans ce cas ».
+
+Quatre dessins au trait, écrits en chemins vectoriels dans
+`assets/stickers/dessins/` : **paquebot**, **ancre**, **phare**, **bouée de
+sauvetage**. Le registre est celui de la famille `trait` déjà là (le panneau
+de plage, les tongs, le cocktail) : contour d'encre noire, cœur blanc. Ce ne
+sont pas les crayons de couleur de la famille `dessin` — le README dit que
+les trois styles se mêlent dans un carnet.
+
+Ils ne viennent pas de la base Notion, et ce ne sont pas des images générées :
+`preparer-stickers.ts` accepte désormais, en plus d'un `notion`, un `dessin`
+— un SVG du dépôt, rastérisé à 520 px. Sans `--brut`, les stickers de Notion
+se reprennent **tels quels** plutôt que d'être re-rognés : un second rognage
+leur mangeait un pixel de bord et faisait bouger dix-sept images qui
+n'avaient rien demandé.
+
+Mesure sur le texte de la V3, mots entiers :
+
+| famille | occurrences dans le carnet |
+|---|---|
+| `bateau` (bateau, croisiere, en mer, port, quai, navire) | **31** |
+| `phare` | 2 |
+| `ancre`, `bouee` | 0 |
+
+Et « Journée en mer vers Marseille » porte « en mer » dans son **titre** :
+cette étape-là tire le paquebot en force 2, le lien fort, vérifié titres
+seuls. Les autres le tireront par leur récit, en force 1.
+
+`escale` et `embarquement` restent sans famille. Ils n'ont pas changé de
+camp : ils sont ambigus dans les deux sens, et un paquebot sur une escale
+d'avion serait la même faute à l'envers.

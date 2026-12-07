@@ -24,14 +24,19 @@ carnet donné n'en utilise que trois.
 ## `assets/stickers/` — la bibliothèque de stickers dessinés
 
 Les stickers illustrés du carnet : une **bibliothèque dessinée** (Hugo,
-12/10/2026), pas une génération par IA. La source de dessin est la base Notion
-**« Éléments graphiques »**
-(<https://app.notion.com/p/37d401e7bdc1808da074d389128778f8>) ; le dépôt en
-garde une copie préparée, que le carnet lit sans jamais appeler Notion.
+12/10/2026), pas une génération par IA. Deux sources de dessin :
+
+- la base Notion **« Éléments graphiques »**
+  (<https://app.notion.com/p/37d401e7bdc1808da074d389128778f8>), dont le dépôt
+  garde une copie préparée — le carnet n'appelle jamais Notion ;
+- les **dessins au trait du dépôt**, `assets/stickers/dessins/*.svg`, écrits à
+  la main en chemins vectoriels et rastérisés par le script. Les quatre
+  familles de mer (07/12/2026) sont venues par là.
 
 | Fichier | Rôle |
 |---|---|
-| `source.json` | Le manifeste, **écrit à la main** : une entrée par image Notion (`notion` : id de la page, `nom`, `famille`, `style`), les **mots déclencheurs par famille** (`familles`) et les familles réservées (`reserves`) |
+| `source.json` | Le manifeste, **écrit à la main** : une entrée par image (`notion`, l'id de la page Notion, **ou** `dessin`, le SVG du dépôt ; puis `nom`, `famille`, `style`), les **mots déclencheurs par famille** (`familles`) et les familles réservées (`reserves`) |
+| `dessins/<nom>.svg` | Les dessins au trait écrits dans le dépôt, rastérisés à 520 px de large |
 | `<famille>-<n>.png` | Les images, rognées de leurs marges transparentes, à leur définition d'origine |
 | `stickers.json` | L'index que lit l'atelier, **généré** par `backend/scripts/preparer-stickers.ts` — ne pas le modifier à la main |
 
@@ -62,7 +67,7 @@ Une entrée de l'index :
   homme blond…). Importés, jamais tirés d'après le récit : il faudra les
   choisir d'après l'apparence des voyageurs.
 
-**Ajouter ou remplacer un sticker** :
+**Ajouter ou remplacer un sticker, depuis Notion** :
 
 1. le dessiner dans Notion (PNG transparent, 600 px de large ou plus) ;
 2. télécharger les images de la base dans un dossier de travail, chacune
@@ -71,6 +76,12 @@ Une entrée de l'index :
    nouvelle) ;
 4. `cd backend && npx tsx scripts/preparer-stickers.ts --brut <dossier>` ;
 5. `npx vitest run test/stickers.test.ts` vérifie l'index.
+
+**Depuis un dessin du dépôt** : écrire le SVG dans `dessins/`, ajouter
+l'entrée `{ "dessin": "<nom>.svg", … }` à `source.json`, puis lancer le script
+**sans `--brut`**. Les stickers venus de Notion se reprennent alors tels
+qu'ils sont déjà préparés, sans être re-rognés — un second rognage leur
+mangerait un pixel de bord.
 
 **Dosage et places** (`decorerDoublesPages`, `mise-en-page.js`) : autant de
 stickers par étape que le réglage « Décorations & stickers » (1 à 4, 2 par

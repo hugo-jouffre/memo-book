@@ -2,13 +2,20 @@
 /**
  * Prépare la bibliothèque de stickers du carnet (`assets/stickers/`).
  *
- * La source de dessin est la base Notion « Éléments graphiques ». On y
- * télécharge les images (une par page, nommée `<id de la page Notion>.png`)
- * dans un dossier de travail, puis :
+ * Une entrée de `assets/stickers/source.json` nomme sa source de deux façons :
  *
- *   npx tsx scripts/preparer-stickers.ts --brut <dossier des PNG téléchargés>
+ * - `notion` — l'id de la page de la base Notion « Éléments graphiques », dont
+ *   les images se téléchargent dans un dossier de travail, chacune nommée
+ *   `<id>.png` :
  *
- * Pour chaque entrée de `assets/stickers/source.json`, le script :
+ *     npx tsx scripts/preparer-stickers.ts --brut <dossier des PNG téléchargés>
+ *
+ * - `dessin` — un SVG du dépôt, dans `assets/stickers/dessins/`. Il se
+ *   rastérise ici même, sans rien télécharger : `--brut` devient inutile, et
+ *   les stickers venus de Notion se reprennent alors tels qu'ils sont déjà
+ *   préparés dans `assets/stickers/`.
+ *
+ * Pour chaque entrée, le script :
  *
  * - rogne les marges transparentes (le placement se cale sur le dessin, pas
  *   sur un cadre vide) ;
@@ -35,37 +42,70 @@ const DOSSIER = resolve(import.meta.dirname, "../../assets/stickers");
  * et plus permettraient de les agrandir.
  */
 const DPI_MIN = 150;
+/**
+ * La largeur à laquelle se rastérise un dessin du dépôt. Un SVG n'a pas de
+ * définition propre : il faut en choisir une. 520 px laisse, après rognage,
+ * un `maxPt` du même ordre que les plus grands exports de Notion (208 pour
+ * les bouteilles de bière, 231 pour le scooter) — le composeur n'en demande
+ * jamais plus de 105 pt, la marge est large.
+ */
+const LARGEUR_DESSIN = 520;
 
 interface Source {
   familles: Record<string, string[]>;
   reserves?: Record<string, string>;
-  images: { notion: string; nom: string; famille: string; style: "sticker" | "dessin" | "trait" }[];
+  images: {
+    notion?: string;
+    dessin?: string;
+    nom: string;
+    famille: string;
+    style: "sticker" | "dessin" | "trait";
+  }[];
 }
 
 const args = process.argv.slice(2);
 const i = args.indexOf("--brut");
 const brut = i >= 0 ? args[i + 1] : undefined;
-if (!brut) {
-  console.error("Usage : npx tsx scripts/preparer-stickers.ts --brut <dossier des PNG téléchargés de Notion>");
-  process.exit(1);
-}
 
 const source = JSON.parse(readFileSync(resolve(DOSSIER, "source.json"), "utf8")) as Source;
 const parFamille = new Map<string, number>();
 const stickers = [];
 
 for (const image of source.images) {
-  const chemin = resolve(brut, `${image.notion}.png`);
-  if (!existsSync(chemin)) throw new Error(`image manquante : ${chemin} (${image.nom})`);
   const n = (parFamille.get(image.famille) ?? 0) + 1;
   parFamille.set(image.famille, n);
   const fichier = `${image.famille}-${n}.png`;
 
-  const { data, info } = await sharp(chemin)
-    .trim({ threshold: 1 })
-    .png({ compressionLevel: 9, adaptiveFiltering: true })
-    .toBuffer({ resolveWithObject: true });
-  writeFileSync(resolve(DOSSIER, fichier), data);
+  // Un dessin du dépôt se rastérise ; un export de Notion se lit dans le
+  // dossier de travail. Sans ce dossier, le sticker déjà préparé se reprend
+  // **tel quel** : un dessin s'ajoute sans retélécharger toute la base, et
+  // sans re-rogner les autres — un second rognage leur mange un pixel de
+  // bord, et ferait bouger dix-sept images qui n'ont rien demandé.
+  let entree: ReturnType<typeof sharp> | null = null;
+  if (image.dessin) {
+    const chemin = resolve(DOSSIER, "dessins", image.dessin);
+    if (!existsSync(chemin)) throw new Error(`dessin manquant : ${chemin} (${image.nom})`);
+    entree = sharp(chemin, { density: 300 }).resize({ width: LARGEUR_DESSIN });
+  } else {
+    const telecharge = brut ? resolve(brut, `${image.notion}.png`) : undefined;
+    if (telecharge && existsSync(telecharge)) entree = sharp(telecharge);
+    else if (!existsSync(resolve(DOSSIER, fichier))) {
+      throw new Error(`image manquante : ${telecharge ?? fichier} (${image.nom}) — relancer avec --brut`);
+    }
+  }
+
+  let info: { width: number; height: number };
+  if (entree) {
+    const rendu = await entree
+      .trim({ threshold: 1 })
+      .png({ compressionLevel: 9, adaptiveFiltering: true })
+      .toBuffer({ resolveWithObject: true });
+    writeFileSync(resolve(DOSSIER, fichier), rendu.data);
+    info = rendu.info;
+  } else {
+    const meta = await sharp(resolve(DOSSIER, fichier)).metadata();
+    info = { width: meta.width ?? 0, height: meta.height ?? 0 };
+  }
 
   const reserve = source.reserves?.[image.famille];
   stickers.push({
@@ -78,7 +118,7 @@ for (const image of source.images) {
     hauteur: info.height,
     maxPt: Math.floor((info.width / DPI_MIN) * 72),
     ...(reserve ? { reserve } : {}),
-    notion: image.notion,
+    ...(image.dessin ? { dessin: image.dessin } : { notion: image.notion }),
   });
 }
 
