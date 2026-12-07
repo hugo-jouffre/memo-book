@@ -1029,3 +1029,41 @@ qui alternent. Et le garde-fou « carnet visé à 40 pages » exigeait que le
 carnet **sans** cible fasse moins de 35 pages, pour prouver que la cible le
 rallonge ; il en fait 41, donc déjà dans la fourchette. La cible des paliers
 50 et 75 passe à 55, pour que le rembourrage reste surveillé.
+
+## V4 — l'avion sur la croisière
+
+Hugo, 07/12/2026 : « ya des sticker d avions ». Le carnet de Gaëlle est une
+croisière : Marseille, Savone, Barcelone, Gibraltar, Lisbonne, Cadix, Malaga,
+sur le Costa Fascinosa. Deux de ses douze titres d'étape sont
+« **Embarquement** sur le Costa Fascinosa » et « **Escale** à Savone ».
+
+`famillesDe` donne la **force 2** — le lien le plus fort après un sticker
+découpé dans une photo — à un mot déclencheur trouvé dans le titre ou le lieu.
+Or `escale` appartenait à la famille `avion` et `embarquement` à la famille
+`billet-avion`. Les deux étapes tiraient donc l'aviation **avant tout le
+reste**, et le paquebot partait en avion :
+
+```
+ 2. Embarquement sur le Costa Fascinosa  -> billet-avion
+ 3. Escale à Savone                      -> avion
+```
+
+Ce sont des mots de mer autant que des mots d'avion ; ils sortent des deux
+familles. Il reste `avion`, `aeroport`, `decollage`, `atterrissage`, `en vol`,
+`billet d avion`, `carte d embarquement`, `check in`,
+`enregistrement des bagages` — aucun ambigu, et un vrai vol avec escale garde
+son avion par « aeroport » ou « en vol ». Les deux étapes retombent sur le
+repli générique (appareil photo, carte postale, boussole, globe, repère,
+carte).
+
+`stickers.json` est généré depuis `source.json` par
+`backend/scripts/preparer-stickers.ts`, qui réclame les PNG bruts de Notion.
+Les mots déclencheurs ne tiennent à aucune image : les deux fichiers sont
+corrigés à la main, du même retrait, et le script redonnera le même index.
+
+### Ce qui reste ouvert : aucun sticker de mer
+
+La bibliothèque a dix-neuf familles et **pas une seule maritime** — pas de
+bateau, pas de port, pas d'ancre, pas de mouette. Une croisière n'a donc rien
+de thématique à poser : onze de ses douze étapes tombent sur le repli
+générique. Il y manque des dessins, pas du code.

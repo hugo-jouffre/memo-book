@@ -571,7 +571,6 @@
         "decolle",
         "atterrissage",
         "atterri",
-        "escale",
         "en vol"
       ],
       "largeur": 364,
@@ -587,7 +586,6 @@
       "mots": [
         "billet d avion",
         "billets d avion",
-        "embarquement",
         "carte d embarquement",
         "check in",
         "enregistrement des bagages"

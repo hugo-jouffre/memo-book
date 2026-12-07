@@ -610,6 +610,31 @@ describe("mise en page de l'atelier", () => {
       });
 
       /**
+       * **Pas d'avion sur une croisière** (Hugo, 07/12/2026). « Escale » et
+       * « embarquement » sont des mots de mer autant que des mots d'avion.
+       * Dans le carnet de Gaëlle, « Escale à Savone » et « Embarquement sur
+       * le Costa Fascinosa » les portaient dans leur titre : l'avion et les
+       * billets d'avion y gagnaient le lien fort (force 2), celui qui passe
+       * devant tous les autres, et le Costa partait en avion. Les deux mots
+       * ambigus sont sortis des familles d'aviation (`source.json`) ; il
+       * reste ceux qui ne parlent que d'avion — « aeroport », « en vol »,
+       * « carte d embarquement ».
+       */
+      it("ne pose pas d'avion sur l'escale ou l'embarquement d'une croisière", () => {
+        const escales = ["Escale à Savone", "Embarquement sur le Costa Fascinosa", "Journée en mer"];
+        const jours = M.composerJours(
+          escales.map((lieu, n) =>
+            etape(paragrapheDe(`le pont du navire, à ${lieu}`, 2), [photo(`e${n}-a`), photo(`e${n}-b`)], null, lieu),
+          ),
+          { stickers: bibliotheque, decorations: 4 },
+        );
+        const familles = posesDe(jours).map((s) => familleDe(s.url));
+        expect(familles.length).toBeGreaterThan(0);
+        expect(familles).not.toContain("avion");
+        expect(familles).not.toContain("billet-avion");
+      });
+
+      /**
        * **Les stickers découpés dans les vraies photos** (Hugo, 10/11/2026).
        * Ils ne se cherchent pas par mots déclencheurs : chacun n'a qu'une
        * place juste, l'étape de la photo dont il sort.
