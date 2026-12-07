@@ -133,12 +133,27 @@
     return segments;
   }
 
+  /**
+   * Les tirets du trait, par moyen de transport. Pas d'entrée = trait plein :
+   * la voiture, le car et le métro suivent une route qu'on ne sait pas encore
+   * tracer, et un trait plein ment moins qu'un pointillé inventé. L'avion est
+   * le plus serré (un vol est continu), la marche la plus hachée.
+   */
+  const TIRETS_DU_MODE = {
+    avion: "1.4 1.8",
+    bateau: "2 2",
+    train: "3.2 1.2",
+    velo: "1.6 1.4",
+    pied: "0.6 1.2",
+  };
+
   /** Le trajet en SVG : un `<path>` par segment, au style de son moyen de transport. */
   function trajetSvg(segments, couleur, epaisseur = 0.9) {
     return segments
       .map(({ mode, a, b, c }) => {
         const d = c ? `M${a[0]} ${a[1]}Q${c[0]} ${c[1]} ${b[0]} ${b[1]}` : `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
-        const pointilles = mode === "terre" ? "" : ` stroke-dasharray="${mode === "avion" ? "1.4 1.8" : "2 2"}"`;
+        const tirets = TIRETS_DU_MODE[mode];
+        const pointilles = tirets ? ` stroke-dasharray="${tirets}"` : "";
         return `<path d="${d}" fill="none" stroke="${couleur}" stroke-width="${epaisseur}"${pointilles} stroke-linecap="round"/>`;
       })
       .join("");

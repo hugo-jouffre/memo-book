@@ -480,8 +480,10 @@ par défaut. L'atelier analyse d'abord les étapes et mesure les photos, puis :
   trajets racontés), pays et villes visités ;
 - **dessine la carte de la quatrième** : les villes visitées (les îles, pour un
   voyage d'île en île), reliées dans l'ordre, chaque trajet au trait de son
-  moyen de transport (avion en courbe pointillée, bateau en droite pointillée,
-  terre en droite pleine). Le dos est du même beige que la quatrième.
+  moyen de transport — avion en courbe pointillée, bateau en droite
+  pointillée, train en longs tirets, vélo en tirets moyens, marche en
+  pointillés courts, voiture, car et métro en droite pleine (`LAYOUT_KB.md`,
+  § « Le trait des trajets »). Le dos est du même beige que la quatrième.
 
 Deux sorties de la même maquette :
 

@@ -597,6 +597,15 @@
     }
 
     // Le trajet, dans l'ordre de visite.
+    // Les tirets de la carte de quatrième, plus fins que ceux des cartes de
+    // chapitre : la carte y tient dans quelques centimètres.
+    const TIRETS_QUATRIEME = {
+      avion: [0.5, 1.4],
+      bateau: [1.6, 1.4],
+      train: [2.2, 1.0],
+      velo: [1.1, 1.0],
+      pied: [0.45, 0.9],
+    };
     const projetes = lieux.map((l) => {
       const [x, y] = dans(projeter(l.lon, l.lat));
       return { x: arrondi2(x), y: arrondi2(y), mode: l.mode };
@@ -610,7 +619,7 @@
         trait: {
           couleur: "vert",
           epaisseur: 0.7,
-          tirets: s.mode === "terre" ? null : s.mode === "avion" ? [0.5, 1.4] : [1.6, 1.4],
+          tirets: TIRETS_QUATRIEME[s.mode] || null,
         },
       });
     }

@@ -1097,3 +1097,68 @@ seuls. Les autres le tireront par leur récit, en force 1.
 `escale` et `embarquement` restent sans famille. Ils n'ont pas changé de
 camp : ils sont ambigus dans les deux sens, et un paquebot sur une escale
 d'avion serait la même faute à l'envers.
+
+## B4 — élargir les moyens de transport (07/12/2026)
+
+Le vocal demande un tracé par moyen de transport : la marche en pointillés, le
+rail à part, le bateau qui contourne les terres, la voiture qui suit les
+routes, une icône à mi-chemin. Avant d'en dessiner un seul, un obstacle :
+`voyage.js` ramenait **tout** à trois classes.
+
+```js
+const MODES = ["avion", "bateau", "terre"];
+// train|bus|voiture|scooter|velo|pied|marche|taxi|metro|tram|moto|route -> "terre"
+```
+
+À pied, en train et en voiture, c'était la même droite pleine. Ce n'était donc
+pas un réglage de style : il fallait d'abord nommer les choses.
+
+### Deux niveaux plutôt qu'un
+
+Le **mode** devient précis (`avion`, `bateau`, `train`, `voiture`, `bus`,
+`velo`, `pied`, `metro`, et `terre` quand le récit n'en dit pas plus) ; la
+**famille de tracé** reste à trois valeurs, `Voyage.familleDe`. C'est elle qui
+porte ce qui ne doit pas bouger : les kilomètres de la quatrième comptent 1,3
+fois le vol d'oiseau pour toute la famille `terre`, qu'on y aille à pied ou en
+car. Un test le fixe mode par mode — c'était le vrai risque du
+remaniement, pas le dessin.
+
+Un mot qu'aucune règle ne reconnaît ne devient pas `terre` par défaut : il
+vaut mieux ne rien dire du trajet que le dire faux.
+
+### Deux fautes que la sonde a prises
+
+Écrites, pas trouvées par relecture : `/ter\b/` mordait la fin de
+« scoo**ter** », et « camping-car » gardait son tiret, donc tombait sur
+`car\b` et devenait un bus. Les deux allaient au bon endroit par accident de
+famille (`terre`), et auraient donné un trait faux.
+
+### Ce qui se voit, et ce qui ne se voit pas encore
+
+| mode | trait |
+|---|---|
+| avion | courbe, pointillés serrés `1.4 1.8` — inchangé |
+| bateau | droite, pointillés `2 2` — inchangé |
+| train | droite, longs tirets `3.2 1.2` — **nouveau** |
+| velo | droite, tirets moyens `1.6 1.4` — **nouveau** |
+| pied | droite, pointillés courts `0.6 1.2` — **nouveau** |
+| voiture, bus, metro, terre | droite pleine |
+
+La voiture, le car et le métro gardent la droite pleine : tant qu'on ne sait
+pas suivre les routes, un trait plein ment moins qu'un pointillé inventé.
+
+### Les six endroits qui devaient rester d'accord
+
+`voyage.js` (classement, familles, kilomètres), `carte.js` et `mapSvg.ts` (les
+deux moteurs de carte, gardés identiques par `carteAtelier.test.ts`),
+`couverture.js` (la carte de quatrième, à une échelle plus fine),
+`gpt_image_schema.yaml` (l'`enum` du payload, d'où `validateur-payload.js` est
+régénéré) et l'invite d'analyse d'étape de `partage.js`, qui dit au modèle
+quels modes rendre.
+
+### Ce que ça ne fait pas
+
+Rien des trois morceaux coûteux : pas d'icône à mi-chemin, pas de contournement
+des terres pour le bateau, pas de suivi des routes pour la voiture. Sur le
+carnet de Gaëlle, l'effet visible sera donc mince — une croisière reste des
+droites pointillées. C'est la fondation, pas la façade.

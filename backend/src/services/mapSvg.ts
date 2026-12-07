@@ -187,7 +187,30 @@ function smoothPath(points: [number, number][]): string {
 }
 
 /** Le moyen de transport qui mène à un point : il décide du trait du trajet. */
-export type TransportMode = "avion" | "bateau" | "terre";
+export type TransportMode =
+  | "avion"
+  | "bateau"
+  | "train"
+  | "voiture"
+  | "bus"
+  | "velo"
+  | "pied"
+  | "metro"
+  | "terre";
+
+/**
+ * Les tirets du trait, par moyen de transport. Pas d'entrée = trait plein :
+ * la voiture, le car et le métro suivent une route qu'on ne sait pas encore
+ * tracer, et un trait plein ment moins qu'un pointillé inventé. Doit rester
+ * en phase avec `TIRETS_DU_MODE` de `MemoBook Generator/public/carte.js`.
+ */
+const TIRETS_DU_MODE: Partial<Record<TransportMode, string>> = {
+  avion: "1.4 1.8",
+  bateau: "2 2",
+  train: "3.2 1.2",
+  velo: "1.6 1.4",
+  pied: "0.6 1.2",
+};
 
 interface Segment {
   mode: TransportMode | null;
@@ -235,7 +258,8 @@ function trajetSvg(segments: Segment[], couleur: string, epaisseur = 0.9): strin
   return segments
     .map(({ mode, a, b, c }) => {
       const d = c ? `M${a[0]} ${a[1]}Q${c[0]} ${c[1]} ${b[0]} ${b[1]}` : `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
-      const pointilles = mode === "terre" ? "" : ` stroke-dasharray="${mode === "avion" ? "1.4 1.8" : "2 2"}"`;
+      const tirets = mode ? TIRETS_DU_MODE[mode] : undefined;
+      const pointilles = tirets ? ` stroke-dasharray="${tirets}"` : "";
       return `<path d="${d}" fill="none" stroke="${couleur}" stroke-width="${epaisseur}"${pointilles} stroke-linecap="round"/>`;
     })
     .join("");
