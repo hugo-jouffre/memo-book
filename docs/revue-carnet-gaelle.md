@@ -1207,3 +1207,60 @@ pour un pays. Les ruelles existent déjà : les cartes de ville chargent le
 réseau OpenStreetMap. Les régions, non : `assets/maps/` ne contient que des
 contours de pays (Natural Earth admin-0). Les afficher demande un nouveau jeu
 de données (admin-1), pas une correction de dessin. C'est une pièce à part.
+
+## B3 — les régions d'un pays (07/12/2026)
+
+« Quand c'est une ville il faudrait qu'elle ait les petites ruelles ; même
+quand c'est un pays, il faudrait qu'il y ait au moins les régions. » Deux
+demandes, deux sources de données, et une seule des deux était faisable
+aujourd'hui.
+
+### Les régions : un jeu de données de plus
+
+`assets/maps/` n'avait que des contours de pays. Natural Earth publie aussi
+les régions administratives (admin-1), au même format et dans le même domaine
+public : `build-map-regions.ts` en tire un fichier par pays, sur le modèle
+exact de `build-map-detail.ts`.
+
+| | |
+|---|---|
+| entités dans la source | 4 596 |
+| pays retenus (2 régions ou plus) | 186 |
+| poids total | 6,3 Mo — du même ordre que `detail/` (6,5 Mo) |
+| Portugal | 20 Ko, 27 anneaux |
+
+Le pays du chapitre reçoit ses limites en trait de fond, à 0,22 d'opacité,
+sous tout le reste. **Jamais sur une carte de ville** : à l'échelle de trois
+kilomètres, une limite administrative ne dit rien que les rues ne disent
+mieux.
+
+### Ce que le plafond du payload a imposé
+
+Le SVG d'une carte de pays passe de 18 à 48 Ko avec les régions à la
+simplification des côtes. Multiplié par le nombre de chapitres et converti en
+base64, ça traversait le plafond de 0,9 Mo du payload. Mesure :
+
+| simplification | SVG |
+|---|---|
+| 0,45 pt (celle des côtes) | 48,4 Ko |
+| 1,0 pt | 36,2 Ko |
+| 1,4 pt | 32,2 Ko |
+| **2,0 pt** | **29,0 Ko** |
+| 3,0 pt | 26,5 Ko |
+
+2 pt retenus : +11 Ko par carte de pays, et le trait tient encore à l'œil.
+Au-delà, les régions deviennent des patates.
+
+### Les petites ruelles : bloquées, pas abandonnées
+
+La requête Overpass ne demande aujourd'hui que `motorway`, `trunk`,
+`primary`, puis `secondary` sous 0,15° et `tertiary` sous 0,06°.
+**`residential` et `unclassified` n'y sont jamais** : les petites rues ne
+manquent pas au dessin, elles ne sont pas demandées. Le correctif est une
+ligne.
+
+Mais il faut le mesurer avant de l'écrire — le volume de la réponse et le
+poids du SVG décident du seuil de zoom, et le payload est plafonné.
+L'instance publique d'Overpass répond 502 « at capacity » depuis le début de
+l'après-midi, et le miroir kumi sert une page de blocage aux clients non
+navigateurs. À reprendre dès qu'elle répond.

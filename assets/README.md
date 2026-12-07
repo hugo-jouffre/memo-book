@@ -221,6 +221,27 @@ modifier `.github/workflows/`.
 Le dossier est exclu de l'image Docker du serveur (`.dockerignore`) : le
 back-end ne le lit pas.
 
+## `assets/maps/` — les contours des cartes
+
+Trois jeux, tous tirés de **Natural Earth** (domaine public) et préparés par un
+script, jamais édités à la main :
+
+| Dossier | Contenu | Préparé par |
+|---|---|---|
+| `countries.json` | les contours de tous les pays, 110 m — de quoi dessiner un pays entier | — |
+| `detail/<ISO2>.json` | un pays, 10 m, avec ses petites îles ; chargé quand une carte le cadre | `build-map-detail.ts` |
+| `regions/<ISO2>.json` | les limites des régions d'un pays ; chargé pour les cartes de pays | `build-map-regions.ts` |
+
+Les régions donnent du grain à une carte de pays, qui n'avait que son contour
+(Hugo, 07/12/2026). Elles ne se posent **jamais sur une carte de ville** : à
+cette échelle, les rues d'OpenStreetMap disent déjà tout, et une limite
+administrative n'ajoute rien. Un trait de région se simplifie bien plus fort
+qu'une côte — il porte la structure, pas la dentelle —, parce qu'il pèse une
+fois par carte de pays et que le payload est plafonné à 0,9 Mo.
+
+Chaque fichier est servi par URL publique (`raw.githubusercontent.com`,
+branche `main`) : un jeu n'arrive dans les carnets qu'une fois fusionné.
+
 ## `assets/textures/`
 
 Grains de papier, scotch, papiers déchirés. Même logique que les illustrations.
