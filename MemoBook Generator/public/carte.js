@@ -31,6 +31,8 @@
   const MAX_LAT = 84;
   const OUTLINE = "#19532b";
   const FILL = "rgba(25, 83, 43, 0.05)";
+  /** Le trait d'un pays voisin : présent pour situer, jamais au premier plan. */
+  const OPACITE_VOISIN = 0.4;
   const PIN = "#f86015";
   /** Un halo couleur papier sous les noms : le trajet pointillé passe dessous sans les barrer. */
   const HALO = 'stroke="#fbf8f4" stroke-width="2.2" stroke-opacity="0.9" stroke-linejoin="round" paint-order="stroke"';
@@ -488,6 +490,7 @@
    */
   function renderCarteCadree(detail, request) {
     const { cadre, points = [], widthPt = 200, heightPt = 260, ville = false, titre = "", rues = null } = request;
+    const principal = String(request.regions?.[0] || "").toUpperCase();
     const padding = 10;
     // Le cadre en Mercator, élargi au format de la carte, centré.
     const { frame } = cadrer(cadre, widthPt, heightPt, padding);
@@ -499,9 +502,17 @@
       ((2 * Math.atan(Math.exp(maxY)) - Math.PI / 2) * 180) / Math.PI + 0.5,
     ];
 
+    // **Le pays du chapitre se distingue de ses voisins** (Hugo, 07/12/2026).
+    // `detail` porte les contours de tous les pays du voyage, pas seulement
+    // celui-ci : sur la carte de Lisbonne, l'Espagne était remplie du même
+    // gris que le Portugal et coupée net par le cadre. Les deux se lisaient
+    // comme une seule masse, terminée par un carré. Le voisin garde donc son
+    // trait, en retrait, et perd son fond : le pays du chapitre est le seul
+    // objet plein de la carte.
     let paths = "";
-    for (const pays of Object.values(detail || {})) {
+    for (const [code, pays] of Object.entries(detail || {})) {
       if (!pays?.rings || (pays.bbox && !seCroisent(pays.bbox, vue))) continue;
+      const voisin = principal !== "" && code.toUpperCase() !== principal;
       for (const ring of pays.rings) {
         if (!seCroisent(boiteDe(ring), vue)) continue;
         // Coupé à 12 pt hors de la carte : le bord de coupe, droit, reste
@@ -518,9 +529,9 @@
         const [o, s, e, n] = boiteDe(pts);
         if (pts.length < 3 || (e - o < 2 && n - s < 2)) continue;
         paths +=
-          `<path d="${smoothPath(pts)}" fill="${FILL}" stroke="${OUTLINE}" ` +
+          `<path d="${smoothPath(pts)}" fill="${voisin ? "none" : FILL}" stroke="${OUTLINE}" ` +
           `stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" ` +
-          `stroke-dasharray="3.2 2.6"/>`;
+          `stroke-opacity="${voisin ? OPACITE_VOISIN : 1}" stroke-dasharray="3.2 2.6"/>`;
       }
     }
 

@@ -57,6 +57,37 @@ describe("carte de chapitre de l'atelier", () => {
    * train et en voiture, c'était la même droite pleine. Ce test fixe le trait
    * de chacun, et vérifie que les deux moteurs restent d'accord.
    */
+  /**
+   * **Le pays du chapitre se distingue de ses voisins** (Hugo, 07/12/2026).
+   * `detail` porte les contours de tous les pays du voyage : sur la carte de
+   * Lisbonne de la V3, l'Espagne était remplie du même gris que le Portugal
+   * et coupée net par le cadre — les deux se lisaient comme une seule masse
+   * terminée par un carré, et Hugo y a vu l'Espagne et le Maroc.
+   */
+  it("ne remplit que le pays du chapitre, et laisse ses voisins en trait léger", () => {
+    const pays = { PT: detail("PT"), ES: detail("ES") };
+    const points = [{ label: "Lisbonne", lat: 38.72, lon: -9.14 }];
+    // Le cadre du Portugal entier, comme la première carte d'un séjour :
+    // c'est là que l'Espagne entre dans la vue.
+    const cadre: [number, number, number, number] = [-9.83, 36.54, -6.09, 42.58];
+    const svg = carte.renderCarteCadree(pays, { cadre, points, regions: ["PT"] });
+    expect(svg).toBe(renderFramedMapSvg(pays, { cadre, points, regions: ["PT"] }));
+
+    const chemins = [...svg.matchAll(/<path d="M[^"]+" fill="([^"]*)"[^>]*stroke-opacity="([^"]*)"/g)];
+    expect(chemins.length).toBeGreaterThan(1);
+    const pleins = chemins.filter(([, fill]) => fill !== "none");
+    const traits = chemins.filter(([, fill]) => fill === "none");
+    expect(pleins.length, "le pays du chapitre est rempli").toBeGreaterThan(0);
+    expect(traits.length, "le voisin ne l'est pas").toBeGreaterThan(0);
+    for (const [, , opacite] of pleins) expect(opacite).toBe("1");
+    for (const [, , opacite] of traits) expect(opacite).toBe("0.4");
+
+    // Sans `regions`, rien ne dit quel pays est le sujet : tout reste rempli,
+    // comme avant — une carte dessinée hors chapitre ne change pas d'allure.
+    const sansSujet = carte.renderCarteCadree(pays, { cadre, points });
+    expect(sansSujet).not.toContain('fill="none" stroke="#19532b"');
+  });
+
   it("donne son trait à chaque moyen de transport", () => {
     const pays = { FR: detail("FR") };
     const traitDe = (mode: TransportMode | null) => {

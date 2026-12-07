@@ -1162,3 +1162,48 @@ Rien des trois morceaux coûteux : pas d'icône à mi-chemin, pas de contourneme
 des terres pour le bateau, pas de suivi des routes pour la voiture. Sur le
 carnet de Gaëlle, l'effet visible sera donc mince — une croisière reste des
 droites pointillées. C'est la fondation, pas la façade.
+
+## B1 et B2 — le carré derrière la carte (07/12/2026)
+
+Hugo, au vocal : « elle a des ombres chelou parfois qui font un carré
+derrière », et « la carte de Lisbonne, on comprend pas que c'est Lisbonne,
+au début j'ai cru que c'était l'Espagne et le Maroc ». Deux remarques, un
+seul défaut.
+
+### Ce que montre la p.18 de la V3
+
+La carte du chapitre « Du petit Versailles au fado » cadre le Portugal. À sa
+droite, une dalle grise occupe la moitié de l'image et s'arrête sur un bord
+parfaitement droit. C'est l'**Espagne**.
+
+`renderCarteCadree` boucle sur `Object.values(detail)` — *tous* les contours
+détaillés chargés pour le voyage, pas seulement celui du chapitre — et dessine
+chaque pays avec le **même fond** et le même trait pointillé. Chaque anneau est
+coupé 12 pt hors du cadre ; le fondu des bords (9 % de la largeur) suffit pour
+une côte qui sort du cadre, pas pour une masse terrestre qui couvre la moitié
+de la vue. Résultat : le Portugal et l'Espagne se lisent comme un seul bloc,
+terminé par un carré.
+
+Reproduit à l'identique en local : même cadre (`cadreDuPays("PT")`), mêmes
+contours (PT, ES, FR), même image que la page imprimée.
+
+### Ce qui change
+
+Le pays du chapitre — `regions[0]`, que l'atelier passait déjà sans que le
+dessin s'en serve — reste le seul **rempli**. Ses voisins gardent leur trait,
+à 40 % d'opacité, et perdent leur fond. Le Portugal redevient le seul objet
+plein de la carte ; l'Espagne situe sans concurrencer, et il n'y a plus de
+dalle à couper, donc plus de carré.
+
+Sans `regions`, rien ne dit quel pays est le sujet : tout reste rempli comme
+avant. Une carte dessinée hors chapitre ne change pas d'allure, et le test le
+vérifie.
+
+### Ce que ça ne corrige pas : B3
+
+Le niveau de détail reste celui d'avant — le contour du pays, rien dedans.
+Hugo veut « les petites ruelles » pour une ville et « au moins les régions »
+pour un pays. Les ruelles existent déjà : les cartes de ville chargent le
+réseau OpenStreetMap. Les régions, non : `assets/maps/` ne contient que des
+contours de pays (Natural Earth admin-0). Les afficher demande un nouveau jeu
+de données (admin-1), pas une correction de dessin. C'est une pièce à part.
