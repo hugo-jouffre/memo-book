@@ -136,6 +136,34 @@
       "trinque",
       "trinquer"
     ],
+    "bateau": [
+      "bateau",
+      "navire",
+      "paquebot",
+      "croisiere",
+      "ferry",
+      "en mer",
+      "haute mer",
+      "traversee",
+      "port",
+      "quai",
+      "embarcadere"
+    ],
+    "ancre": [
+      "ancre",
+      "mouillage",
+      "jeter l ancre"
+    ],
+    "phare": [
+      "phare",
+      "jetee",
+      "digue"
+    ],
+    "bouee": [
+      "bouee",
+      "gilet de sauvetage",
+      "sauvetage"
+    ],
     "personnage": []
   },
   "reserves": {
@@ -405,6 +433,30 @@
       "nom": "Garçon de dos, sac à dos",
       "famille": "personnage",
       "style": "dessin"
+    },
+    {
+      "dessin": "bateau.svg",
+      "nom": "Paquebot",
+      "famille": "bateau",
+      "style": "trait"
+    },
+    {
+      "dessin": "ancre.svg",
+      "nom": "Ancre de marine",
+      "famille": "ancre",
+      "style": "trait"
+    },
+    {
+      "dessin": "phare.svg",
+      "nom": "Phare",
+      "famille": "phare",
+      "style": "trait"
+    },
+    {
+      "dessin": "bouee.svg",
+      "nom": "Bouée de sauvetage",
+      "famille": "bouee",
+      "style": "trait"
     }
   ]
 }

@@ -772,6 +772,74 @@
       "maxPt": 161,
       "reserve": "voyageurs",
       "notion": "388401e7bdc1802096fbe7a85774b013"
+    },
+    {
+      "fichier": "bateau-1.png",
+      "nom": "Paquebot",
+      "famille": "bateau",
+      "style": "trait",
+      "mots": [
+        "bateau",
+        "navire",
+        "paquebot",
+        "croisiere",
+        "ferry",
+        "en mer",
+        "haute mer",
+        "traversee",
+        "port",
+        "quai",
+        "embarcadere"
+      ],
+      "largeur": 520,
+      "hauteur": 338,
+      "maxPt": 249,
+      "dessin": "bateau.svg"
+    },
+    {
+      "fichier": "ancre-1.png",
+      "nom": "Ancre de marine",
+      "famille": "ancre",
+      "style": "trait",
+      "mots": [
+        "ancre",
+        "mouillage",
+        "jeter l ancre"
+      ],
+      "largeur": 520,
+      "hauteur": 667,
+      "maxPt": 249,
+      "dessin": "ancre.svg"
+    },
+    {
+      "fichier": "phare-1.png",
+      "nom": "Phare",
+      "famille": "phare",
+      "style": "trait",
+      "mots": [
+        "phare",
+        "jetee",
+        "digue"
+      ],
+      "largeur": 520,
+      "hauteur": 735,
+      "maxPt": 249,
+      "dessin": "phare.svg"
+    },
+    {
+      "fichier": "bouee-1.png",
+      "nom": "Bouée de sauvetage",
+      "famille": "bouee",
+      "style": "trait",
+      "mots": [
+        "bouee",
+        "gilet de sauvetage",
+        "sauvetage"
+      ],
+      "largeur": 520,
+      "hauteur": 520,
+      "maxPt": 249,
+      "dessin": "bouee.svg"
     }
   ]
 }

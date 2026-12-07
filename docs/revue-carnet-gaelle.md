@@ -1061,9 +1061,39 @@ carte).
 Les mots déclencheurs ne tiennent à aucune image : les deux fichiers sont
 corrigés à la main, du même retrait, et le script redonnera le même index.
 
-### Ce qui reste ouvert : aucun sticker de mer
+### Quatre familles de mer
 
-La bibliothèque a dix-neuf familles et **pas une seule maritime** — pas de
-bateau, pas de port, pas d'ancre, pas de mouette. Une croisière n'a donc rien
-de thématique à poser : onze de ses douze étapes tombent sur le repli
-générique. Il y manque des dessins, pas du code.
+La bibliothèque avait dix-neuf familles et **pas une seule maritime** — ni
+bateau, ni port, ni ancre. Une croisière n'avait donc rien de thématique à
+poser : onze de ses douze étapes tombaient sur le repli générique. Hugo,
+07/12/2026 : « peut tu creer des sticker maritime dans ce cas ».
+
+Quatre dessins au trait, écrits en chemins vectoriels dans
+`assets/stickers/dessins/` : **paquebot**, **ancre**, **phare**, **bouée de
+sauvetage**. Le registre est celui de la famille `trait` déjà là (le panneau
+de plage, les tongs, le cocktail) : contour d'encre noire, cœur blanc. Ce ne
+sont pas les crayons de couleur de la famille `dessin` — le README dit que
+les trois styles se mêlent dans un carnet.
+
+Ils ne viennent pas de la base Notion, et ce ne sont pas des images générées :
+`preparer-stickers.ts` accepte désormais, en plus d'un `notion`, un `dessin`
+— un SVG du dépôt, rastérisé à 520 px. Sans `--brut`, les stickers de Notion
+se reprennent **tels quels** plutôt que d'être re-rognés : un second rognage
+leur mangeait un pixel de bord et faisait bouger dix-sept images qui
+n'avaient rien demandé.
+
+Mesure sur le texte de la V3, mots entiers :
+
+| famille | occurrences dans le carnet |
+|---|---|
+| `bateau` (bateau, croisiere, en mer, port, quai, navire) | **31** |
+| `phare` | 2 |
+| `ancre`, `bouee` | 0 |
+
+Et « Journée en mer vers Marseille » porte « en mer » dans son **titre** :
+cette étape-là tire le paquebot en force 2, le lien fort, vérifié titres
+seuls. Les autres le tireront par leur récit, en force 1.
+
+`escale` et `embarquement` restent sans famille. Ils n'ont pas changé de
+camp : ils sont ambigus dans les deux sens, et un paquebot sur une escale
+d'avion serait la même faute à l'envers.

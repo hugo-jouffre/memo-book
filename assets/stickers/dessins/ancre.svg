@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 540">
+  <defs>
+    <path id="a-hampe" d="M210 104 L209 452"/>
+    <path id="a-bras" d="M210 452 Q207 496 162 493 Q94 487 72 398 M210 452 Q213 496 258 493 Q326 487 348 398"/>
+    <path id="a-jas" d="M70 168 Q210 150 350 170"/>
+    <circle id="a-anneau" cx="210" cy="64" r="40"/>
+  </defs>
+  <use href="#a-anneau" fill="none" stroke="#141414" stroke-width="34"/>
+  <use href="#a-anneau" fill="none" stroke="#fff" stroke-width="16"/>
+  <use href="#a-hampe" fill="none" stroke="#141414" stroke-width="34" stroke-linecap="round"/>
+  <use href="#a-bras" fill="none" stroke="#141414" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#a-hampe" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"/>
+  <use href="#a-bras" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#a-jas" fill="none" stroke="#141414" stroke-width="32" stroke-linecap="round"/>
+  <use href="#a-jas" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+  <path d="M96 374 L14 398 L58 474 Q84 430 96 374 Z" fill="#141414"/>
+  <path d="M324 374 L406 398 L362 474 Q336 430 324 374 Z" fill="#141414"/>
+</svg>
