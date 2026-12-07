@@ -7,6 +7,7 @@ import {
   expandMaps,
   renderFramedMapSvg,
   renderMapSvg,
+  requeteOverpass,
   type TransportMode,
   voyageFrame,
 } from "../src/services/mapSvg.js";
@@ -20,6 +21,7 @@ const require = createRequire(import.meta.url);
 const carte = require("../../MemoBook Generator/public/carte.js") as {
   renderMapSvg: (contours: unknown, request: unknown) => string;
   renderCarteCadree: (detail: unknown, request: unknown) => string;
+  requeteOverpass: (vue: [number, number, number, number]) => string;
 };
 const detail = (code: string) =>
   JSON.parse(readFileSync(resolve(import.meta.dirname, `../../assets/maps/detail/${code}.json`), "utf8")) as {
@@ -86,6 +88,91 @@ describe("carte de chapitre de l'atelier", () => {
     // comme avant — une carte dessinée hors chapitre ne change pas d'allure.
     const sansSujet = carte.renderCarteCadree(pays, { cadre, points });
     expect(sansSujet).not.toContain('fill="none" stroke="#19532b"');
+  });
+
+  /**
+   * **Les régions d'un pays** (Hugo, 07/12/2026) : « quand c'est un pays, il
+   * faudrait qu'il y ait au moins les régions ». Elles viennent de
+   * `assets/maps/regions/`, préparées par `build-map-regions.ts`, et ne se
+   * posent que sur une carte de pays — à l'échelle d'une ville, une limite
+   * administrative ne dit rien que les rues ne disent mieux.
+   */
+  it("pose les limites de région sur une carte de pays, jamais sur une carte de ville", () => {
+    const limites = (
+      JSON.parse(
+        readFileSync(resolve(import.meta.dirname, "../../assets/maps/regions/PT.json"), "utf8"),
+      ) as { rings: [number, number][][] }
+    ).rings;
+    expect(limites.length).toBeGreaterThan(1);
+    const pays = { PT: detail("PT") };
+    const points = [{ label: "Lisbonne", lat: 38.72, lon: -9.14 }];
+    const cadre: [number, number, number, number] = [-9.83, 36.54, -6.09, 42.58];
+
+    const compte = (svg: string) => (svg.match(/stroke-opacity="0\.22"/g) ?? []).length;
+    const sans = carte.renderCarteCadree(pays, { cadre, points, regions: ["PT"] });
+    const avec = carte.renderCarteCadree(pays, { cadre, points, regions: ["PT"], limites });
+    expect(compte(sans)).toBe(0);
+    expect(compte(avec)).toBeGreaterThan(5);
+    expect(avec).toBe(renderFramedMapSvg(pays, { cadre, points, regions: ["PT"], limites }));
+
+    // Une carte de ville garde ses rues et laisse les régions dehors.
+    const enVille = carte.renderCarteCadree(pays, {
+      cadre: [-9.17, 38.69, -9.11, 38.75],
+      points,
+      regions: ["PT"],
+      limites,
+      ville: true,
+    });
+    expect(compte(enVille)).toBe(0);
+  });
+
+  /**
+   * **Les petites rues d'une ville** (Hugo, 07/12/2026). Elles ne manquaient
+   * pas au dessin : la requête ne les demandait pas, et `RANGS_ROUTE` les
+   * aurait écartées de toute façon. Mesuré sur Lisbonne, vue de 0,06° : tout
+   * dessiner porte le SVG de 50 à 121 Ko, et le payload est plafonné à
+   * 0,9 Mo — au-delà, l'atelier dégrade la compression des photos. D'où le
+   * seuil de zoom et la longueur minimale.
+   */
+  describe("les rues de desserte (07/12/2026)", () => {
+    it("ne les demande qu'une fois la vue assez serrée", () => {
+      const large = carte.requeteOverpass([-9.5, 38.4, -8.7, 39.0]);
+      const serree = carte.requeteOverpass([-9.16, 38.7, -9.12, 38.74]);
+      expect(large).not.toContain("residential");
+      expect(serree).toContain("residential");
+      expect(serree).toContain("pedestrian");
+      // Les deux moteurs posent la même question à OpenStreetMap.
+      expect(serree).toBe(requeteOverpass([-9.16, 38.7, -9.12, 38.74]));
+    });
+
+    it("laisse de côté celles qui seraient plus courtes que trois millimètres", () => {
+      const pays = { PT: detail("PT") };
+      const points = [{ label: "Lisbonne", lat: 38.72, lon: -9.14 }];
+      const cadre: [number, number, number, number] = [-9.17, 38.69, -9.11, 38.75];
+      // Deux rues de desserte au même endroit : une longue, une minuscule.
+      const rue = (lon2: number) => ({ rang: 4, trace: [[-9.14, 38.72], [lon2, 38.72]] as [number, number][] });
+      const avec = (routes: unknown[]) =>
+        carte.renderCarteCadree(pays, {
+          cadre,
+          points,
+          regions: ["PT"],
+          ville: true,
+          rues: { routes, coursDEau: [], plansDEau: [] },
+        });
+      const longue = avec([rue(-9.125)]);
+      const courte = avec([rue(-9.1398)]);
+      expect(longue).toContain('stroke-opacity="0.16"');
+      expect(courte).not.toContain('stroke-opacity="0.16"');
+      expect(longue).toBe(
+        renderFramedMapSvg(pays, {
+          cadre,
+          points,
+          regions: ["PT"],
+          ville: true,
+          rues: { routes: [rue(-9.125)], coursDEau: [], plansDEau: [] },
+        }),
+      );
+    });
   });
 
   it("donne son trait à chaque moyen de transport", () => {

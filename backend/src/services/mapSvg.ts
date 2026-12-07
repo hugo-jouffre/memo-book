@@ -146,9 +146,17 @@ function project(frame: Frame, lon: number, lat: number): [number, number] {
 // ---------------------------------------------------------------------------
 
 const OUTLINE = "#19532b"; // Forest Green, palette MemoBook
-const FILL = "rgba(25, 83, 43, 0.05)";
+const FILL = "rgba(25, 83, 43, 0.05)"; // à peine posé, pour donner du corps
 /** Le trait d'un pays voisin : présent pour situer, jamais au premier plan. */
-const OPACITE_VOISIN = 0.4; // à peine posé, pour donner du corps
+const OPACITE_VOISIN = 0.4;
+/** Le trait d'une limite de région : le plus discret de la carte. */
+const OPACITE_REGION = 0.22;
+/**
+ * Un trait de région se simplifie bien plus fort que la côte (0,45 pt) :
+ * il porte la structure du pays, et il est seul à peser douze fois dans
+ * un carnet — le payload est plafonné à 0,9 Mo.
+ */
+const SIMPLIFICATION_REGION = 2;
 const PIN = "#f86015"; // Carrot
 /** Un halo couleur papier sous les noms : le trajet pointillé passe dessous sans les barrer. */
 const HALO = 'stroke="#fbf8f4" stroke-width="2.2" stroke-opacity="0.9" stroke-linejoin="round" paint-order="stroke"';
@@ -615,14 +623,36 @@ export interface Rues {
 
 export const MENTION_OSM = "© les contributeurs d’OpenStreetMap";
 
-const RANGS_ROUTE: Record<string, number> = { motorway: 0, trunk: 0, primary: 1, secondary: 2, tertiary: 3 };
+const RANGS_ROUTE: Record<string, number> = {
+  motorway: 0,
+  trunk: 0,
+  primary: 1,
+  secondary: 2,
+  tertiary: 3,
+  residential: 4,
+  unclassified: 4,
+  living_street: 4,
+  pedestrian: 4,
+};
 /** Épaisseur et opacité des routes, par rang : sous le trajet (0,9 pt, orange), jamais par-dessus. */
 const STYLE_ROUTE: [number, number][] = [
   [1.1, 0.45],
   [0.9, 0.38],
   [0.6, 0.3],
   [0.45, 0.25],
+  [0.3, 0.16],
 ];
+/** Une rue de desserte est une texture : elle se simplifie plus fort qu'un axe. */
+const SIMPLIFICATION_RUE = [0.3, 0.3, 0.3, 0.5, 1.2];
+/**
+ * La plus courte rue de desserte que la carte dessine, en points. Mesuré sur
+ * Lisbonne, vue de 0,06° : tout dessiner porte le SVG de 50 à 121 Ko, ≥ 4 pt à
+ * 71, ≥ 6 pt à 61. Or le payload est plafonné à 0,9 Mo et l'atelier dégrade la
+ * compression des photos pour y tenir : un kilo-octet de carte se paie en
+ * qualité d'image. À 6 pt — 3 mm sur la page — la trame de la ville est là, et
+ * ce qui disparaît ne se voyait pas.
+ */
+const LONGUEUR_MIN_RUE = 6;
 /** La couleur du papier : l'eau d'une ville s'y découpe comme la mer sur les autres cartes. */
 const PAPIER = "#fbf8f4";
 
@@ -668,7 +698,10 @@ export function requeteOverpass(vue: Cadre): string {
   const etendue = Math.max(e - o, n - s);
   const types = ["motorway", "trunk", "primary"];
   if (etendue <= 0.15) types.push("secondary");
-  if (etendue <= 0.06) types.push("tertiary");
+  // Les rues de desserte ne manquaient pas au dessin : elles n'étaient pas
+  // demandées (Hugo, 07/12/2026). Elles triplent le nombre de chemins, d'où le
+  // seuil de zoom et `LONGUEUR_MIN_RUE`.
+  if (etendue <= 0.06) types.push("tertiary", "residential", "unclassified", "living_street", "pedestrian");
   const bbox = [s, o, n, e].map((v) => v.toFixed(2)).join(",");
   return (
     `[out:json][timeout:50][bbox:${bbox}];` +
@@ -744,11 +777,13 @@ const rueVide = (rues: Rues | null | undefined): boolean =>
  */
 function ruesSvg(rues: Rues, frame: Frame, ptParKm: number): string {
   const r = (v: number): number => Math.round(v * 10) / 10;
-  const projeter = (trace: [number, number][]): [number, number][] =>
+  const projeter = (trace: [number, number][], tolerance = 0.3): [number, number][] =>
     simplifier(
       trace.map(([lon, lat]) => project(frame, lon, lat)),
-      0.3,
+      tolerance,
     );
+  const longueurDe = (p: [number, number][]): number =>
+    p.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - p[i - 1]![0], q[1] - p[i - 1]![1]) : 0), 0);
   const chemin = (pts: [number, number][]): string => pts.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join("");
   const borne = (v: number, min: number, max: number): number => r(Math.min(max, Math.max(min, v)));
   let svg = "";
@@ -776,8 +811,8 @@ function ruesSvg(rues: Rues, frame: Frame, ptParKm: number): string {
   for (let rang = STYLE_ROUTE.length - 1; rang >= 0; rang -= 1) {
     const d = rues.routes
       .filter((route) => route.rang === rang)
-      .map((route) => projeter(route.trace))
-      .filter((p) => p.length > 1)
+      .map((route) => projeter(route.trace, SIMPLIFICATION_RUE[rang] ?? 0.3))
+      .filter((p) => p.length > 1 && (rang < 4 || longueurDe(p) >= LONGUEUR_MIN_RUE))
       .map(chemin)
       .join("");
     if (!d) continue;
@@ -796,6 +831,12 @@ export interface FramedMapRequest {
    * seul est rempli, les autres ne gardent qu'un trait léger.
    */
   regions?: string[];
+  /**
+   * Les limites des régions du pays du chapitre
+   * (`assets/maps/regions/<ISO2>.json`), dessinées en trait de fond sur une
+   * carte de pays. Jamais sur une carte de ville.
+   */
+  limites?: [number, number][][] | null;
   points?: MapPoint[];
   widthPt?: number;
   heightPt?: number;
@@ -822,6 +863,7 @@ export interface FramedMapRequest {
 export function renderFramedMapSvg(detail: Record<string, DetailCountry>, request: FramedMapRequest): string {
   const { cadre, points = [], widthPt = 200, heightPt = 260, ville = false, titre = "", rues = null } = request;
   const paysDuChapitre = String(request.regions?.[0] ?? "").toUpperCase();
+  const limites = request.limites ?? null;
   const padding = 10;
   const frame = cadreElargi(cadre, widthPt, heightPt, padding);
   const { minX, maxX, minY, maxY, scale } = frame;
@@ -860,6 +902,30 @@ export function renderFramedMapSvg(detail: Record<string, DetailCountry>, reques
         `<path d="${smoothPath(pts)}" fill="${voisin ? "none" : FILL}" stroke="${OUTLINE}" ` +
         `stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" ` +
         `stroke-opacity="${voisin ? OPACITE_VOISIN : 1}" stroke-dasharray="3.2 2.6"/>`;
+    }
+  }
+
+
+  // **Les régions du pays du chapitre** (Hugo, 07/12/2026) : « quand c'est
+  // un pays, il faudrait qu'il y ait au moins les régions ». Un trait de
+  // fond, sous tout le reste, et seulement sur une carte de pays : à
+  // l'échelle d'une ville, une limite administrative ne dit rien que les
+  // rues ne disent mieux.
+  if (limites && !ville) {
+    for (const ring of limites) {
+      if (!seCroisent(boiteDe(ring), vue)) continue;
+      const pts = simplifier(
+        couper(
+          ring.map(([lon, lat]) => project(frame, lon, lat)),
+          [-12, -12, widthPt + 12, heightPt + 12],
+        ),
+        SIMPLIFICATION_REGION,
+      );
+      if (pts.length < 3) continue;
+      paths +=
+        `<path d="${smoothPath(pts)}" fill="none" stroke="${OUTLINE}" ` +
+        `stroke-width="0.45" stroke-opacity="${OPACITE_REGION}" ` +
+        `stroke-linejoin="round" stroke-linecap="round"/>`;
     }
   }
 
