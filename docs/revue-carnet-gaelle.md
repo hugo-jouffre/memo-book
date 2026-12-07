@@ -1264,3 +1264,44 @@ poids du SVG décident du seuil de zoom, et le payload est plafonné.
 L'instance publique d'Overpass répond 502 « at capacity » depuis le début de
 l'après-midi, et le miroir kumi sert une page de blocage aux clients non
 navigateurs. À reprendre dès qu'elle répond.
+
+### Les petites rues, reprises (07/12/2026, le soir)
+
+Overpass a fini par répondre. Deux choses manquaient, pas une :
+
+1. **la requête** ne demandait que `motorway`, `trunk`, `primary`, puis
+   `secondary` sous 0,15° et `tertiary` sous 0,06° ;
+2. **`RANGS_ROUTE`** n'avait que ces cinq valeurs : même arrivée, une rue de
+   desserte aurait été jetée au tri.
+
+Vérifié en passant une réponse avec `residential` dans le pipeline sans
+toucher à la table : SVG identique au kilo-octet près, 2 019 routes dans les
+deux cas.
+
+#### Le coût, et pourquoi il compte
+
+Sur Lisbonne, vue de 0,06°, la réponse d'Overpass passe de 2 431 à 5 762 Ko
+et le nombre de chemins de 2 112 à 5 143. Le SVG rendu passait de **50,3 à
+121 Ko**.
+
+Ce n'est pas un détail de poids : `PLAFOND_STANDARD` vaut 0,9 Mo parce que
+l'endpoint standard d'APITemplate coupe à 1 Mo, et `preparerEnvoi` **descend
+les paliers de compression des photos** jusqu'à tenir dessous. Un kilo-octet
+de carte se paie donc en qualité d'image — exactement ce à quoi Gaëlle tient.
+
+#### Ce qui a marché, et ce qui n'a pas marché
+
+| levier | SVG |
+|---|---|
+| tout dessiner | 121 Ko |
+| + simplifier les rues à 1,2 pt | 120,8 Ko — **inutile** |
+| + écarter les rues de moins de 4 pt | 71,1 Ko |
+| + écarter celles de moins de **6 pt** | **61,2 Ko** |
+
+Simplifier ne sert à rien : le coût, ce sont les 3 000 chemins de plus, pas
+leurs points. Ce qui paie, c'est de ne pas dessiner ce qui ne se voit pas.
+6 pt font 3 mm sur la page, à 0,3 pt d'épaisseur et 16 % d'opacité.
+
+Les rues piétonnes, ajoutées ensuite, ne coûtent que 1,2 Ko de plus une fois
+ce filtre posé — et la rue Augusta, que le récit de Gaëlle nomme, en est une.
+Total : **50,3 → 62,4 Ko** par carte de ville.
