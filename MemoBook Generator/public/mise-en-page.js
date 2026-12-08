@@ -632,6 +632,30 @@
   }
 
   /**
+   * Le cadre d'un chemin : la boîte de ses points, élargie de la même marge
+   * que `cadreDuVoyage`, mais **sans se brider à un pays**. Une carte de
+   * chapitre montre le trajet réellement parcouru (Hugo, 08/12/2026), et une
+   * croisière change de pays tous les deux jours.
+   */
+  function cadreDuChemin(points, minimum = CADRE_MIN_DEGRES) {
+    if (!points.length) return null;
+    let o = Math.min(...points.map((l) => l.lon));
+    let e = Math.max(...points.map((l) => l.lon));
+    let s = Math.min(...points.map((l) => l.lat));
+    let n = Math.max(...points.map((l) => l.lat));
+    const cosLat = Math.max(0.2, Math.cos((((s + n) / 2) * Math.PI) / 180));
+    const elargir = (a, b, min) => {
+      const c = (a + b) / 2;
+      const demi = Math.max(((b - a) * (1 + 2 * MARGE_CADRE)) / 2, min / 2);
+      return [c - demi, c + demi];
+    };
+    [s, n] = elargir(s, n, minimum);
+    [o, e] = elargir(o, e, minimum / cosLat);
+    const arrondi = (v) => Math.round(v * 1000) / 1000;
+    return [arrondi(o), arrondi(s), arrondi(e), arrondi(n)];
+  }
+
+  /**
    * Un séjour en un seul lieu — une ville, une île : tous les lieux du voyage
    * dans le pays tiennent dans ~30 km. Sa première carte montre le pays et y
    * situe la ville ; les suivantes zooment sur la ville et y tracent les
@@ -643,9 +667,15 @@
   /** Lieux nouveaux nommés sur une carte de ville : au-delà, les noms se chevauchent. */
   const MAX_NOUVEAUX_VILLE = 3;
 
-  function sejourUnique(lieux, pays) {
+  function sejourUnique(lieux, pays, principaux = null) {
     const dans = lieux.filter((l) => l.pays === pays);
     if (!dans.length) return false;
+    // **Une escale n'est pas un séjour** (Hugo, 08/12/2026). La règle ne
+    // regardait que la géographie : un seul arrêt dans un pays tient
+    // forcément dans trente kilomètres, et toute escale de croisière passait
+    // donc pour un séjour — carte du pays, jamais le trajet. Il faut y rester
+    // au moins deux étapes.
+    if (principaux && principaux.filter((l) => l.pays === pays).length < 2) return false;
     const lats = dans.map((l) => l.lat);
     const lons = dans.map((l) => l.lon);
     const cosLat = Math.max(0.2, Math.cos((((Math.min(...lats) + Math.max(...lats)) / 2) * Math.PI) / 180));
@@ -688,18 +718,28 @@
     ];
   }
 
-  /** Tous les cadres dont les cartes du carnet auront besoin : de quoi charger les bons contours. */
+  /** Le lieu principal de chaque étape, dans l'ordre : l'itinéraire du voyage. */
+  function lieuxDEtape(etapes, contours) {
+    return etapes.map((e) => lieuSitue(e.analyse, contours)).filter(Boolean);
+  }
+
+  /**
+   * Tous les cadres dont les cartes du carnet auront besoin : de quoi charger
+   * les bons contours. Depuis que les cartes de chapitre suivent le trajet
+   * réel, leur cadre peut déborder de son pays — d'où le cadre du voyage
+   * entier, qui les couvre tous.
+   */
   function cadresDesCartes(etapes, contours) {
     const lieux = lieuxDuVoyage(etapes, contours);
-    return [...new Set(lieux.map((l) => l.pays))]
+    return [cadreDuChemin(lieux)].concat([...new Set(lieux.map((l) => l.pays))]
       .flatMap((pays) =>
-        sejourUnique(lieux, pays)
+        sejourUnique(lieux, pays, lieuxDEtape(etapes, contours))
           ? [
               cadreDuPays(pays, contours, lieux.find((l) => l.pays === pays)),
               cadreDuVoyage(lieux, pays, contours, CADRE_MIN_VILLE),
             ]
           : [cadreDuVoyage(lieux, pays, contours)],
-      )
+      ))
       .filter(Boolean);
   }
 
@@ -712,7 +752,7 @@
   function cadresDesVilles(etapes, contours) {
     const lieux = lieuxDuVoyage(etapes, contours);
     return [...new Set(lieux.map((l) => l.pays))]
-      .filter((pays) => sejourUnique(lieux, pays))
+      .filter((pays) => sejourUnique(lieux, pays, lieuxDEtape(etapes, contours)))
       .map((pays) => cadreDuVoyage(lieux, pays, contours, CADRE_MIN_VILLE))
       .filter(Boolean);
   }
@@ -2644,7 +2684,13 @@
     } = options;
     const plans = [];
     const chapitresPasses = [];
+    // Les lieux d'étape, dans l'ordre du voyage — la matière du trajet que
+    // trace une carte de chapitre. `chapitresPasses` ne retient que les
+    // étapes qui ouvrent un chapitre : s'en servir pour le trajet ferait
+    // sauter les autres.
+    const itineraireDuVoyage = [];
     const lieux = lieuxDuVoyage(etapes, contours);
+    const principaux = lieuxDEtape(etapes, contours);
     let lieuPrecedent = null;
     // Séjour en un seul lieu : pays dont la carte du pays est déjà passée,
     // lieux déjà nommés, et le parcours en ville, dans l'ordre.
@@ -2718,8 +2764,9 @@
       // ailleurs dans la ville : sa carte trace ses déplacements.
       const situeBrut = lieuSitue(etape.analyse, contours);
       const situe = situeBrut && { ...situeBrut, mode: modeArrivee(etape.analyse, situeBrut.nom) };
+      if (situe) itineraireDuVoyage.push(situe);
       const cleLieu = normaliser(situe?.nom || etape.lieu);
-      const sejour = Boolean(situe && sejourUnique(lieux, situe.pays));
+      const sejour = Boolean(situe && sejourUnique(lieux, situe.pays, principaux));
       let nouveauLieu = index === 0 || (cleLieu && cleLieu !== lieuPrecedent);
       if (cleLieu) lieuPrecedent = cleLieu;
       // Les lieux de l'étape pas encore passés, dans l'ordre du récit — sauf
@@ -2820,13 +2867,27 @@
             titre: titreDuSejour.get(situe.pays) || "",
           };
         } else {
-          const passes = chapitresPasses
-            .filter((c) => c.pays === situe.pays && normaliser(c.nom) !== cleLieu)
+          // **Le trajet réel, pays confondus** (Hugo, 08/12/2026). La carte ne
+          // retenait que les étapes précédentes du même pays et les reliait
+          // entre elles : sur la V3, Barcelone était reliée à Cadix en droite
+          // ligne à travers l'Espagne, alors que le bateau était passé par
+          // Gibraltar et Lisbonne. Tant que la carte raisonne par pays, elle
+          // invente des jambes. Elle suit donc l'itinéraire, et se cadre sur
+          // lui — c'est pour ça que les voisins gardent un trait (voir
+          // `renderCarteCadree`).
+          const passes = itineraireDuVoyage
+            .slice(0, -1)
+            .filter((c) => normaliser(c.nom) !== cleLieu)
             .slice(-(MAX_POINTS_CARTE - 1));
           requete = {
             regions: [situe.pays],
-            // Cadrée sur ce que le voyage parcourt dans le pays, pas sur le pays entier.
-            cadre: cadreDuVoyage(lieux, situe.pays, contours),
+            // Les lieux que l'étape nomme entrent dans le cadre, sinon une
+            // escale isolée se cadre sur son seul point.
+            cadre: cadreDuChemin([
+              ...passes,
+              situe,
+              ...(etape.analyse?.lieux || []).map((l) => lieuSitue({ lieu: l }, contours)).filter(Boolean),
+            ]),
             points: [
               ...passes.map((c) => ({ label: c.nom, lat: c.lat, lon: c.lon, secondaire: true, mode: c.mode })),
               { label: situe.nom || etape.lieu, lat: situe.lat, lon: situe.lon, mode: situe.mode },
@@ -3054,6 +3115,7 @@
     cadreDuVoyage,
     cadreDuPays,
     cadresDesCartes,
+    cadreDuChemin,
     paysDesCartes,
     cadresDesVilles,
     sejourUnique,

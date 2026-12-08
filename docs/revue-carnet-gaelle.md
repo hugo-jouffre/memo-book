@@ -1305,3 +1305,51 @@ leurs points. Ce qui paie, c'est de ne pas dessiner ce qui ne se voit pas.
 Les rues piétonnes, ajoutées ensuite, ne coûtent que 1,2 Ko de plus une fois
 ce filtre posé — et la rue Augusta, que le récit de Gaëlle nomme, en est une.
 Total : **50,3 → 62,4 Ko** par carte de ville.
+
+## La carte de chapitre suit le trajet réel (08/12/2026)
+
+Hugo : « le style de carte où l'erreur est apparue, on veut le modifier… ce que
+je veux que tu corriges, c'est la carte de manière générale ». La jambe
+Barcelone → Cadix n'était pas la cause, c'en était la conséquence.
+
+### Ce que la carte faisait
+
+Chaque carte de chapitre était **une carte du pays**. Elle ne retenait que les
+étapes précédentes situées dans ce pays et les reliait dans l'ordre. Sur la
+V3, la page de Cadix traçait donc un trait de Barcelone à Cadix en diagonale à
+travers l'Espagne — un trajet qui n'a jamais eu lieu, le bateau étant passé par
+Gibraltar et Lisbonne entre les deux. Tant que la carte raisonne par pays, elle
+invente des jambes.
+
+Deuxième défaut, plus discret et plus grave : `sejourUnique` ne regardait que
+la géographie. Une escale unique dans un pays tient forcément dans trente
+kilomètres, donc **toute escale de croisière passait pour un séjour** et
+recevait une carte du pays. Sur une croisière, presque aucune carte ne montrait
+le voyage.
+
+### Ce qu'elle fait
+
+- Le trajet suit l'**itinéraire réel**, pays confondus, tiré des lieux
+  d'étape dans l'ordre (`itineraireDuVoyage`) et non des seuls chapitres du
+  pays courant.
+- Le cadre suit ce chemin (`cadreDuChemin`), sans se brider au pays, plus les
+  lieux que le récit de l'étape nomme — sinon une escale isolée se cadrerait
+  sur son seul point.
+- **Une escale n'est pas un séjour** : il faut au moins deux étapes dans un
+  pays. Un city trip garde ses cartes de ville, une croisière récupère son
+  trajet.
+- Les contours se chargent sur le cadre du voyage entier, qui couvre tous les
+  cadres de chapitre désormais mobiles.
+
+Le cadre n'est donc plus figé d'un chapitre à l'autre : il s'élargit à mesure
+que le voyage avance. C'est le prix du choix, et il était assumé.
+
+### Ce qui reste
+
+- **Les traits coupent toujours les terres.** Barcelone → Lisbonne traverse
+  l'Espagne en ligne droite. C'est le morceau coûteux (B5), le dernier gros.
+- **Gibraltar n'existe pas dans `assets/maps/countries.json`** — Natural Earth
+  110 m ne le porte pas, alors que `detail/GI.json` existe. Son étape ne peut
+  donc pas être située : elle n'ouvre pas de chapitre et disparaît du trajet.
+  Un trou de données, pas de code.
+- Pas d'icône à mi-chemin (B4).
