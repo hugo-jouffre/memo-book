@@ -873,19 +873,22 @@ describe("mise en page de l'atelier", () => {
       const requetes: { points: { label: string }[]; ville?: boolean }[] = [];
       M.composerJours(
         [
+          escale("Marseille", "FR", 43.3, 5.37),
           escale("Barcelone", "ES", 41.39, 2.17),
           escale("Lisbonne", "PT", 38.72, -9.14),
           escale("Cadix", "ES", 36.53, -6.29),
         ],
         { contours, dessinerCarte: (r: { points: { label: string }[] }) => (requetes.push(r), "data:image/svg+xml;base64,") },
       );
-      expect(requetes).toHaveLength(3);
+      expect(requetes).toHaveLength(4);
       const noms = (n: number) => requetes[n]!.points.map((p) => p.label);
       // Lisbonne est une escale unique au Portugal : elle a droit au trajet,
       // pas à une carte du pays.
-      expect(noms(1)).toEqual(["Barcelone", "Lisbonne"]);
-      // Et Cadix passe par Lisbonne, au lieu de sauter depuis Barcelone.
-      expect(noms(2)).toEqual(["Barcelone", "Lisbonne", "Cadix"]);
+      expect(noms(2)).toEqual(["Marseille", "Barcelone", "Lisbonne"]);
+      // Cadix passe par Lisbonne au lieu de sauter depuis Barcelone — et le
+      // trajet ne remonte que trois étapes, sinon le détour en mer force la
+      // carte à dézoomer jusqu'à toute la Méditerranée.
+      expect(noms(3)).toEqual(["Barcelone", "Lisbonne", "Cadix"]);
       expect(requetes.some((r) => r.ville)).toBe(false);
     });
 

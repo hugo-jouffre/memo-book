@@ -1381,13 +1381,24 @@ même jambe revenant sur chaque carte qui la porte.
 
 ### Ce que ça coûte, et qui reste à trancher
 
-Le cadre doit contenir le détour, donc **la carte dézoome**. Sur la page de
-Cadix, le trajet est juste mais la destination devient petite. Trois sorties
-possibles, aucune gratuite :
+Le cadre doit contenir le détour, donc **la carte dézoomait**. Sur la page de
+Cadix, le trajet était juste mais la destination minuscule. Trois sorties
+possibles — laisser la route sortir du cadre, montrer moins d'étapes passées,
+ou accepter le dézoom. Hugo a tranché pour la deuxième (08/12/2026).
 
-1. laisser la route sortir du cadre — le fondu des bords la mange
-   proprement, mais une route qui sort et revient se lit mal ;
-2. montrer moins d'étapes passées (`MAX_POINTS_CARTE`, 6 aujourd'hui) ;
-3. accepter le dézoom.
+### Trois étapes, et pas quatre
 
-À décider sur pièce, pas dans l'abstrait.
+Rendu sur la page de Cadix à trois, quatre et six :
+
+| étapes | ce que montre la carte |
+|---|---|
+| **3** | Barcelone → Lisbonne → Cadix. L'Espagne remplit le cadre, Cadix se lit. |
+| 4 | Savone entre dans le trajet — elle est en Italie, le cadre saute à toute la Méditerranée occidentale. |
+| 6 | Toute la croisière depuis Marseille. Cadix n'est plus qu'un point. |
+
+Trois, donc : l'étape et les deux escales d'avant. Le saut de qualité est
+entre trois et quatre, pas ailleurs, et il tient à la géographie — une escale
+lointaine suffit à faire exploser le cadre.
+
+Les cartes de ville gardent leur propre compte (`MAX_POINTS_CARTE`, six) :
+elles suivent une promenade, pas une traversée.

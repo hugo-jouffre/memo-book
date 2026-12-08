@@ -543,6 +543,18 @@
 
   /** Six points au plus sur une carte (LAYOUT_KB § « Les cartes »). */
   const MAX_POINTS_CARTE = 6;
+  /**
+   * Les étapes que le trajet d'une carte de chapitre remonte, celle-ci
+   * comprise. Depuis que la route en mer contourne les terres, le cadre doit
+   * contenir le détour : à six étapes, la page de Cadix montrait toute la
+   * croisière depuis Marseille et la ville d'arrivée n'était plus qu'un point
+   * (Hugo, 08/12/2026). Trois : l'étape et les deux escales d'avant. Rendu
+   * à 3, 4 et 6 sur la page de Cadix — à quatre, Savone est déjà en Italie et
+   * le cadre saute à toute la Méditerranée occidentale. Les cartes de ville
+   * gardent leur propre compte (`MAX_POINTS_CARTE`) : elles suivent une
+   * promenade, pas une traversée.
+   */
+  const MAX_ETAPES_TRAJET = 3;
 
   const normaliser = (t) =>
     String(t || "")
@@ -3070,7 +3082,7 @@
           const passes = itineraireDuVoyage
             .slice(0, -1)
             .filter((c) => normaliser(c.nom) !== cleLieu)
-            .slice(-(MAX_POINTS_CARTE - 1));
+            .slice(-(MAX_ETAPES_TRAJET - 1));
           // Chaque jambe en mer reçoit ses points de passage : le trait
           // contourne les terres au lieu de les traverser.
           const chemin = [...passes, situe];
