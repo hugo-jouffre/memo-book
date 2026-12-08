@@ -718,6 +718,180 @@
     ];
   }
 
+
+  /* ------------------------------------------------------- route maritime ---
+   * **Un trajet en mer ne traverse pas les terres** (Hugo, 08/12/2026) :
+   * « l'arc ne doit jamais passer à l'intérieur des frontières terrestres ».
+   * Barcelone → Cadix traçait une droite de 1 000 km au travers de l'Espagne.
+   *
+   * La route se cherche en degrés, avant tout cadrage : le détour décide du
+   * cadre, pas l'inverse. Les terres sont peintes dans une grille par
+   * balayage de lignes, puis un A* à huit voisins cherche la mer, et le
+   * chemin est simplifié. Éprouvé sur les quatre jambes de la croisière de
+   * Gaëlle, Gibraltar compris.
+   */
+  /** Le pas de la grille, en degrés : ~5,5 km, le détroit de Gibraltar en fait 14. */
+  const PAS_MER = 0.05;
+  /**
+   * La marge autour des deux ports. Il faut qu'elle contienne le détour :
+   * Barcelone → Lisbonne passe par Gibraltar, 2,5° au sud des deux ports, et
+   * ne trouvait aucune route sous 4°.
+   */
+  const MARGE_MER = 4;
+  /** Peint les anneaux de terre dans une grille booléenne, par balayage. */
+  function peindreTerres(anneaux, boite, pas) {
+    const [o, s, e, n] = boite;
+    const L = Math.ceil((e - o) / pas);
+    const H = Math.ceil((n - s) / pas);
+    const terre = new Uint8Array(L * H);
+    for (const ring of anneaux) {
+      for (let j = 0; j < H; j += 1) {
+        const y = s + (j + 0.5) * pas;
+        const x = [];
+        for (let i = 0; i < ring.length; i += 1) {
+          const [x1, y1] = ring[i];
+          const [x2, y2] = ring[(i + 1) % ring.length];
+          if (y1 === y2) continue;
+          if (y >= Math.min(y1, y2) && y < Math.max(y1, y2)) {
+            x.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
+          }
+        }
+        x.sort((a, b) => a - b);
+        for (let k = 0; k + 1 < x.length; k += 2) {
+          const d = Math.max(0, Math.floor((x[k] - o) / pas));
+          const f = Math.min(L - 1, Math.ceil((x[k + 1] - o) / pas));
+          for (let i = d; i <= f; i += 1) terre[j * L + i] = 1;
+        }
+      }
+    }
+    return { terre, L, H, o, s, pas };
+  }
+
+  /** A* à huit voisins sur les cases de mer. */
+  function router(g, depart, arrivee) {
+    const { terre, L, H } = g;
+    const idx = (i, j) => j * L + i;
+    const cle = (i, j) => j * L + i;
+    const dist = new Float64Array(L * H).fill(Infinity);
+    const vient = new Int32Array(L * H).fill(-1);
+    const vu = new Uint8Array(L * H);
+    const h = (i, j) => Math.hypot(i - arrivee[0], j - arrivee[1]);
+    const file = [[h(...depart), cle(...depart)]];
+    dist[cle(...depart)] = 0;
+    const but = cle(...arrivee);
+    while (file.length) {
+      file.sort((a, b) => a[0] - b[0]);
+      const [, c] = file.shift();
+      if (vu[c]) continue;
+      vu[c] = 1;
+      if (c === but) break;
+      const i = c % L;
+      const j = (c - i) / L;
+      for (let di = -1; di <= 1; di += 1)
+        for (let dj = -1; dj <= 1; dj += 1) {
+          if (!di && !dj) continue;
+          const a = i + di;
+          const b = j + dj;
+          if (a < 0 || b < 0 || a >= L || b >= H) continue;
+          const v = idx(a, b);
+          if (terre[v] && v !== but) continue;
+          const d = dist[c] + Math.hypot(di, dj);
+          if (d < dist[v]) {
+            dist[v] = d;
+            vient[v] = c;
+            file.push([d + h(a, b), v]);
+          }
+        }
+    }
+    if (!Number.isFinite(dist[but])) return null;
+    const chemin = [];
+    for (let c = but; c !== -1; c = vient[c]) chemin.push([c % L, (c - (c % L)) / L]);
+    return chemin.reverse();
+  }
+
+  const distanceAuSegmentMer = (p, a, b) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  };
+
+  function simplifierChemin(points, tol) {
+    if (points.length < 3) return points;
+    const garder = new Uint8Array(points.length);
+    garder[0] = garder[points.length - 1] = 1;
+    const pile = [[0, points.length - 1]];
+    while (pile.length) {
+      const [a, b] = pile.pop();
+      let max = 0;
+      let k = -1;
+      for (let i = a + 1; i < b; i += 1) {
+        const d = distanceAuSegmentMer(points[i], points[a], points[b]);
+        if (d > max) {
+          max = d;
+          k = i;
+        }
+      }
+      if (max > tol && k > 0) {
+        garder[k] = 1;
+        pile.push([a, k], [k, b]);
+      }
+    }
+    return points.filter((_, i) => garder[i]);
+  }
+
+  /** La route maritime entre deux points, ou null si la grille ne passe pas. */
+  function routeMaritime(a, b, anneaux, pas = 0.1, marge = 2) {
+    const boite = [
+      Math.min(a[0], b[0]) - marge,
+      Math.min(a[1], b[1]) - marge,
+      Math.max(a[0], b[0]) + marge,
+      Math.max(a[1], b[1]) + marge,
+    ];
+    const dans = anneaux.filter((r) => {
+      const lons = r.map((p) => p[0]);
+      const lats = r.map((p) => p[1]);
+      return Math.max(...lons) >= boite[0] && Math.min(...lons) <= boite[2] && Math.max(...lats) >= boite[1] && Math.min(...lats) <= boite[3];
+    });
+    const g = peindreTerres(dans, boite, pas);
+    const vers = (p) => [
+      Math.max(0, Math.min(g.L - 1, Math.round((p[0] - g.o) / pas))),
+      Math.max(0, Math.min(g.H - 1, Math.round((p[1] - g.s) / pas))),
+    ];
+    // **Un port est enclavé dans la grille.** À 11 km de résolution, sa case et
+    // ses voisines sont peintes en terre : il faut le raccrocher à la mer la
+    // plus proche, et relier le port à ce point par un trait droit.
+    const auLarge = (p) => {
+      const [i0, j0] = vers(p);
+      if (!g.terre[j0 * g.L + i0]) return [i0, j0];
+      for (let r = 1; r <= 12; r += 1) {
+        let meilleur = null;
+        for (let di = -r; di <= r; di += 1)
+          for (let dj = -r; dj <= r; dj += 1) {
+            if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+            const i = i0 + di;
+            const j = j0 + dj;
+            if (i < 0 || j < 0 || i >= g.L || j >= g.H) continue;
+            if (g.terre[j * g.L + i]) continue;
+            const d2 = di * di + dj * dj;
+            if (!meilleur || d2 < meilleur[2]) meilleur = [i, j, d2];
+          }
+        if (meilleur) return [meilleur[0], meilleur[1]];
+      }
+      return null;
+    };
+    const d = auLarge(a);
+    const f = auLarge(b);
+    if (!d || !f) return null;
+    const brut = router(g, d, f);
+    if (!brut) return null;
+    const geo = brut.map(([i, j]) => [g.o + (i + 0.5) * pas, g.s + (j + 0.5) * pas]);
+    geo[0] = a;
+    geo[geo.length - 1] = b;
+    return { chemin: simplifierChemin(geo, pas * 1.2), cases: brut.length, mer: g.terre.filter((v) => !v).length, total: g.L * g.H };
+  }
+
   /** Le lieu principal de chaque étape, dans l'ordre : l'itinéraire du voyage. */
   function lieuxDEtape(etapes, contours) {
     return etapes.map((e) => lieuSitue(e.analyse, contours)).filter(Boolean);
@@ -2691,6 +2865,24 @@
     const itineraireDuVoyage = [];
     const lieux = lieuxDuVoyage(etapes, contours);
     const principaux = lieuxDEtape(etapes, contours);
+    // Les terres, une fois pour tout le carnet, et les routes déjà cherchées :
+    // la même jambe revient sur chaque carte de chapitre qui la porte.
+    const terres = Object.values(contours || {}).flatMap((p) => p?.rings || []);
+    const routesEnMer = new Map();
+    const viaDe = (de, vers) => {
+      if (!de || vers.mode !== "bateau" || !terres.length) return null;
+      const cle = `${de.lon},${de.lat}>${vers.lon},${vers.lat}`;
+      if (!routesEnMer.has(cle)) {
+        let route = null;
+        try {
+          route = routeMaritime([de.lon, de.lat], [vers.lon, vers.lat], terres, PAS_MER, MARGE_MER);
+        } catch {
+          route = null;
+        }
+        routesEnMer.set(cle, route && route.chemin.length > 2 ? route.chemin.slice(1, -1) : null);
+      }
+      return routesEnMer.get(cle);
+    };
     let lieuPrecedent = null;
     // Séjour en un seul lieu : pays dont la carte du pays est déjà passée,
     // lieux déjà nommés, et le parcours en ville, dans l'ordre.
@@ -2879,6 +3071,10 @@
             .slice(0, -1)
             .filter((c) => normaliser(c.nom) !== cleLieu)
             .slice(-(MAX_POINTS_CARTE - 1));
+          // Chaque jambe en mer reçoit ses points de passage : le trait
+          // contourne les terres au lieu de les traverser.
+          const chemin = [...passes, situe];
+          const viaParRang = chemin.map((c, i) => viaDe(chemin[i - 1], c));
           requete = {
             regions: [situe.pays],
             // Les lieux que l'étape nomme entrent dans le cadre, sinon une
@@ -2886,12 +3082,19 @@
             cadre: cadreDuChemin([
               ...passes,
               situe,
+              // Le détour en mer décide du cadre : sans lui, la route autour
+              // de l'Ibérie sortirait de la carte.
+              ...viaParRang.flatMap((v) => (v || []).map(([lon, lat]) => ({ lon, lat }))),
               ...(etape.analyse?.lieux || []).map((l) => lieuSitue({ lieu: l }, contours)).filter(Boolean),
             ]),
-            points: [
-              ...passes.map((c) => ({ label: c.nom, lat: c.lat, lon: c.lon, secondaire: true, mode: c.mode })),
-              { label: situe.nom || etape.lieu, lat: situe.lat, lon: situe.lon, mode: situe.mode },
-            ],
+            points: chemin.map((c, i) => ({
+              label: i === chemin.length - 1 ? situe.nom || etape.lieu : c.nom,
+              lat: c.lat,
+              lon: c.lon,
+              mode: c.mode,
+              ...(i < chemin.length - 1 ? { secondaire: true } : {}),
+              ...(viaParRang[i] ? { via: viaParRang[i] } : {}),
+            })),
           };
         }
         try {
@@ -3116,6 +3319,7 @@
     cadreDuPays,
     cadresDesCartes,
     cadreDuChemin,
+    routeMaritime,
     paysDesCartes,
     cadresDesVilles,
     sejourUnique,

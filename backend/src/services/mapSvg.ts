@@ -33,6 +33,13 @@ export interface MapPoint {
    * pleine). Sans lui, une droite en pointillés.
    */
   mode?: TransportMode | null;
+  /**
+   * Les points de passage de la jambe qui mène à ce point, en degrés. Une
+   * traversée en mer contourne les terres (`routeMaritime`, côté composeur) :
+   * le trait devient une polyligne. Un vol n'en a jamais — son arc passe
+   * au-dessus de tout.
+   */
+  via?: [number, number][] | null;
 }
 
 export interface MapRequest {
@@ -237,7 +244,7 @@ interface Segment {
  * terre sur une carte de ville). Recopie de `segmentsDuTrajet` (`carte.js`).
  */
 function segmentsDuTrajet(
-  points: { x: number; y: number; mode?: TransportMode | null }[],
+  points: { x: number; y: number; mode?: TransportMode | null; via?: [number, number][] }[],
   defaut: TransportMode | null = null,
 ): Segment[] {
   const r = (v: number): number => Math.round(v * 10) / 10;
@@ -257,6 +264,14 @@ function segmentsDuTrajet(
         ny = -ny;
       }
       c = [r((a[0] + b[0]) / 2 + nx * l * 0.22), r((a[1] + b[1]) / 2 + ny * l * 0.22)];
+    }
+    // Une jambe en mer porte ses points de passage : elle se dessine en
+    // polyligne, pas en un trait. L'arc d'un vol n'en a jamais.
+    const via = points[i]!.via ?? [];
+    if (via.length) {
+      const suite: [number, number][] = [a, ...via.map((q: [number, number]) => [r(q[0]), r(q[1])] as [number, number]), b];
+      for (let k = 1; k < suite.length; k += 1) segments.push({ mode, a: suite[k - 1]!, b: suite[k]!, c: null });
+      continue;
     }
     segments.push({ mode, a, b, c });
   }
@@ -940,7 +955,7 @@ export function renderFramedMapSvg(detail: Record<string, DetailCountry>, reques
           segmentsDuTrajet(
             points.map((p) => {
               const [x, y] = project(frame, p.lon, p.lat);
-              return { x, y, mode: p.mode };
+              return { x, y, mode: p.mode, via: (p.via ?? []).map(([lon, lat]) => project(frame, lon, lat)) };
             }),
             ville ? "terre" : null,
           ),

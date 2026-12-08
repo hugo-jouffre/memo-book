@@ -1353,3 +1353,41 @@ que le voyage avance. C'est le prix du choix, et il était assumé.
   donc pas être située : elle n'ouvre pas de chapitre et disparaît du trajet.
   Un trou de données, pas de code.
 - Pas d'icône à mi-chemin (B4).
+
+## Le trajet en mer contourne les terres (08/12/2026)
+
+« L'arc ne doit jamais passer à l'intérieur des frontières terrestres. »
+
+### Comment
+
+La route se cherche **en degrés, avant tout cadrage** — le détour décide du
+cadre, pas l'inverse. Les terres sont peintes dans une grille par balayage de
+lignes, un A* à huit voisins y cherche la mer, et le chemin est simplifié. Le
+composeur attache les points de passage (`via`) à la jambe, les deux moteurs
+de carte les dessinent en polyligne.
+
+### Trois choses que la mesure a imposées
+
+| | |
+|---|---|
+| **Les ports sont enclavés** | À 5,5 km de résolution, la case d'un port et ses voisines sont peintes en terre : aucune route ne partait. Chaque port se raccroche à la case de mer la plus proche, reliée par un trait droit. |
+| **La boîte de routage doit contenir le détour** | Barcelone → Lisbonne passe par Gibraltar, 2,5° au sud des deux ports. Sous 4° de marge : aucune route, quelle que soit la finesse de la grille. C'était ça, et non la résolution. |
+| **Le pas** | 0,05° ≈ 5,5 km. Le détroit de Gibraltar en fait 14. |
+
+Éprouvé sur les quatre jambes de la croisière : Marseille → Savone,
+Barcelone → Lisbonne (17 points, par le détroit), Lisbonne → Cadix,
+Cadix → Malaga. Un cache par jambe tient la composition entière à 78 ms, la
+même jambe revenant sur chaque carte qui la porte.
+
+### Ce que ça coûte, et qui reste à trancher
+
+Le cadre doit contenir le détour, donc **la carte dézoome**. Sur la page de
+Cadix, le trajet est juste mais la destination devient petite. Trois sorties
+possibles, aucune gratuite :
+
+1. laisser la route sortir du cadre — le fondu des bords la mange
+   proprement, mais une route qui sort et revient se lit mal ;
+2. montrer moins d'étapes passées (`MAX_POINTS_CARTE`, 6 aujourd'hui) ;
+3. accepter le dézoom.
+
+À décider sur pièce, pas dans l'abstrait.
