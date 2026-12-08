@@ -1433,3 +1433,58 @@ sont donc dilatées d'une case avant le routage — **un bateau passe au large**
 
 Les quatre jambes de la croisière passent toujours, Gibraltar compris, entre
 2 et 65 ms.
+
+## C2 / C3 — le récit porte ses photos (08/12/2026)
+
+« Quand il mélange texte et photo, souvent ça met des photos côte à côte… il
+ne faut pas hésiter à couper les étapes et les paragraphes en deux ou en trois
+pour que ça fasse trois pages avec textes et photos, et non pas une page que
+du texte suivie de trois pages de photos. »
+
+### La cause : le mauvais rythme était le moins cher
+
+Le barème de `structurerEtape` pénalisait d'**étaler** le récit (`ETIRER`, 10)
+et ne reprochait rien aux photos mises de côté. Sur 1 200 signes et cinq
+photos, les candidats à quatre pages se classaient ainsi :
+
+| structure | coût |
+|---|---|
+| récit 1+1, planches [2,1] | **12 — retenu** |
+| récit 1+1+1, planche [2] | 14 |
+| récit 2+1, planches [1,1] | 16 |
+| récit 2+1+1, planche [1] | 18 |
+
+Celui que Hugo veut était le plus cher des quatre. `COUT_PHOTO_EN_FIN` donne
+un prix à une photo reléguée ; à 5, le classement s'inverse (23 / 24 / 26 / 27).
+
+### Le piège : l'alternance A/B rouvre la porte à une page vide
+
+Donner ce prix resserre les coûts, et l'alternance — bornée à
+`COUT_SANS_PHOTO` — est redevenue libre de choisir une structure portant une
+page de récit **sans la moindre photo**, le défaut de la p.25 que la #344 avait
+corrigé. L'alternance se borne donc d'abord sur le nombre de pages vides, et
+le coût ne départage qu'ensuite.
+
+### Mesure, sur seize formes d'étape
+
+| | avant | après |
+|---|---|---|
+| photos reléguées en planche | 35 | **12** |
+| pages de récit sans photo | 0 | 0 |
+| paginations modifiées | — | **aucune** |
+
+Aucune étape ne s'allonge : les candidats sont filtrés au nombre de pages
+minimal **avant** que le coût ne les départage.
+
+### Le prix, assumé
+
+Moins de planches, c'est moins de places pour les encarts — et ce n'est pas un
+défaut de code, c'est géométrique : une page à deux photos ne tient que
+**120 signes** avec un fun fact, contre 320 sans. Les encarts voyageaient en
+partie sur les planches.
+
+La promesse « un encart toutes les trois pages » devient **une toutes les
+quatre**. La cadence se décale, elle ne se défait pas : sur quarante pages,
+les écarts mesurés valent 4, tous. Pas de réglage intermédiaire — à un coût de
+3 tout passe mais `800 × 8` reste `TP1 TP1 ·P3 ·P3`, le défaut intact. Hugo a
+tranché pour le rythme (08/12/2026).

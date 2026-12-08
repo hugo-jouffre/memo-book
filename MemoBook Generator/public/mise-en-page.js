@@ -1173,6 +1173,25 @@
    * d'une seule image.
    */
   const COUT_BANDE_SERREE = 8;
+  /**
+   * Ce que coûte une photo reléguée en planche de fin d'étape plutôt que
+   * posée dans le récit.
+   *
+   * « Il ne faut pas hésiter à couper les étapes et les paragraphes en deux
+   * ou en trois pour que ça fasse trois pages avec textes et photos, et non
+   * pas une page que du texte suivie de trois pages de photos » (Hugo,
+   * 07/12/2026). Le barème faisait l'inverse : il pénalisait d'étaler le
+   * récit (`ETIRER`) sans rien reprocher aux photos mises de côté. Sur
+   * 1 200 signes et cinq photos, il retenait deux pages de récit à une photo
+   * chacune puis deux planches (coût 12), là où trois pages portant 2+1+1
+   * photos et une seule planche coûtaient 18.
+   *
+   * À 5, les quatre candidats de ce cas se classent 23 / 24 / 26 / 27, et
+   * c'est le bon qui passe devant. Le choix reste borné : les candidats sont
+   * d'abord filtrés au **nombre de pages minimal**, donc ce coût ne peut
+   * jamais allonger une étape — il ne fait que départager à pagination égale.
+   */
+  const COUT_PHOTO_EN_FIN = 5;
 
   /**
    * Le corps du récit s'ajuste d'un point au plus (Hugo, 12/10/2026) :
@@ -1400,10 +1419,12 @@
             const cout =
               sansPhoto * COUT_SANS_PHOTO +
               serrees * COUT_BANDE_SERREE +
+              r.fin.length * COUT_PHOTO_EN_FIN +
               tailles.reduce((c, t) => c + (t === 1 ? 8 : t === 2 ? 4 : 0), 0) +
               (d.plus && T > 1 ? ETIRER : 0);
             candidats.push({
               pages: d.pages,
+              sansPhoto,
               recit: r.recit,
               fin: r.fin,
               tailles,
@@ -1470,6 +1491,14 @@
     // deux tiers de feuille blanche (`remplissage.ts`, règles `plancher` et
     // `bas-de-page`). La variété ne se paie pas une page vide : on n'alterne
     // qu'entre des structures qui se valent.
+    //
+    // L'écart de coût ne suffit pas à borner l'alternance : donner un prix aux
+    // photos reléguées en fin d'étape (`COUT_PHOTO_EN_FIN`) a resserré les
+    // coûts, et une structure à page vide est redevenue « comparable ». On
+    // compare donc d'abord sur ce qui ne se négocie pas — le nombre de pages
+    // de récit sans la moindre photo —, et le coût ne départage qu'ensuite.
+    const moinsVides = Math.min(...parmi.map((c) => c.sansPhoto));
+    parmi = parmi.filter((c) => c.sansPhoto === moinsVides);
     const meilleur = Math.min(...parmi.map((c) => c.cout));
     const comparables = parmi.filter((c) => c.cout < meilleur + COUT_SANS_PHOTO);
     if (comparables.some((c) => c.scenario === "A") && comparables.some((c) => c.scenario === "B")) {

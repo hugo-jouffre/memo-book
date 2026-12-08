@@ -206,6 +206,37 @@ describe("mise en page de l'atelier", () => {
       expect(etapes[1]![0]!.photos.length).toBeLessThanOrEqual(2);
     });
 
+    /**
+     * **Le récit porte ses photos** (Hugo, 07/12/2026) : « il ne faut pas
+     * hésiter à couper les étapes et les paragraphes en deux ou en trois pour
+     * que ça fasse trois pages avec textes et photos, et non pas une page que
+     * du texte suivie de trois pages de photos ».
+     *
+     * Le barème faisait l'inverse : il pénalisait d'étaler le récit sans rien
+     * reprocher aux photos mises de côté. Sur huit photos et un récit court,
+     * il sortait deux pages à une photo puis deux planches de trois.
+     */
+    it("pose les photos dans le récit plutôt qu'en planches de fin", () => {
+      const photos = Array.from({ length: 8 }, (_, k) => photo(`p${k}`));
+      const jours = M.composerJours(
+        [etape(paragrapheDe("le port", 4), photos, { photos: photos.map((p, i) => ({ id: p.id, paragraphe: i % 3, scene: `s${i}` })) })],
+        {},
+      );
+      const texteDe = (j: Jour) => j.body_html.replace(/<[^>]+>/g, "").trim().length;
+      const avecRecit = jours.filter((j) => texteDe(j) > 60);
+      const surLeRecit = avecRecit.reduce((n, j) => n + j.photos.length, 0);
+      // Cinq des huit photos tiennent compagnie au texte, contre deux avant
+      // que les photos reléguées aient un prix.
+      expect(surLeRecit).toBeGreaterThanOrEqual(5);
+      // Et aucune page de récit ne reste sans image : donner un prix aux photos
+      // reléguées resserre les coûts, et l'alternance A/B redevenait libre de
+      // choisir une structure à page vide — le défaut de la p.25 de la V3.
+      for (const j of avecRecit) expect(j.photos.length).toBeGreaterThan(0);
+      // Aucune photo perdue, pagination inchangée.
+      expect(jours.flatMap((j) => j.photos)).toHaveLength(8);
+      expect(jours).toHaveLength(4);
+    });
+
     it("ne paie pas la variété d'une page de récit sans photo", () => {
       // « La vieille Lisbonne à pied », jour 08 du carnet de Gaëlle (V3 du
       // 06/12/2026) : 1750 signes en neuf paragraphes, quatre photos dont
@@ -1067,15 +1098,28 @@ describe("mise en page de l'atelier", () => {
       );
       const jours = M.composerJours(lourdes, { funFacts: true });
       const poses = jours.map((j, i) => ((j["fun_facts"] as string[]).length ? i : -1)).filter((i) => i >= 0);
-      const attendus = Math.round(jours.length / 3);
-      expect(Math.abs(poses.length - attendus), `${poses.length} encarts pour ${jours.length} pages`).toBeLessThanOrEqual(1);
-      // Jamais plus près que deux pages, jamais au-delà de quatre tant qu'il reste de quoi.
+      // **Une toutes les trois à quatre pages** (Hugo, 08/12/2026). La promesse
+      // disait trois. Depuis que le récit porte ses photos au lieu de les
+      // reléguer en planche (`COUT_PHOTO_EN_FIN`), les places se raréfient, et
+      // ce n'est pas un défaut de code : une page à deux photos ne tient que
+      // 120 signes avec un fun fact, contre 320 sans, et les planches qui en
+      // portaient sont moins nombreuses. Hugo a tranché pour le rythme
+      // texte-photos en connaissance de ce prix.
+      expect(poses.length, `${poses.length} encarts pour ${jours.length} pages`).toBeGreaterThanOrEqual(
+        Math.floor(jours.length / 4),
+      );
+      expect(poses.length, `${poses.length} encarts pour ${jours.length} pages`).toBeLessThanOrEqual(
+        Math.ceil(jours.length / 3),
+      );
+      // La cadence s'est décalée, elle ne s'est pas défaite : les écarts restent
+      // réguliers — jamais plus près que deux pages, jamais au-delà de cinq.
       for (let k = 1; k < poses.length; k += 1) {
         expect(poses[k]! - poses[k - 1]!).toBeGreaterThanOrEqual(2);
-        expect(poses[k]! - poses[k - 1]!).toBeLessThanOrEqual(4);
+        expect(poses[k]! - poses[k - 1]!).toBeLessThanOrEqual(5);
       }
-      // Des pages de photos en portent, dans un emplacement de la planche.
-      expect(poses.some((i) => jours[i]!["layout_photo_page"] && Number.isInteger(jours[i]!["case_fun_fact"]))).toBe(true);
+      // L'encart posé dans une case de planche se vérifie au-dessus
+      // (« des photos seules peuvent porter un encart ») : dans un carnet aussi
+      // chargé, les planches sont devenues trop rares pour qu'on l'exige ici.
       // Ni photo perdue ni étape impaire.
       expect(jours.flatMap((j) => j.photos)).toHaveLength(90);
       const tailles = jours.reduce<number[]>((t, j) => (j["day_intro"] ? [...t, 1] : [...t.slice(0, -1), (t.at(-1) ?? 0) + 1]), []);
@@ -1117,8 +1161,12 @@ describe("mise en page de l'atelier", () => {
       // signes) : le fun fact entre dans la bande, si les photos tiennent dans
       // les colonnes du collage.
       const recit = Array.from({ length: 4 }, (_, i) => paragrapheDe(`la ville ${i}`, 2)).join(" ");
+      // Cinq photos, et non neuf : au-delà, le récit en porte assez pour que
+      // les pages passent en trios (Hugo, 08/12/2026 — `COUT_PHOTO_EN_FIN`).
+      // Le collage reste bien le gabarit de ce cas, et il porte toujours
+      // l'encart dans sa troisième case.
       const jours = M.composerJours(
-        [etape(recit, Array.from({ length: 9 }, (_, k) => photo(`p${k}`)), encart("Un fait.", 9))],
+        [etape(recit, Array.from({ length: 5 }, (_, k) => photo(`p${k}`)), encart("Un fait.", 9))],
         { funFacts: true },
       );
       const hote = jours.find((j) => (j["fun_facts"] as string[]).length)!;
