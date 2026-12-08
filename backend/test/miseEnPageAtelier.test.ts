@@ -858,7 +858,49 @@ describe("mise en page de l'atelier", () => {
       expect(n).toBeLessThanOrEqual(42.2);
     });
 
-    it("transmet le cadre du voyage, lieux des récits compris, à la carte du chapitre", () => {
+    /**
+     * **La carte ne relie plus que des étapes qui se suivent** (Hugo,
+     * 08/12/2026). Elle ne retenait que les étapes précédentes du même pays :
+     * sur la V3, Barcelone était reliée à Cadix en droite ligne à travers
+     * l'Espagne, alors que le bateau était passé par Lisbonne entre les deux.
+     * Une escale seule dans son pays n'est pas un séjour non plus : elle
+     * recevait une carte du pays, jamais le trajet.
+     */
+    it("trace le trajet réellement parcouru, sans sauter les étapes des autres pays", () => {
+      const port = (nom: string, pays: string, lat: number, lon: number) => ({ nom, pays, lat, lon });
+      const escale = (nom: string, pays: string, lat: number, lon: number) =>
+        etape(paragrapheDe("le port", 1), [], { lieu: port(nom, pays, lat, lon), lieux: [], photos: [] }, nom);
+      const requetes: { points: { label: string }[]; ville?: boolean }[] = [];
+      M.composerJours(
+        [
+          escale("Marseille", "FR", 43.3, 5.37),
+          escale("Barcelone", "ES", 41.39, 2.17),
+          escale("Lisbonne", "PT", 38.72, -9.14),
+          escale("Cadix", "ES", 36.53, -6.29),
+        ],
+        { contours, dessinerCarte: (r: { points: { label: string }[] }) => (requetes.push(r), "data:image/svg+xml;base64,") },
+      );
+      expect(requetes).toHaveLength(4);
+      const noms = (n: number) => requetes[n]!.points.map((p) => p.label);
+      // Lisbonne est une escale unique au Portugal : elle a droit au trajet,
+      // pas à une carte du pays.
+      expect(noms(2)).toEqual(["Marseille", "Barcelone", "Lisbonne"]);
+      // Cadix passe par Lisbonne au lieu de sauter depuis Barcelone — et le
+      // trajet ne remonte que trois étapes, sinon le détour en mer force la
+      // carte à dézoomer jusqu'à toute la Méditerranée.
+      expect(noms(3)).toEqual(["Barcelone", "Lisbonne", "Cadix"]);
+      expect(requetes.some((r) => r.ville)).toBe(false);
+    });
+
+    /**
+     * **Le cadre suit le trajet, et grandit avec lui** (Hugo, 08/12/2026).
+     * Il était figé sur tout ce que le voyage parcourt dans un pays, le même
+     * d'un chapitre à l'autre. Depuis que la carte montre le chemin réellement
+     * parcouru, chaque chapitre se cadre sur ce qu'il a derrière lui — plus les
+     * lieux que son propre récit nomme, sans quoi une escale isolée se cadrerait
+     * sur son seul point.
+     */
+    it("cadre chaque chapitre sur le chemin parcouru et les lieux qu'il nomme", () => {
       const analyse = (nom: string, lat: number, lon: number, lieux: unknown[] = []) => ({ lieu: lieu(nom, lat, lon), lieux, photos: [] });
       const requetes: { cadre: number[] }[] = [];
       M.composerJours(
@@ -869,10 +911,15 @@ describe("mise en page de l'atelier", () => {
         { contours, dessinerCarte: (r: { cadre: number[] }) => (requetes.push(r), "data:image/svg+xml;base64,") },
       );
       expect(requetes).toHaveLength(2);
-      const [o, , e] = requetes[0]!.cadre;
-      expect(o).toBeLessThan(25.08);
-      expect(e).toBeGreaterThan(25.9);
-      expect(requetes[1]!.cadre).toEqual(requetes[0]!.cadre);
+      // Le premier chapitre : Paros et l'Antiparos de son récit, pas Amorgos,
+      // où le voyage n'est pas encore allé.
+      const [o1, , e1] = requetes[0]!.cadre;
+      expect(o1).toBeLessThan(25.08);
+      expect(e1).toBeLessThan(25.9);
+      // Le second : le chemin Paros → Amorgos.
+      const [, , e2] = requetes[1]!.cadre;
+      expect(e2).toBeGreaterThan(25.9);
+      expect(requetes[1]!.cadre).not.toEqual(requetes[0]!.cadre);
     });
   });
 

@@ -1305,3 +1305,100 @@ leurs points. Ce qui paie, c'est de ne pas dessiner ce qui ne se voit pas.
 Les rues piétonnes, ajoutées ensuite, ne coûtent que 1,2 Ko de plus une fois
 ce filtre posé — et la rue Augusta, que le récit de Gaëlle nomme, en est une.
 Total : **50,3 → 62,4 Ko** par carte de ville.
+
+## La carte de chapitre suit le trajet réel (08/12/2026)
+
+Hugo : « le style de carte où l'erreur est apparue, on veut le modifier… ce que
+je veux que tu corriges, c'est la carte de manière générale ». La jambe
+Barcelone → Cadix n'était pas la cause, c'en était la conséquence.
+
+### Ce que la carte faisait
+
+Chaque carte de chapitre était **une carte du pays**. Elle ne retenait que les
+étapes précédentes situées dans ce pays et les reliait dans l'ordre. Sur la
+V3, la page de Cadix traçait donc un trait de Barcelone à Cadix en diagonale à
+travers l'Espagne — un trajet qui n'a jamais eu lieu, le bateau étant passé par
+Gibraltar et Lisbonne entre les deux. Tant que la carte raisonne par pays, elle
+invente des jambes.
+
+Deuxième défaut, plus discret et plus grave : `sejourUnique` ne regardait que
+la géographie. Une escale unique dans un pays tient forcément dans trente
+kilomètres, donc **toute escale de croisière passait pour un séjour** et
+recevait une carte du pays. Sur une croisière, presque aucune carte ne montrait
+le voyage.
+
+### Ce qu'elle fait
+
+- Le trajet suit l'**itinéraire réel**, pays confondus, tiré des lieux
+  d'étape dans l'ordre (`itineraireDuVoyage`) et non des seuls chapitres du
+  pays courant.
+- Le cadre suit ce chemin (`cadreDuChemin`), sans se brider au pays, plus les
+  lieux que le récit de l'étape nomme — sinon une escale isolée se cadrerait
+  sur son seul point.
+- **Une escale n'est pas un séjour** : il faut au moins deux étapes dans un
+  pays. Un city trip garde ses cartes de ville, une croisière récupère son
+  trajet.
+- Les contours se chargent sur le cadre du voyage entier, qui couvre tous les
+  cadres de chapitre désormais mobiles.
+
+Le cadre n'est donc plus figé d'un chapitre à l'autre : il s'élargit à mesure
+que le voyage avance. C'est le prix du choix, et il était assumé.
+
+### Ce qui reste
+
+- **Les traits coupent toujours les terres.** Barcelone → Lisbonne traverse
+  l'Espagne en ligne droite. C'est le morceau coûteux (B5), le dernier gros.
+- **Gibraltar n'existe pas dans `assets/maps/countries.json`** — Natural Earth
+  110 m ne le porte pas, alors que `detail/GI.json` existe. Son étape ne peut
+  donc pas être située : elle n'ouvre pas de chapitre et disparaît du trajet.
+  Un trou de données, pas de code.
+- Pas d'icône à mi-chemin (B4).
+
+## Le trajet en mer contourne les terres (08/12/2026)
+
+« L'arc ne doit jamais passer à l'intérieur des frontières terrestres. »
+
+### Comment
+
+La route se cherche **en degrés, avant tout cadrage** — le détour décide du
+cadre, pas l'inverse. Les terres sont peintes dans une grille par balayage de
+lignes, un A* à huit voisins y cherche la mer, et le chemin est simplifié. Le
+composeur attache les points de passage (`via`) à la jambe, les deux moteurs
+de carte les dessinent en polyligne.
+
+### Trois choses que la mesure a imposées
+
+| | |
+|---|---|
+| **Les ports sont enclavés** | À 5,5 km de résolution, la case d'un port et ses voisines sont peintes en terre : aucune route ne partait. Chaque port se raccroche à la case de mer la plus proche, reliée par un trait droit. |
+| **La boîte de routage doit contenir le détour** | Barcelone → Lisbonne passe par Gibraltar, 2,5° au sud des deux ports. Sous 4° de marge : aucune route, quelle que soit la finesse de la grille. C'était ça, et non la résolution. |
+| **Le pas** | 0,05° ≈ 5,5 km. Le détroit de Gibraltar en fait 14. |
+
+Éprouvé sur les quatre jambes de la croisière : Marseille → Savone,
+Barcelone → Lisbonne (17 points, par le détroit), Lisbonne → Cadix,
+Cadix → Malaga. Un cache par jambe tient la composition entière à 78 ms, la
+même jambe revenant sur chaque carte qui la porte.
+
+### Ce que ça coûte, et qui reste à trancher
+
+Le cadre doit contenir le détour, donc **la carte dézoomait**. Sur la page de
+Cadix, le trajet était juste mais la destination minuscule. Trois sorties
+possibles — laisser la route sortir du cadre, montrer moins d'étapes passées,
+ou accepter le dézoom. Hugo a tranché pour la deuxième (08/12/2026).
+
+### Trois étapes, et pas quatre
+
+Rendu sur la page de Cadix à trois, quatre et six :
+
+| étapes | ce que montre la carte |
+|---|---|
+| **3** | Barcelone → Lisbonne → Cadix. L'Espagne remplit le cadre, Cadix se lit. |
+| 4 | Savone entre dans le trajet — elle est en Italie, le cadre saute à toute la Méditerranée occidentale. |
+| 6 | Toute la croisière depuis Marseille. Cadix n'est plus qu'un point. |
+
+Trois, donc : l'étape et les deux escales d'avant. Le saut de qualité est
+entre trois et quatre, pas ailleurs, et il tient à la géographie — une escale
+lointaine suffit à faire exploser le cadre.
+
+Les cartes de ville gardent leur propre compte (`MAX_POINTS_CARTE`, six) :
+elles suivent une promenade, pas une traversée.

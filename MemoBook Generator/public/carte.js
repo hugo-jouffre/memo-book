@@ -138,6 +138,14 @@
         }
         c = [r((a[0] + b[0]) / 2 + nx * l * 0.22), r((a[1] + b[1]) / 2 + ny * l * 0.22)];
       }
+      // Une jambe en mer porte ses points de passage : elle se dessine en
+      // polyligne, pas en un trait. L'arc d'un vol n'en a jamais.
+      const via = points[i].via || [];
+      if (via.length) {
+        const suite = [a, ...via.map((p) => [r(p[0]), r(p[1])]), b];
+        for (let k = 1; k < suite.length; k += 1) segments.push({ mode, a: suite[k - 1], b: suite[k], c: null });
+        continue;
+      }
       segments.push({ mode, a, b, c });
     }
     return segments;
@@ -605,7 +613,7 @@
             segmentsDuTrajet(
               points.map((p) => {
                 const [x, y] = project(frame, p.lon, p.lat);
-                return { x, y, mode: p.mode };
+                return { x, y, mode: p.mode, via: (p.via || []).map(([lon, lat]) => project(frame, lon, lat)) };
               }),
               ville ? "terre" : null,
             ),
