@@ -867,6 +867,22 @@
       return Math.max(...lons) >= boite[0] && Math.min(...lons) <= boite[2] && Math.max(...lats) >= boite[1] && Math.min(...lats) <= boite[3];
     });
     const g = peindreTerres(dans, boite, pas);
+    // **On écarte la route du rivage d'une case.** Collée à la côte, elle
+    // zigzague au pas de la grille : beaucoup de longueur dans peu d'espace,
+    // et les tirets s'y tassent au point de redevenir un trait plein. Un
+    // bateau passe au large, de toute façon.
+    const large = new Uint8Array(g.terre);
+    for (let j = 0; j < g.H; j += 1)
+      for (let i = 0; i < g.L; i += 1) {
+        if (!g.terre[j * g.L + i]) continue;
+        for (let dj = -1; dj <= 1; dj += 1)
+          for (let di = -1; di <= 1; di += 1) {
+            const a = i + di;
+            const b = j + dj;
+            if (a >= 0 && b >= 0 && a < g.L && b < g.H) large[b * g.L + a] = 1;
+          }
+      }
+    g.terre = large;
     const vers = (p) => [
       Math.max(0, Math.min(g.L - 1, Math.round((p[0] - g.o) / pas))),
       Math.max(0, Math.min(g.H - 1, Math.round((p[1] - g.s) / pas))),
@@ -901,7 +917,7 @@
     const geo = brut.map(([i, j]) => [g.o + (i + 0.5) * pas, g.s + (j + 0.5) * pas]);
     geo[0] = a;
     geo[geo.length - 1] = b;
-    return { chemin: simplifierChemin(geo, pas * 1.2), cases: brut.length, mer: g.terre.filter((v) => !v).length, total: g.L * g.H };
+    return { chemin: simplifierChemin(geo, pas * 1.8), cases: brut.length, mer: g.terre.filter((v) => !v).length, total: g.L * g.H };
   }
 
   /** Le lieu principal de chaque étape, dans l'ordre : l'itinéraire du voyage. */

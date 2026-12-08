@@ -143,10 +143,10 @@
       const via = points[i].via || [];
       if (via.length) {
         const suite = [a, ...via.map((p) => [r(p[0]), r(p[1])]), b];
-        for (let k = 1; k < suite.length; k += 1) segments.push({ mode, a: suite[k - 1], b: suite[k], c: null });
+        for (let k = 1; k < suite.length; k += 1) segments.push({ mode, jambe: i, a: suite[k - 1], b: suite[k], c: null });
         continue;
       }
-      segments.push({ mode, a, b, c });
+      segments.push({ mode, jambe: i, a, b, c });
     }
     return segments;
   }
@@ -165,14 +165,105 @@
     pied: "0.6 1.2",
   };
 
+  /**
+   * Le dessin du moyen de transport, posé au milieu d'une jambe du trajet :
+   * « le bateau doit avoir le petit bateau à mi-chemin » (Hugo, 07/12/2026).
+   * Chaque glyphe tient dans une boîte de 16 × 16 et se remplit d'une seule
+   * couleur — à 10 pt sur la page, un trait fin disparaîtrait. Le disque de
+   * papier dessous masque le pointillé, qui sinon barrerait le dessin.
+   *
+   * Pas de glyphe pour la marche, le car ni le métro : à cette taille ils ne
+   * se distinguent pas, et leur trait les dit déjà.
+   */
+  const GLYPHE_DU_MODE = {
+    bateau: "M2.4 9.6h11.2l-1.8 3.4a1.4 1.4 0 0 1-1.2.7H5.4a1.4 1.4 0 0 1-1.2-.7Z M8.6 2.2l4 6.2H8.6Z M7.4 4.6v3.8H4.2Z",
+    avion: "M8 1.6c.8 0 1.2.9 1.2 2.1v2.1l5.2 3v1.6l-5.2-1.5v3l1.7 1.3v1.2L8 13.4l-2.9.9v-1.2l1.7-1.3v-3L1.6 10.3V8.7l5.2-3V3.7c0-1.2.4-2.1 1.2-2.1Z",
+    train: "M4.6 2.4h6.8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z M4.4 4.6h7.2v3.1H4.4Z M4.9 13.6l-1.4 1.8h2.2l1-1.8Z M11.1 13.6l1.4 1.8h-2.2l-1-1.8Z",
+    voiture: "M3 9.1l1.3-3.3A2 2 0 0 1 6.2 4.5h3.6a2 2 0 0 1 1.9 1.3L13 9.1h.4a1 1 0 0 1 1 1v1.6a1 1 0 0 1-1 1h-.6v.6a1 1 0 0 1-1 1h-.6a1 1 0 0 1-1-1v-.6H5.8v.6a1 1 0 0 1-1 1h-.6a1 1 0 0 1-1-1v-.6H2.6a1 1 0 0 1-1-1v-1.6a1 1 0 0 1 1-1Z",
+    velo: "M4.3 8.2a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Zm0 1.5a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4Zm7.4-1.5a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Zm0 1.5a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4Z M4 10.8l3.1-4.3h4.6l-.6 1.3H8.2l2.2 3.4-1.1.7-2.4-3.7-1.7 2.4Z M8.6 6.4l-.6-1.8H6.3V3.3h2.6l1 3.1Z",
+  };
+  /** Le diamètre du disque, en points, et la jambe la plus courte qui en porte un. */
+  const TAILLE_ICONE = 10;
+  const JAMBE_MIN_ICONE = 26;
+
+
+  /** Le point d'une courbe quadratique, et sa longueur, par échantillonnage. */
+  const pointQuad = (a, c, b, t) => {
+    const u = 1 - t;
+    return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]];
+  };
+  const longueurDuSegment = ({ a, b, c }) => {
+    if (!c) return Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let l = 0;
+    let p = a;
+    for (let k = 1; k <= 8; k += 1) {
+      const q = pointQuad(a, c, b, k / 8);
+      l += Math.hypot(q[0] - p[0], q[1] - p[1]);
+      p = q;
+    }
+    return l;
+  };
+
+  /**
+   * Les dessins de moyen de transport, un par jambe, posés à mi-chemin —
+   * à mi-**longueur**, pas au milieu des extrémités : une traversée qui
+   * contourne l'Ibérie n'a pas son milieu sur la corde.
+   */
+  function iconesDuTrajet(segments, couleur, papier) {
+    const parJambe = new Map();
+    for (const s of segments) {
+      if (!parJambe.has(s.jambe)) parJambe.set(s.jambe, []);
+      parJambe.get(s.jambe).push(s);
+    }
+    let svg = "";
+    for (const suite of parJambe.values()) {
+      const dessin = GLYPHE_DU_MODE[suite[0].mode];
+      if (!dessin) continue;
+      const longueurs = suite.map(longueurDuSegment);
+      const total = longueurs.reduce((x, y) => x + y, 0);
+      if (total < JAMBE_MIN_ICONE) continue;
+      let reste = total / 2;
+      for (let k = 0; k < suite.length; k += 1) {
+        if (reste > longueurs[k] && k < suite.length - 1) {
+          reste -= longueurs[k];
+          continue;
+        }
+        const t = longueurs[k] ? Math.min(1, reste / longueurs[k]) : 0;
+        const { a, b, c } = suite[k];
+        const p = c ? pointQuad(a, c, b, t) : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        const x = Math.round(p[0] * 10) / 10;
+        const y = Math.round(p[1] * 10) / 10;
+        const e = TAILLE_ICONE / 16;
+        svg +=
+          `<circle cx="${x}" cy="${y}" r="${(TAILLE_ICONE * 0.62).toFixed(2)}" fill="${papier}" ` +
+          `stroke="${couleur}" stroke-width="0.7"/>` +
+          `<g transform="translate(${(x - TAILLE_ICONE / 2).toFixed(2)} ${(y - TAILLE_ICONE / 2).toFixed(2)}) ` +
+          `scale(${e.toFixed(4)})"><path d="${dessin}" fill="${couleur}" fill-rule="evenodd"/></g>`;
+        break;
+      }
+    }
+    return svg;
+  }
+
   /** Le trajet en SVG : un `<path>` par segment, au style de son moyen de transport. */
   function trajetSvg(segments, couleur, epaisseur = 0.9) {
-    return segments
-      .map(({ mode, a, b, c }) => {
-        const d = c ? `M${a[0]} ${a[1]}Q${c[0]} ${c[1]} ${b[0]} ${b[1]}` : `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
+    // **Une jambe, un chemin.** Un `<path>` par sous-segment faisait
+    // redémarrer le pointillé à chaque point de passage : le long d'une côte,
+    // où les segments sont courts, le trait redevenait plein.
+    const parJambe = new Map();
+    for (const s of segments) {
+      if (!parJambe.has(s.jambe)) parJambe.set(s.jambe, []);
+      parJambe.get(s.jambe).push(s);
+    }
+    return [...parJambe.values()]
+      .map((suite) => {
+        const { mode, a, c } = suite[0];
+        const d = c
+          ? `M${a[0]} ${a[1]}Q${c[0]} ${c[1]} ${suite[0].b[0]} ${suite[0].b[1]}`
+          : `M${a[0]} ${a[1]}` + suite.map((s) => `L${s.b[0]} ${s.b[1]}`).join("");
         const tirets = TIRETS_DU_MODE[mode];
         const pointilles = tirets ? ` stroke-dasharray="${tirets}"` : "";
-        return `<path d="${d}" fill="none" stroke="${couleur}" stroke-width="${epaisseur}"${pointilles} stroke-linecap="round"/>`;
+        return `<path d="${d}" fill="none" stroke="${couleur}" stroke-width="${epaisseur}"${pointilles} stroke-linecap="round" stroke-linejoin="round"/>`;
       })
       .join("");
   }
@@ -607,19 +698,20 @@
     const ptParKm = scale / (6371.0088 * Math.cos(latCentre));
     const osm = ville && !rueVide(rues) ? ruesSvg(rues, frame, ptParKm) : "";
 
-    const trajet =
+    // Les segments servent deux fois : le trait, et le dessin du moyen de
+    // transport posé à mi-chemin.
+    const jambes =
       ville || points.some((p) => p.secondaire || p.mode)
-        ? trajetSvg(
-            segmentsDuTrajet(
-              points.map((p) => {
-                const [x, y] = project(frame, p.lon, p.lat);
-                return { x, y, mode: p.mode, via: (p.via || []).map(([lon, lat]) => project(frame, lon, lat)) };
-              }),
-              ville ? "terre" : null,
-            ),
-            PIN,
+        ? segmentsDuTrajet(
+            points.map((p) => {
+              const [x, y] = project(frame, p.lon, p.lat);
+              return { x, y, mode: p.mode, via: (p.via || []).map(([lon, lat]) => project(frame, lon, lat)) };
+            }),
+            ville ? "terre" : null,
           )
-        : "";
+        : null;
+    const trajet = jambes ? trajetSvg(jambes, PIN) : "";
+    const icones = jambes ? iconesDuTrajet(jambes, PIN, PAPIER) : "";
     // Sur une carte de ville, les lieux déjà passés gardent leur nom, en
     // petit : à droite du point, à gauche s'il y chevauche un autre nom, sinon
     // tu.
@@ -701,7 +793,7 @@
     return (
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${widthPt} ${heightPt}" ` +
       `width="${widthPt}" height="${heightPt}">${defs}` +
-      `<g mask="url(#mh)"><g mask="url(#mv)">${paths}${osm}</g></g>${enTete}${echelle}${mention}${trajet}${pins}</svg>`
+      `<g mask="url(#mh)"><g mask="url(#mv)">${paths}${osm}</g></g>${enTete}${echelle}${mention}${trajet}${icones}${pins}</svg>`
     );
   }
 

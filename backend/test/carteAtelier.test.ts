@@ -175,6 +175,38 @@ describe("carte de chapitre de l'atelier", () => {
     });
   });
 
+  /**
+   * **Le petit bateau à mi-chemin** (Hugo, 07/12/2026). Posé à mi-*longueur*
+   * de la jambe et non au milieu de ses extrémités : une traversée qui
+   * contourne l'Ibérie n'a pas son milieu sur la corde. Rien sous 26 pt, où
+   * le dessin cognerait les pastilles.
+   */
+  it("pose le dessin du moyen de transport au milieu de la jambe", () => {
+    const pays = { PT: detail("PT") };
+    const cadre: [number, number, number, number] = [-9.83, 36.54, -6.09, 42.58];
+    const carteAvec = (mode: TransportMode, lat = 41.5) => {
+      const points = [
+        { label: "Lisbonne", lat: 38.72, lon: -9.14 },
+        { label: "Porto", lat, lon: -8.61, mode },
+      ];
+      return carte.renderCarteCadree(pays, { cadre, points, regions: ["PT"] });
+    };
+    const bateau = carteAvec("bateau");
+    expect(bateau).toContain('d="M2.4 9.6h11.2');
+    expect(bateau).toContain('fill="#fbf8f4" stroke="#f86015" stroke-width="0.7"');
+    expect(carteAvec("avion")).toContain('d="M8 1.6c.8 0');
+    // La marche, le car et le métro n'ont pas de dessin : leur trait les dit.
+    expect(carteAvec("pied")).not.toContain('fill-rule="evenodd"');
+    // Une jambe trop courte n'en porte pas : le dessin cognerait les pastilles.
+    expect(carteAvec("bateau", 38.85)).not.toContain('d="M2.4 9.6h11.2');
+    // Et les deux moteurs posent le même dessin au même endroit.
+    const points = [
+      { label: "Lisbonne", lat: 38.72, lon: -9.14 },
+      { label: "Porto", lat: 41.5, lon: -8.61, mode: "bateau" as TransportMode },
+    ];
+    expect(bateau).toBe(renderFramedMapSvg(pays, { cadre, points, regions: ["PT"] }));
+  });
+
   it("donne son trait à chaque moyen de transport", () => {
     const pays = { FR: detail("FR") };
     const traitDe = (mode: TransportMode | null) => {
@@ -185,7 +217,8 @@ describe("carte de chapitre de l'atelier", () => {
       const request = { cadre: voyageFrame(points, "FR")!, points };
       const svg = carte.renderCarteCadree(pays, request);
       expect(svg, String(mode)).toBe(renderFramedMapSvg(pays, request));
-      const chemin = [...svg.matchAll(/<path [^>]*stroke-linecap="round"\/>/g)].at(-1)?.[0] ?? "";
+      // Le trajet est le seul chemin tracé à la couleur des pastilles.
+      const chemin = [...svg.matchAll(/<path [^>]*stroke="#f86015"[^>]*\/>/g)].at(-1)?.[0] ?? "";
       return {
         tirets: chemin.match(/stroke-dasharray="([^"]+)"/)?.[1] ?? null,
         courbe: /d="M[^"]*Q/.test(chemin),
