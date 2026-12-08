@@ -1402,3 +1402,34 @@ lointaine suffit à faire exploser le cadre.
 
 Les cartes de ville gardent leur propre compte (`MAX_POINTS_CARTE`, six) :
 elles suivent une promenade, pas une traversée.
+
+## Le dessin du moyen de transport à mi-chemin (08/12/2026)
+
+« Le bateau doit avoir le petit bateau à mi-chemin. » Cinq glyphes — bateau,
+avion, train, voiture, vélo — dans une boîte de 16 × 16, d'une seule couleur :
+à 10 pt sur la page, un trait fin disparaîtrait. Un disque couleur papier
+dessous masque le pointillé, qui sinon barrerait le dessin.
+
+Pas de glyphe pour la marche, le car ni le métro : à cette taille ils ne se
+distinguent pas, et leur trait les dit déjà. Rien non plus sous 26 pt de
+jambe, où le dessin cognerait les pastilles.
+
+Posé à mi-**longueur**, pas au milieu des extrémités : une traversée qui
+contourne l'Ibérie n'a pas son milieu sur la corde. Pour un vol, le milieu se
+prend sur l'arc.
+
+### Deux défauts que le rendu a montrés, et que les chiffres taisaient
+
+**Les roues du vélo étaient pleines** : à grande taille, une tache. Évidées.
+
+**Le trait redevenait plein le long des côtes.** Deux causes cumulées. Chaque
+sous-segment d'une route était un `<path>` à lui, donc le pointillé
+redémarrait à chaque point de passage — une jambe se dessine maintenant en un
+seul chemin. Et la route collait au rivage en zigzaguant au pas de la grille :
+beaucoup de longueur dans peu d'espace, les tirets s'y tassaient. Les terres
+sont donc dilatées d'une case avant le routage — **un bateau passe au large**
+—, ce qui laisse aussi de la place à une simplification plus franche
+(1,8 case contre 1,2).
+
+Les quatre jambes de la croisière passent toujours, Gibraltar compris, entre
+2 et 65 ms.
