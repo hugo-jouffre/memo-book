@@ -139,14 +139,22 @@ Jamais à travers le pli, jamais par les côtés.
 
 ### S13 — Ce qui a un sol reste droit
 
-Véhicule, personnage, arbre, bol, verre : 0°. Seuls les objets plats — carte,
-appareil photo, passeport, boussole, tampon, étiquette — s'inclinent, de 3° à
-12°.
+Véhicule, personnage, arbre, bol, verre, repère : 0°. Les objets qu'on pose à
+plat ou qu'on tient en main — carte, appareil photo, passeport, boussole, sac,
+masque — s'inclinent, de 3° à 12°. L'avion lève le nez, sans plus : 2,7°.
 
 - **Pourquoi.** Une jeep penchée de 8° a l'air de tomber ; un passeport penché
   a l'air posé.
-- **Dans le carnet.** 15 stickers droits sur 26 ; les 11 autres : 3, 3, 3, 5,
-  6, 7, 8, 8, 10, 10, 12°.
+- **Dans le carnet.** Vérifié sticker par sticker, chacun découpé de sa page :
+  15 droits sur 26 — deux scooters, deux jeeps, deux routardes, trois
+  cocktails, le palmier, le bol de riz, deux repères, et deux exceptions
+  ci-dessous. Les 11 autres : carte 7°, passeport 10°, boussole 3° et 8°,
+  masque 5°, appareil photo 6° et 12°, sac 8°, avion 2,7° deux fois, et une
+  exception. Du côté de la page où ils sont, 8 sur 11 penchent vers le bord.
+- **Trois exceptions sur 26.** Le tampon « Philippines » est droit, bien que
+  plat ; la photo de plage aussi, parce que son dessin penche déjà ; l'assiette
+  de pancakes penche de 10°, bien qu'elle ait un sol. La règle tient 23 fois
+  sur 26 : elle est forte, pas absolue.
 - **À éviter.** La même rotation appliquée à tous les stickers.
 
 ### S14 — Une page sans photo n'est jamais nue

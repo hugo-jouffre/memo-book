@@ -94,9 +94,9 @@ resserre. Un blanc au bout d'un récit, lui, est une respiration : laisse-le.
     moitié basse. Une étape fait un nombre pair de pages.
 12. **Ce qui sort de la page sort par le haut ou par le bas**, jamais par le
     pli ni par les côtés, et n'emporte que du ciel ou du sol.
-13. **Ce qui a un sol reste droit** : véhicule, personnage, arbre, bol, verre à
-    0°. Seuls les objets plats (carte, appareil photo, passeport, boussole,
-    tampon, étiquette) s'inclinent, de 3° à 12°.
+13. **Ce qui a un sol reste droit** : véhicule, personnage, arbre, bol, verre,
+    repère à 0°. Les objets qu'on pose à plat (carte, appareil photo, passeport,
+    boussole, sac) s'inclinent, de 3° à 12° ; un avion, de 2° à 3°.
 14. **Une page sans photo n'est jamais nue** : elle porte une carte, un à trois
     stickers, ou les deux, et le fil.
 
@@ -246,6 +246,7 @@ Les décisions du prompt se répartissent donc ainsi :
 | Angle des cartes | le gabarit | `style.css` — une valeur fixe par gabarit |
 | Carte contre la photo | le gabarit | les layouts du 15/10 (`recit_deux_photos`, `photos_en_tete`, `recit_encart_milieu`) |
 | Stickers : lesquels, où | le composeur | `stickersDe`, `placesSticker` |
+| Angle des stickers | le composeur | `angleSticker`, `POSE_DU_STICKER` : droit, à plat ou en vol, par famille |
 | Fil | le composeur | `day.trace` |
 | Étiquette sur une photo | l'agent | `label` |
 
