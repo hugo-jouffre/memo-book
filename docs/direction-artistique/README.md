@@ -29,6 +29,10 @@ python3 docs/direction-artistique/outils/analyse-geometrie.py /tmp/geom.json /tm
 python3 docs/direction-artistique/outils/analyse-geometrie.py /tmp/geom.json /tmp/elements.json pages    # page par page
 ```
 
+Le résumé brut compte 52 photos : il inclut un lambeau de 3 % de large sur la
+p.20 — la photo de la p.19 qui déborde sur sa voisine. Les chiffres de ce
+dossier l'écartent, d'où 51.
+
 Trois choses ne sont pas dans les images et ont été relevées à l'œil, page par
 page : le **fil pointillé** (tracé vectoriel), le **scotch** et le nombre de
 lignes de récit. Le **remplissage** vient de notre propre mesure
