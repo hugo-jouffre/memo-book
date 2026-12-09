@@ -110,7 +110,8 @@ Tu peux t'en écarter, mais pour une raison que tu saurais dire.
   ou en bas), soit une diagonale (une en haut à gauche, une en bas à droite,
   l'une 1,3 à 2 fois plus grande).
 - **La carte** fait 40 à 60 % de la largeur, penche à contre-pente de la photo
-  qu'elle touche, et la touche une fois sur deux.
+  qu'elle touche, et la touche deux fois sur trois — à côté d'elle, plus haut
+  ou plus bas, presque jamais à sa hauteur.
 - **Le fil** est là quatre pages sur cinq. Il traverse d'un bord à l'autre,
   passe dans le plus grand blanc, y fait une ou deux boucles. Il entre à la
   hauteur où il est sorti de la page d'avant. Pas de fil sur une page déjà

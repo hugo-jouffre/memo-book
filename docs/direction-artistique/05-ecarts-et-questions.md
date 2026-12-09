@@ -16,8 +16,9 @@ mesurer sur un carnet rendu comme les précédents.
 | **Angle des photos** | Un entier de 2° à 8°, médiane 4° ; le même deux fois sur 4 doubles pages sur 21 seulement | Trois valeurs fixes pour les bandes (−6,5°, +5°, −2°), une par maquette : 58 % des photos d'un carnet à −6,5° ou +5° | **Fait** — hugo-jouffre/memo-book#357 |
 | **Deux photos** | Toujours en sens opposés ; côte à côte, en éventail | Les deux photos en tête et le trio en portrait se fermaient vers le haut | **Fait** — même PR |
 | **Fil pointillé** | 35 pages sur 45 ; traverse les blancs, se raccorde d'une page à l'autre | Un par double page au plus, seulement derrière une bande de photos | Décision du 12/10/2026 |
-| **Largeur de la carte** | 40 à 59 % de la page | 148 pt, soit 35 % | Les capacités de récit mesurées avec la carte à 148 pt |
-| **Carte et photo** | Se touchent une fois sur deux | Côte à côte, sans recouvrement, hors layouts du 15/10 | Gabarit |
+| **Largeur de la carte** | 40 à 59 % de la page, médiane 49 % | 35 à 43 % | **Fait** là où elle voisine une photo : 45 à 52 % |
+| **Carte et photo** | 15 cartes sur 22 touchent la photo (3 % de la photo en médiane) | Aucune sur 23 : au mieux à 26 pt | **Fait** pour 12 sur 23 ; restent le post-it du récit contourné, la carte sous deux photos en tête et celle de la colonne |
+| **Angle des cartes** | Pas varié : 5° onze fois, 7° huit fois | Un angle par gabarit, de 2° à 6,5° | Pas un écart |
 | **Fréquence des cartes** | 60 % des pages, jamais deux par page | Une toutes les trois pages, puis une toutes les quatre | Décisions du 13/10 et du 08/12 |
 | **Taille des stickers** | Largeur médiane 34 % (jusqu'à 56 %) | 90 à 120 pt, soit 21 à 29 % | **La définition des images** : la référence pose des dessins de 1 024 px, nos exports Notion en font 140 à 280 |
 | **Angle des stickers** | 15 sur 26 droits (ce qui tient debout) ; les autres 3° à 12° | Tous inclinés : −4°, +5° ou +6° selon la place | **Fait** : 0° debout, 4° à 8° à plat, 2° ou 3° en vol |
@@ -43,8 +44,10 @@ identiques en vis-à-vis.
    contour mord sur la colonne dès 3°. La référence la penche de 3° à 5°, avec
    une colonne de texte plus large que la nôtre. Lui donner cet angle demande
    d'élargir sa marge, donc de reprendre la capacité de récit de la page.
-2. **La carte qui touche la photo**, plus large. Elle transforme deux blocs en
-   un groupe.
+2. **La carte qui touche la photo**, plus large — **fait** pour les trois
+   gabarits où elles sont voisines : la carte glisse sous la photo. Reste le
+   post-it du récit contourné, dont la photo change de hauteur d'une page à
+   l'autre.
 3. **Le fil partout** — s'il est rouvert. C'est lui qui rend les seuils de vide
    de la référence atteignables : sans lui, un blanc de 15 % est un trou ; avec
    lui, c'est une respiration.

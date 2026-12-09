@@ -213,14 +213,23 @@ et en vis-à-vis deux photos seules penchent en sens opposés 9 fois sur 12.
 
 ### T6 — La carte penche à contre-pente de la photo
 
-11 fois sur 16. Angle le plus fréquent : +5°. Largeur : 40 à 59 % de la page —
-bien plus large qu'un post-it. Une pince en haut (25 cartes sur 27).
+Parmi les cartes qui touchent une photo, 11 sur 15 ; sur toutes les pages qui
+ont une carte et une photo, 15 sur 22. Largeur : 40 à 59 % de la page, 49 % en
+médiane — bien plus large qu'un post-it. Une pince en haut (25 cartes sur 27).
+
+**L'angle des cartes, lui, n'est pas varié** : 11 cartes sur 27 penchent de 5°,
+8 de 7°. Deux gestes, répétés — c'est la photo qui change d'une page à l'autre,
+pas la carte.
 
 ### T7 — La carte et la photo se tiennent
 
-Une carte sur deux (13 sur 27) touche une photo : elle en mord un coin (9 fois,
-médiane 3 %) ou la photo passe devant elle (4 fois, ≈ 8 % de la carte). Elles
-forment un groupe ; le récit va de l'autre côté.
+Recompté au polygone près : sur les 22 pages qui ont une carte et une photo,
+**15 cartes touchent la photo**, 2 s'en approchent à moins de 12 pt, 5 en sont
+loin (85 pt et plus). Ce qu'elles ont en commun fait 3 % de la photo en
+médiane — 0, 0, 0, 1, 2, 2, 2, 3, 3, 5, 5, 7, 7, 10 et une fois 20 %. La carte
+est dessus 10 fois, la photo 5 fois. La carte est à côté de la photo (9 fois à
+gauche, 9 à droite) et décalée : plus haut 12 fois, plus bas 8, à sa hauteur 2
+fois seulement. Elles forment un groupe ; le récit va de l'autre côté.
 
 ### T8 — Le fil relie tout
 
