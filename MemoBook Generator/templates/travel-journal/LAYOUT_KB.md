@@ -742,7 +742,7 @@ de mise en page, gabarit) :
 | Page de suite | **Rien** ne rappelle l'étape : le texte continue |
 | Corps et interligne | **Légèrement ajustables** (±1 pt) pour remplir une page — § « Corps ajusté d'un point » |
 | Étiquette de titre sur une photo | **Écrite par l'IA, une par double page au plus**, modifiable par le voyageur ; un sticker centré en haut de la photo, en Playfair Display Bold (15/10/2026) |
-| Habillage des photos | **Toujours** contour dessiné, inclinaison et scotch (le cadre blanc est remplacé par un contour noir le 13/10/2026) |
+| Habillage des photos | **Toujours** contour dessiné, inclinaison et scotch (le cadre blanc est remplacé par un contour noir le 13/10/2026). L'inclinaison n'est plus celle de l'emplacement mais celle de la photo, de 2° à 7° (09/12/2026) — voir § « L'habillage des photos » |
 | Légendes des pages de photos | **Jamais** |
 | Photo en pleine page | **De temps en temps** : une par chapitre au plus |
 | Stickers | **Bibliothèque dessinée**, liés au récit, autant par étape que le réglage « Décorations » (2 par défaut), deux par page au plus |
@@ -836,6 +836,33 @@ inclinées (±1,2°), sauf la planche en colonnes, droite. L'atelier pose le coi
 du scotch tour à tour (`habillerPhotos`). Seules exceptions : la photo réduite
 sans être rognée (`contain`), sans scotch, dont le contour épouse l'image
 (`tirage`), et la pleine page, sans rien.
+
+**L'inclinaison** (Hugo, 09/12/2026 : des mises en page « correctes mais
+mécaniques » ; d'après le carnet de Maÿlis, mesuré dans son PDF). Le gabarit
+n'avait que trois angles pour ses bandes — −6,5°, +5°, −2° — et un angle fixe
+par maquette : sur un carnet rendu, 58 % des photos penchaient de −6,5° ou de
++5°. Le composeur donne maintenant son angle à chaque photo (`angle`,
+`inclinerPhotos`) :
+
+- **un angle entier de 2° à 7°, jamais droit**, tiré de la distribution de la
+  référence (2° à 8°, médiane 4°) d'après la photo elle-même : il ne change pas
+  quand on retouche une autre page ;
+- **deux photos d'une page penchent en sens opposés** (9 pages sur 9 dans la
+  référence) et restent à 2° l'une de l'autre ; côte à côte, elles s'ouvrent
+  **en éventail**, celle de gauche vers la gauche (6 sur 6) — les deux photos
+  en tête et le trio en portrait faisaient l'inverse ;
+- **jamais deux fois le même angle sur une double page**, tant qu'il en reste
+  un de libre ;
+- **à contre-pente du post-it** posé contre la photo (11 fois sur 16) ;
+- **une photo seule penche vers le pli**, trois fois sur quatre (21 sur 29).
+
+Chaque emplacement a son plafond (`PLAFOND_ANGLE`), mesuré sur 150 pages
+rendues à chaque angle de −10° à +10° : au-delà, le contour dessiné touche le
+récit ou un coin s'approche de la coupe. ⚠ **La photo que le récit contourne
+reste à 2°** — à 3°, son contour mord sur la colonne qui la longe sur 300 pt —
+et ne varie que de sens. La grande photo en tête (−2°), les planches (±1,2°) et
+la planche en colonnes (droite) gardent l'angle du gabarit, qui reste aussi le
+repli d'un payload sans `angle`.
 
 **Le contour** (13/10/2026, d'après le carnet de Maylis) : pas de passe-partout
 blanc, la photo remplit son emplacement ; un trait noir tracé à la main (trois
@@ -1367,6 +1394,7 @@ tableau.
 | `tape_corner` | `top-left`, `top-right`, `bottom-left`, `bottom-right`, `top` | Pose un scotch dans ce coin. **Absent = pas de scotch** : mieux vaut aucun scotch qu'un scotch sur un visage |
 | `focus` | deux pourcentages, ex. `17% 50%` | Point que le recadrage préserve. Absent = recadrage centré |
 | `fit` | `cover` (défaut), `contain` | `contain` : photo réduite, jamais rognée, cadre ajusté à l'image — photo de groupe, ou rognage au-delà d'un tiers. Pas de scotch sur une photo `contain` |
+| `angle` | un entier de −7 à 7, hors 0 et ±1 | L'inclinaison de la photo, en degrés, négative vers la gauche. Posée par le composeur (`inclinerPhotos`). **Absent = l'angle fixe de l'emplacement** |
 
 **L'agent ne remplit pas ces champs à la main.** Ils sortent de
 `backend/src/services/photoAnalysis.ts`, qui mesure la photo : coin le plus

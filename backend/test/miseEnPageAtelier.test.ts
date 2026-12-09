@@ -17,6 +17,7 @@ const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   layoutAvecEncart: (plan: unknown) => string | null;
   bandeAjustee: (photos: unknown[], avecEncart: boolean) => { poids: number[]; bandeMax: number } | null;
   couperEnDeux: (texte: string[]) => [string[], string[]];
+  inclinerPhotos: (jours: Jour[], pagesAvant: number, graines?: (photo: unknown) => number | null) => Jour[];
 };
 const carte = require("../../MemoBook Generator/public/carte.js") as {
   renderMapDataUri: (contours: unknown, requete: unknown) => string;
@@ -1588,5 +1589,153 @@ describe("un sticker ne couvre pas un encart", () => {
     // sticker de bande n'était jamais posé.
     const jours = composer(false);
     expect(jours.flatMap(places).filter((p) => p.startsWith("band")).length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * **L'inclinaison des photos** (Hugo, 09/12/2026 : des mises en page
+ * « correctes mais mécaniques »).
+ *
+ * Le gabarit n'avait que trois angles pour ses bandes — −6,5°, +5°, −2° — et
+ * un angle fixe par maquette. Mesuré sur un carnet rendu : 58 % des photos
+ * penchaient de −6,5° ou de +5°. Le carnet composé à la main qui sert de
+ * référence (`docs/direction-artistique/`) ne répète presque rien : un angle
+ * entier de 2° à 8° par photo, deux photos d'une page toujours en sens opposés
+ * (9 pages sur 9), en éventail quand elles sont côte à côte (6 sur 6).
+ */
+describe("l'inclinaison des photos", () => {
+  type Photo = { url: string; angle?: number };
+  const photosDe = (j: Jour) => j.photos as unknown as Photo[];
+  const inclinees = (j: Jour) => photosDe(j).filter((p) => typeof p.angle === "number") as Required<Photo>[];
+  const long = (n: number) => Array.from({ length: n }, (_, i) => paragrapheDe(`le marché ${i}`, 2)).join(" ");
+  const FORMATS = [0.75, 0.75, 1.33, 0.75, 0.56, 1, 0.75, 1.5];
+  /** Un carnet varié : six longueurs de récit, de 0 à 8 photos de tous formats. */
+  const carnet = (options: Record<string, unknown> = {}): Jour[] => {
+    const etapes: ReturnType<typeof etape>[] = [];
+    for (const paragraphes of [1, 2, 3, 4, 5, 6]) {
+      for (let nb = 0; nb <= 8; nb += 1) {
+        const i = etapes.length;
+        const photos = Array.from({ length: nb }, (_, k) => photo(`e${i}-${k}`, FORMATS[(i + k * 3) % FORMATS.length]));
+        etapes.push(
+          etape(long(paragraphes), photos, {
+            photos: photos.map((ph, k) => ({ id: ph.id, paragraphe: k % paragraphes, scene: `s${k}` })),
+            funFacts: [{ texte: "Paros a donné son marbre à la Vénus de Milo.", pertinence: 8, registre: "culture", paragraphe: 0 }],
+          }),
+        );
+      }
+    }
+    return M.composerJours(etapes, { pagesAvant: 2, funFacts: true, ...options });
+  };
+  const jours = carnet();
+  const toutes = jours.flatMap(inclinees);
+
+  it("donne à chaque photo un angle entier de 2° à 7°, jamais droit", () => {
+    expect(toutes.length).toBeGreaterThan(100);
+    for (const p of toutes) {
+      expect(Number.isInteger(p.angle)).toBe(true);
+      expect(Math.abs(p.angle)).toBeGreaterThanOrEqual(2);
+      expect(Math.abs(p.angle)).toBeLessThanOrEqual(7);
+    }
+  });
+
+  it("ne laisse plus deux angles porter la moitié du carnet", () => {
+    // Avant : −6,5° et +5° sur 46 % des photos de ce carnet, 58 % sur celui de
+    // Gaëlle. La référence a sept amplitudes, la plus fréquente sur un quart
+    // de ses photos.
+    const compte = new Map<number, number>();
+    for (const p of toutes) compte.set(p.angle, (compte.get(p.angle) ?? 0) + 1);
+    const tries = [...compte.values()].sort((a, b) => b - a);
+    expect(compte.size).toBeGreaterThanOrEqual(8);
+    expect(((tries[0] ?? 0) + (tries[1] ?? 0)) / toutes.length).toBeLessThan(0.4);
+  });
+
+  it("ouvre en éventail deux photos côte à côte : celle de gauche vers la gauche", () => {
+    // Les deux photos en tête faisaient l'inverse (+2° et −5°), et le trio en
+    // portrait aussi (+3° et −4°).
+    const paires = jours.flatMap((j) => {
+      const p = photosDe(j);
+      if ((j["layout_split_left"] || j["layout_photos_en_tete"] || j["layout_chapter_map"]) && p.length === 2) return [p];
+      if (j["layout_trio_portrait"] || j["layout_trio_landscape"]) return [p.slice(1)];
+      return [];
+    });
+    expect(paires.length).toBeGreaterThan(20);
+    expect(jours.some((j) => j["layout_photos_en_tete"])).toBe(true);
+    expect(jours.some((j) => j["layout_trio_portrait"])).toBe(true);
+    for (const [g, d] of paires) {
+      expect(g?.angle).toBeLessThan(0);
+      expect(d?.angle).toBeGreaterThan(0);
+    }
+  });
+
+  it("penche en sens opposés les deux photos d'une page, à 2° l'une de l'autre", () => {
+    const deux = jours.map(inclinees).filter((l) => l.length === 2);
+    expect(deux.length).toBeGreaterThan(30);
+    for (const [a, b] of deux) {
+      expect(a!.angle * b!.angle).toBeLessThan(0);
+      expect(Math.abs(Math.abs(a!.angle) - Math.abs(b!.angle))).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("garde la photo à contre-pente du post-it posé contre elle", () => {
+    // Le post-it flottant penche à droite (+6,5°), celui du récit contourné à
+    // gauche (−5°), celui du bas de l'ouverture à deux photos à droite (+5°).
+    const avecEncart = (j: Jour) => ((j["fun_facts"] as string[]) || []).length > 0 && j["case_fun_fact"] === undefined;
+    const flottantes = jours.filter((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && avecEncart(j) && photosDe(j).length === 1);
+    const contournees = jours.filter((j) => j["layout_recit_photo"] && avecEncart(j));
+    const ouvertures = jours.filter((j) => j["layout_recit_deux_photos"] && avecEncart(j));
+    expect(flottantes.length * contournees.length * ouvertures.length).toBeGreaterThan(0);
+    for (const j of flottantes) expect(photosDe(j)[0]?.angle).toBeLessThan(0);
+    for (const j of contournees) expect(photosDe(j)[0]?.angle).toBeGreaterThan(0);
+    for (const j of ouvertures) expect(photosDe(j)[1]?.angle).toBeLessThan(0);
+  });
+
+  it("ne penche que de 2° la photo que le récit contourne", () => {
+    // Mesuré sur page rendue : à 3°, son contour dessiné mord sur la colonne
+    // de texte qui la longe sur 300 pt.
+    const contournees = jours.filter((j) => j["layout_recit_photo"]);
+    expect(contournees.length).toBeGreaterThan(5);
+    for (const j of contournees) expect(Math.abs(photosDe(j)[0]?.angle ?? 0)).toBe(2);
+    // Elle varie de sens, elle : une sans post-it penche vers le pli.
+    expect(new Set(contournees.map((j) => Math.sign(photosDe(j)[0]?.angle ?? 0))).size).toBe(2);
+  });
+
+  it("laisse leur angle de gabarit aux planches, à la pleine page et à la grande photo en tête", () => {
+    const planches = jours.filter((j) => j["layout_photo_page"] && photosDe(j).length + (j["case_fun_fact"] === undefined ? 0 : 1) >= 3);
+    expect(planches.length).toBeGreaterThan(0);
+    for (const j of planches) expect(inclinees(j)).toEqual([]);
+    const fixes = M.inclinerPhotos(
+      [
+        { layout_hero_top: true, body_html: "", photos: [{ url: "a" }] },
+        { layout_photo_page: true, pleine_page: true, body_html: "", photos: [{ url: "b" }] },
+      ],
+      2,
+    );
+    expect(fixes.flatMap(inclinees)).toEqual([]);
+  });
+
+  it("ne répète pas un angle sur une double page tant qu'il en reste", () => {
+    // Quatre photos qui tirent toutes la même amplitude : deux bandes en vis-à-vis.
+    const bande = (): Jour => ({ layout_split_left: true, body_html: "", photos: [{ url: "a" }, { url: "b" }] });
+    // `pagesAvant` 1 : la première page est à gauche, la suivante lui fait face.
+    const [g, d, seule] = M.inclinerPhotos([bande(), bande(), bande()], 1, () => 0);
+    const amplitudes = [...inclinees(g!), ...inclinees(d!)].map((p) => Math.abs(p.angle));
+    expect(new Set(amplitudes).size).toBe(4);
+    // La double page suivante repart de l'amplitude tirée.
+    expect(Math.abs(inclinees(seule!)[0]!.angle)).toBe(Math.abs(inclinees(g!)[0]!.angle));
+  });
+
+  it("penche une photo seule vers le pli, trois fois sur quatre", () => {
+    // Dans la référence, 21 photos seules sur 29 regardent la page d'en face.
+    const page = (): Jour => ({ layout_story_facts: true, body_html: "", fun_facts: [], photos: [{ url: "a" }] });
+    const vers = (graine: number) => M.inclinerPhotos([page(), page()], 1, () => graine).map((j) => Math.sign(inclinees(j)[0]!.angle));
+    // Page de gauche : le pli est à droite. Page de droite : à gauche.
+    expect(vers(1 << 8)).toEqual([1, -1]);
+    expect(vers(2 << 8)).toEqual([1, -1]);
+    expect(vers(3 << 8)).toEqual([1, -1]);
+    expect(vers(0)).toEqual([-1, 1]);
+  });
+
+  it("rend le même carnet deux fois de la même façon", () => {
+    expect(carnet().flatMap(inclinees).map((p) => p.angle)).toEqual(toutes.map((p) => p.angle));
   });
 });

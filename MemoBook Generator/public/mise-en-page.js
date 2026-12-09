@@ -479,10 +479,15 @@
    */
   const COIN_IMPOSE = { layout_recit_photo: "bottom-right", layout_recit_deux_photos: "top-left" };
 
+  /** La graine de chaque photo habillée, hors du payload : son identifiant. */
+  const GRAINES = new WeakMap();
+
   function habillerPhotos(plan, rendues, rangPage) {
     const etiquetee = plan.photos.find((p) => p.id === plan.etiquette);
     return rendues.map((item, k) => {
       const objet = typeof item === "string" ? { url: item } : { ...item };
+      const source = plan.photos.find((p) => p.src === objet.url);
+      if (source?.id != null) GRAINES.set(objet, graineDe(source.id));
       if (objet.fit !== "contain" && !plan.pleinePage) {
         objet.tape_corner = (k === 0 && COIN_IMPOSE[plan.layout]) || COINS_SCOTCH[(rangPage + k) % COINS_SCOTCH.length];
       }
@@ -2774,6 +2779,178 @@
     return bilan;
   }
 
+  /* ------------------------------------------------ l'inclinaison des photos --- */
+
+  /**
+   * L'inclinaison des photos (Hugo, 09/12/2026 : des mises en page « correctes
+   * mais mécaniques »). Le gabarit n'avait que trois angles pour ses bandes —
+   * −6,5°, +5°, −2° — et un angle fixe par maquette : sur un carnet, deux
+   * photos sur cinq penchaient de −6,5° ou de +5°.
+   *
+   * Le carnet composé à la main qui sert de référence (Maÿlis — Philippines,
+   * `docs/direction-artistique/`) ne répète presque rien. Mesuré dans son PDF,
+   * sur 51 photos : un angle entier de 2° à 8°, médiane 4° ; une seule photo
+   * droite. `AMPLITUDES` est cette distribution ramenée à seize tirages — 2°
+   * deux fois, 3° trois fois, 4° et 5° quatre fois, 6°, 7° et 8° une fois.
+   */
+  const AMPLITUDES = [4, 5, 3, 4, 5, 2, 7, 3, 5, 4, 2, 6, 4, 5, 3, 8];
+  const ANGLE_MIN = 2;
+  /** L'écart d'amplitude toléré entre deux photos d'une même page, en degrés. */
+  const ECART_ANGLES_PAGE = 2;
+
+  /**
+   * Jusqu'où chaque emplacement peut pencher, en degrés. Mesuré sur 150 pages
+   * rendues, récit à pleine capacité, à chaque angle de −10° à +10° : au-delà
+   * du plafond, le contour dessiné touche le récit (LAYOUT_KB : 3 pt de blanc,
+   * contour et inclinaison compris), ou un coin s'approche du bord de la page
+   * plus qu'aucune photo ne le faisait à −6,5°.
+   *
+   * - `contourne` : la photo en hauteur que le récit longe sur 300 pt. À 3°,
+   *   son contour mord déjà sur la colonne : elle garde ses 2°, et ne varie
+   *   que de sens ;
+   * - `trio_haut` : 4°, pour la même raison ;
+   * - `bande` : 6°, la photo du bord est à 14 pt de la coupe ;
+   * - `album` : une photo seule sur sa page est grande, et les plus grandes
+   *   photos de la référence penchent de 3° à 5°.
+   *
+   * La grande photo en tête (`layout_hero_top`, 84 % de la largeur) et les
+   * planches de trois photos et plus n'y sont pas : elles gardent l'angle du
+   * gabarit, le seul que leurs marges permettent.
+   */
+  const PLAFOND_ANGLE = {
+    bande: 6,
+    centre: 3,
+    flottante: 6,
+    contourne: 2,
+    entoure: 7,
+    bas: 7,
+    tete: 7,
+    milieu: 5,
+    chapitre: 5,
+    trio_haut: 4,
+    trio_bas: 6,
+    album: 4,
+    album_deux: 5,
+  };
+
+  /** Penche à gauche, penche à droite : le signe de l'angle, comme en CSS. */
+  const A_GAUCHE = -1;
+  const A_DROITE = 1;
+
+  /**
+   * Les emplacements de photo d'une page composée, dans l'ordre de ses
+   * photos : `{ plafond, sens }`, ou `null` quand la photo garde l'angle du
+   * gabarit. `sens` est imposé par la composition, ou nul quand la photo est
+   * libre de pencher d'un côté ou de l'autre. Le miroir des branches du
+   * gabarit (`index.html`), qui décide seul de la place de chaque photo.
+   *
+   * Les règles, toutes mesurées dans le carnet de référence :
+   *
+   * - **deux photos d'une même page penchent en sens opposés** (9 pages sur
+   *   9), et côte à côte elles s'ouvrent en éventail, celle de gauche vers la
+   *   gauche (6 sur 6). Les deux photos en tête faisaient l'inverse ;
+   * - **une carte penche à contre-pente de la photo qu'elle touche** (11 fois
+   *   sur 16) : à côté d'un post-it, la photo garde le sens opposé au sien.
+   */
+  function emplacementsDe(jour) {
+    const n = (jour.photos || []).length;
+    if (!n || jour.pleine_page) return null;
+    const encart = Boolean(jour.fun_facts?.length) && jour.case_fun_fact === undefined;
+    const place = (nom, sens = 0) => ({ plafond: PLAFOND_ANGLE[nom], sens });
+    // Une bande : la première photo penche à gauche, la dernière à droite,
+    // celle du milieu à peine.
+    const bande = () =>
+      Array.from({ length: n }, (_, k) => (k === 0 ? place("bande", A_GAUCHE) : k === n - 1 ? place("bande", A_DROITE) : place("centre")));
+
+    if (jour.layout_photo_page || jour.layout_photo_wall_intro) {
+      const cases = n + (jour.case_fun_fact === undefined ? 0 : 1);
+      if (cases > 2) return null;
+      if (cases === 1) return [place("album")];
+      // Deux emplacements en diagonale, en haut à gauche et en bas à droite ;
+      // le fun fact en prend un quand il y en a un.
+      if (n === 1) return [place("album_deux", jour.case_fun_fact === 0 ? A_DROITE : A_GAUCHE)];
+      return [place("album_deux", A_GAUCHE), place("album_deux", A_DROITE)];
+    }
+    // Le gabarit ne rend que les deux premières photos de ces bandes.
+    const paire = [place("bande", A_GAUCHE), place("bande", A_DROITE)];
+    if (jour.layout_chapter_map) return n === 1 ? [place("chapitre")] : paire;
+    if (jour.layout_split_left) return n >= 2 ? paire : null;
+    if (jour.layout_collage) return n >= 2 ? bande() : null;
+    if (jour.layout_recit_photo) return [place("contourne", encart ? A_DROITE : 0)];
+    if (jour.layout_recit_deux_photos) {
+      // Le post-it du bas penche à droite : la photo posée contre lui penche à
+      // gauche, et celle du haut à l'opposé. Sans post-it, l'éventail.
+      return encart ? [place("entoure", A_DROITE), place("bas", A_GAUCHE)] : [place("entoure", A_GAUCHE), place("bas", A_DROITE)];
+    }
+    if (jour.layout_photos_en_tete) return [place("tete", A_GAUCHE), place("tete", A_DROITE)];
+    if (jour.layout_recit_encart_milieu) return [place("milieu", A_DROITE)];
+    if (jour.layout_trio_portrait || jour.layout_trio_landscape) {
+      // La grande photo penche du côté opposé au récit qui la longe.
+      return [place("trio_haut", jour.trio_cote === "droite" ? A_GAUCHE : A_DROITE), place("trio_bas", A_GAUCHE), place("trio_bas", A_DROITE)];
+    }
+    if (jour.layout_story_opener || jour.layout_story_facts) return [place("flottante", encart ? A_GAUCHE : 0)];
+    return null;
+  }
+
+  /** Un entier stable tiré d'un identifiant de photo (FNV-1a). */
+  function graineDe(id) {
+    let h = 0x811c9dc5;
+    for (const c of String(id)) h = Math.imul(h ^ c.codePointAt(0), 0x01000193);
+    return h >>> 0;
+  }
+
+  /**
+   * Donne son angle à chaque photo (`angle`, en degrés, négatif vers la
+   * gauche) : l'aléa maîtrisé qui fait que deux pages ne se ressemblent pas.
+   *
+   * - **l'amplitude** est tirée de `AMPLITUDES` d'après la photo elle-même
+   *   (`graines`) : elle ne change pas quand on retouche une autre page ;
+   * - elle est bornée au plafond de l'emplacement, puis **écartée des angles
+   *   déjà pris sur la double page** — la référence ne répète un angle que
+   *   sur 4 doubles pages sur 21 ;
+   * - **les photos d'une même page restent à 2° les unes des autres** (8 pages
+   *   sur 9 dans la référence : 5° et 4°, 8° et 6°) : un éventail de 2° et de
+   *   7° a l'air d'une erreur ;
+   * - **le sens** est celui de l'emplacement. Une photo libre penche vers le
+   *   pli, trois fois sur quatre : dans la référence, 21 photos seules sur 29
+   *   regardent la page d'en face.
+   */
+  function inclinerPhotos(jours, pagesAvant, graines = () => null) {
+    const gauche = (i) => (pagesAvant + 1 + i) % 2 === 0;
+    let prises = new Set();
+    jours.forEach((jour, i) => {
+      if (gauche(i) || i === 0) prises = new Set();
+      const places = emplacementsDe(jour);
+      if (!places) return;
+      const surLaPage = [];
+      jour.photos.forEach((photo, k) => {
+        const lieu = places[k];
+        if (!lieu || typeof photo !== "object") return;
+        const graine = graines(photo) ?? graineDe(`${i}-${k}`);
+        const voulu = AMPLITUDES[graine % AMPLITUDES.length];
+        // Les amplitudes permises : sous le plafond, et à `ECART_ANGLES_PAGE`
+        // des photos déjà inclinées sur la page. La plus proche de l'amplitude
+        // tirée parmi celles encore libres sur la double page — la plus petite
+        // à égalité —, sinon la plus proche tout court.
+        const max = Math.max(ANGLE_MIN, lieu.plafond);
+        const permises = [];
+        for (let a = ANGLE_MIN; a <= max; a += 1) {
+          if (surLaPage.every((b) => Math.abs(a - b) <= ECART_ANGLES_PAGE)) permises.push(a);
+        }
+        // Aucune ne convient à toutes : au plus près de la première.
+        if (!permises.length) permises.push(Math.max(ANGLE_MIN, Math.min(max, surLaPage[0])));
+        permises.sort((a, b) => Math.abs(a - voulu) - Math.abs(b - voulu) || a - b);
+        const amplitude = permises.find((a) => !prises.has(a)) ?? permises[0];
+        prises.add(amplitude);
+        surLaPage.push(amplitude);
+        const versLePli = gauche(i) ? A_DROITE : A_GAUCHE;
+        const sens = lieu.sens || ((graine >>> 8) % 4 === 0 ? -versLePli : versLePli);
+        photo.angle = sens * amplitude;
+      });
+    });
+    return jours;
+  }
+
   /* ------------------------------------------------------------ le carnet --- */
 
   const drapeaux = (actif) => ({
@@ -3268,7 +3445,7 @@
     // Le trio met son récit à gauche, puis à droite, tour à tour (maquettes du
     // 15/10/2026).
     let trios = 0;
-    return plans.map((plan, rangPage) => {
+    const jours = plans.map((plan, rangPage) => {
       const decors = {
         trace: plan.trace || "aucun",
         ...(plan.stickers?.length ? { stickers: plan.stickers.map(({ famille, ...s }) => s) } : {}),
@@ -3356,6 +3533,9 @@
         ...jour,
       };
     });
+    // L'inclinaison de chaque photo, une fois chaque page à sa place : elle
+    // dépend du gabarit, du côté de la page et de la page d'en face.
+    return inclinerPhotos(jours, pagesAvant, (photo) => GRAINES.get(photo));
   }
 
   const api = {
@@ -3382,6 +3562,7 @@
     sejourUnique,
     lieuxDuVoyage,
     composition,
+    inclinerPhotos,
     composerJours,
     recalerSurLaCible,
     TOLERANCE_PAGES_CIBLE,
