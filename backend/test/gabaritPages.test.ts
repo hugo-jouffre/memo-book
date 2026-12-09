@@ -337,3 +337,35 @@ describe("gabarit — le fil derrière la zone flottante et les photos en tête 
     expect(fils(page({ trace: "aucun", fun_facts: ["Un fait."] }))).toEqual([]);
   });
 });
+
+describe("gabarit — les tracés se raccordent au pli (09/12/2026)", () => {
+  /**
+   * Deux tracés posés à la même hauteur ne se raccordent que si leurs bouts y
+   * sont : avant, chacun entrait et sortait à sa hauteur (26 → 14, 40 → 20,
+   * 14 → 44 sur 60). Ils sont maintenant à plat, à y = 20, là où tombent les
+   * bords de la page — et leur boucle pend sous cette ligne, pour ressortir
+   * sous les photos.
+   */
+  const traces = [1, 2, 3].map((n) => {
+    const d = html({ days: [jour("1")] }).match(new RegExp(`<symbol id="mb-path-${n}"[^>]*>\\s*<path d="([^"]+)"`))?.[1] ?? "";
+    const nombres = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    return Array.from({ length: nombres.length / 2 }, (_, i) => ({ x: nombres[2 * i]!, y: nombres[2 * i + 1]! }));
+  });
+
+  it("a ses deux bouts à la même hauteur, à plat là où tombent les bords de la page", () => {
+    for (const points of traces) {
+      expect(points.length).toBeGreaterThan(20);
+      expect(points[0]).toEqual({ x: 0, y: 20 });
+      expect(points.at(-1)).toEqual({ x: 500, y: 20 });
+      // Le bord de la page tombe entre 32 et 48 unités d'un côté, 439 et 453 de l'autre.
+      for (const p of points.filter((q) => q.x <= 60 || q.x >= 426)) expect(p.y).toBe(20);
+    }
+  });
+
+  it("garde sa boucle sous la ligne, d'où elle ressort sous les photos", () => {
+    for (const points of traces) {
+      expect(Math.min(...points.map((p) => p.y))).toBe(20);
+      expect(Math.max(...points.map((p) => p.y))).toBeGreaterThan(50);
+    }
+  });
+});

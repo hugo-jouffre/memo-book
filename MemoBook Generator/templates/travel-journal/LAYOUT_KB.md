@@ -577,18 +577,47 @@ variante d'une page à l'autre (`day.trace` : `a`, `b`, `c` ou `aucun`,
 page. Sans `trace` dans le payload, le gabarit ne le pose que sur les pages de
 gauche.
 
-⚠ **Pas encore fait** : le raccord au pli (dans la référence, 6 doubles pages
-sur 10 où il sort d'une page et entre dans l'autre à la même hauteur ; chez
-nous 3 sur 33), et sa visibilité — 66 % de notre trait est caché sous les
-blocs, contre 38 %.
+**Il se voit, et il se raccorde au pli** (second temps, 09/12/2026). Deux
+mesures l'ont guidé :
 
-Décor en trois boucles. **Il ne passe que derrière des photos,
-jamais derrière du texte**, qu'il rendrait illisible.
+- *Il était caché.* Derrière une bande de deux photos, on ne voyait que 17 % du
+  trait : les photos prennent toute la largeur, et sa boucle tombait derrière
+  elles. Dans la référence il croise ses blocs à 71 % de leur hauteur et se
+  voit à 62 % — une seule photo y prend 47 % de la largeur à sa hauteur. **La
+  ligne passe donc au bas des blocs, et la boucle pend dessous**, d'où elle
+  ressort.
+- *Il ne se raccordait pas.* Chaque tracé entrait et sortait à sa hauteur, et
+  seules 2 doubles pages sur 33 avaient leurs deux zones au même niveau. **Les
+  trois tracés ont maintenant leurs deux bouts à la même hauteur**, à plat là
+  où tombent les bords de la page, et les zones du bas de page — bandes de
+  photos, page d'album — le posent sur la même ligne, 43 pt au-dessus du bord.
+
+| Sur 150 pages rendues | Avant le 09/12 | Premier temps | Second temps | Référence |
+|---|---|---|---|---|
+| Pages avec le fil | 37 % | 67 % | 67 % | 78 % |
+| Part visible du trait (médiane) | — | 23 % | 66 % | 64 % |
+| Sous un bloc / à côté / rangée vide | 66 / 25 / 9 % | 66 / 29 / 6 % | 31 / 43 / 25 % | 38 / 38 / 23 % |
+| Raccordé au pli | — | 3 sur 33 | 17 sur 33 | 6 sur 10 |
+| Points du trait sur une ligne de récit | 0 | 0 | 0 | — |
+
+⚠ **Ce qui ne ressemble pas à la référence** : la hauteur. Son centre est à
+95 % de la page en médiane, contre 73 % : nos blocs sont en bas de page, et le
+fil les suit. Et il ne se raccorde pas quand une des deux zones est plus haut
+dans sa page — une bande de photos qui s'arrête au milieu, des photos en
+tête : il reste attaché à ses blocs.
+
+Décor en trois tracés (`#mb-path-1` à `3`, `day.trace` `a`, `b`, `c`) qui ne
+diffèrent que par leur dessin : même boîte, même hauteur aux deux bouts. **Il
+ne passe que derrière des photos, des cartes et des stickers, jamais sur du
+texte**, qu'il rendrait illisible.
 
 Pour le garantir, le tracé est dessiné **dans la bande de photos** (macro
 `mb_trace`, appelée par `.mb-gallery`) et positionné par rapport à elle — pas
-par rapport à la page. Où que la bande se trouve, il la suit, et il ne monte
-jamais au-dessus de 112 pt quand la bande en fait au moins 160. Seuls les
+par rapport à la page. Où que la bande se trouve, il la suit : sa ligne est
+14 pt au-dessus du bas de la bande, sa boucle pend 13 pt dessous, et rien de
+lui ne monte à plus de 16 pt du bas. Sous les deux photos en tête il est
+retourné — la boucle monte derrière elles, la ligne se voit juste dessous, à
+17 pt du récit. Seuls les
 layouts qui ont une bande en portent donc un : `layout_split_left`,
 `layout_collage`, les deux trios (`.mb-trio__bas`), `layout_chapter_map` avec
 deux photos ou plus, et les layouts du 15/10/2026 dans leur bas de page

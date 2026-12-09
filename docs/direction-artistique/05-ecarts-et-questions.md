@@ -15,7 +15,7 @@ mesurer sur un carnet rendu comme les précédents.
 |---|---|---|---|
 | **Angle des photos** | Un entier de 2° à 8°, médiane 4° ; le même deux fois sur 4 doubles pages sur 21 seulement | Trois valeurs fixes pour les bandes (−6,5°, +5°, −2°), une par maquette : 58 % des photos d'un carnet à −6,5° ou +5° | **Fait** — hugo-jouffre/memo-book#357 |
 | **Deux photos** | Toujours en sens opposés ; côte à côte, en éventail | Les deux photos en tête et le trio en portrait se fermaient vers le haut | **Fait** — même PR |
-| **Fil pointillé** | 35 pages sur 45 ; passe **derrière les blocs** (76 % de ses tirets à leur hauteur), sous le récit ; raccordé au pli 6 fois sur 10 | Un par double page au plus : une page sur trois | **Rouvert le 09/12** : sur chaque page qui a une photo ou un post-it, 67 % du carnet d'essai. Restent le raccord au pli et la part cachée (66 % sous les blocs, contre 38 %) |
+| **Fil pointillé** | 35 pages sur 45 ; passe **derrière les blocs** (76 % de ses tirets à leur hauteur), sous le récit ; raccordé au pli 6 fois sur 10 | Un par double page au plus : une page sur trois | **Rouvert le 09/12** : sur chaque page qui a une photo ou un post-it (67 % du carnet d'essai), visible à 66 % (référence 64 %), raccordé au pli 17 fois sur 33. Reste sa hauteur : 95 % de la page en médiane, contre 73 % — nos blocs sont en bas |
 | **Largeur de la carte** | 40 à 59 % de la page, médiane 49 % | 35 à 43 % | **Fait** là où elle voisine une photo : 45 à 52 % |
 | **Carte et photo** | 15 cartes sur 22 touchent la photo (3 % de la photo en médiane) | Aucune sur 23 : au mieux à 26 pt | **Fait** pour 12 sur 23 ; restent le post-it du récit contourné, la carte sous deux photos en tête et celle de la colonne |
 | **Angle des cartes** | Pas varié : 5° onze fois, 7° huit fois | Un angle par gabarit, de 2° à 6,5° | Pas un écart |
@@ -48,10 +48,11 @@ identiques en vis-à-vis.
    gabarits où elles sont voisines : la carte glisse sous la photo. Reste le
    post-it du récit contourné, dont la photo change de hauteur d'une page à
    l'autre.
-3. **Le fil partout** — **rouvert et fait pour la fréquence** : de 37 à 67 % des
-   pages. J'avais écrit qu'il rendrait les seuils de vide atteignables ; c'était
-   faux, il ne passe pas dans les blancs. Restent le raccord au pli et sa
-   visibilité.
+3. **Le fil partout** — **rouvert et fait** : sur 67 % des pages (37 avant),
+   visible à 66 %, raccordé au pli une double page sur deux. J'avais écrit qu'il
+   rendrait les seuils de vide atteignables ; c'était faux, il ne passe pas dans
+   les blancs. Restent les pages qui n'en ont pas : le récit qui contourne une
+   photo, la page de texte seul.
 4. **Les seuils de vide**, à resserrer vers 12 % et 10 % — par la composition,
    pas par le fil.
 5. **Les stickers droits et grands** — droits : **fait**, ce qui tient debout
