@@ -311,3 +311,29 @@ describe("gabarit — la carte contre la photo (09/12/2026)", () => {
     expect(carte(page([]))).not.toContain("mb-card--contre");
   });
 });
+
+describe("gabarit — le fil derrière la zone flottante et les photos en tête (09/12/2026)", () => {
+  const page = (jourDe: Record<string, unknown>) => html({ days: [{ ...jour("1"), ...jourDe }] });
+  const fils = (h: string) => [...h.matchAll(/<div class="mb-path mb-path--([abc])"/g)].map((m) => m[1]);
+  /** Ce qui précède le premier tracé : la balise ouvrante de ce qui le porte. */
+  const porteur = (h: string) => h.slice(0, h.indexOf('<div class="mb-path')).match(/<div class="([^"]*)"[^>]*>\s*$/)?.[1] ?? "";
+
+  it("dessine le tracé dans la zone flottante, derrière la photo et le post-it", () => {
+    const h = page({ trace: "b", fun_facts: ["Bogotá est perchée à 2 640 m."] });
+    expect(fils(h)).toEqual(["b"]);
+    expect(porteur(h)).toBe("mb-day__floats");
+  });
+
+  it("le dessine derrière les deux photos en tête quand elles n'ont pas de post-it", () => {
+    const tete = { layout_story_opener: false, layout_photos_en_tete: true, photos: [photo, photo], trace: "a" };
+    expect(porteur(page(tete))).toBe("mb-tete");
+    // Avec un post-it, le tracé reste à côté de lui, en bas : un seul par page.
+    const avecEncart = page({ ...tete, fun_facts: ["Un fait."] });
+    expect(fils(avecEncart)).toEqual(["a"]);
+    expect(porteur(avecEncart)).toContain("mb-bas");
+  });
+
+  it("n'en dessine aucun quand le composeur n'en veut pas", () => {
+    expect(fils(page({ trace: "aucun", fun_facts: ["Un fait."] }))).toEqual([]);
+  });
+});

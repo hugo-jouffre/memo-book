@@ -560,11 +560,27 @@ pour le premier chapitre où un lieu est nommé.
 
 ## Le tracé pointillé du voyage
 
-**Un par double page au plus** (Hugo, 12/10/2026). L'atelier choisit la page —
-une page qui a une bande de photos, de préférence celle de gauche — et la
-variante, tour à tour (`day.trace` : `a`, `b`, `c` ou `aucun`,
-`decorerDoublesPages`). Sans `trace` dans le payload, le gabarit ne le pose que
-sur les pages de gauche, ce qui garde la même règle.
+**Sur chaque page qui a de quoi le porter** (Hugo, 09/12/2026 : « Rouvre le
+fil »). La règle du 12/10/2026 — un par double page au plus — le posait sur une
+page sur trois : 37 % du carnet d'essai, 30 et 34 % de deux vrais carnets. Le
+carnet de Maÿlis l'a sur 35 pages sur 45.
+
+Mesuré dans son PDF, tiret par tiret : **il passe derrière les blocs, pas dans
+les blancs**. 38 % de ses tirets sont sous une photo, une carte ou un sticker,
+38 % à côté d'eux à leur hauteur, 23 % dans une rangée vide, 2 % à la hauteur
+d'une ligne de récit ; il est sous tout le récit sur 26 pages sur 35. Notre
+place — derrière la bande — était donc la bonne ; il manquait des pages.
+
+L'atelier le pose sur chaque page porteuse (`porteUnTrace`) et change de
+variante d'une page à l'autre (`day.trace` : `a`, `b`, `c` ou `aucun`,
+`decorerDoublesPages`) : jamais le même dessin sur les deux pages d'une double
+page. Sans `trace` dans le payload, le gabarit ne le pose que sur les pages de
+gauche.
+
+⚠ **Pas encore fait** : le raccord au pli (dans la référence, 6 doubles pages
+sur 10 où il sort d'une page et entre dans l'autre à la même hauteur ; chez
+nous 3 sur 33), et sa visibilité — 66 % de notre trait est caché sous les
+blocs, contre 38 %.
 
 Décor en trois boucles. **Il ne passe que derrière des photos,
 jamais derrière du texte**, qu'il rendrait illisible.
@@ -576,9 +592,18 @@ jamais au-dessus de 112 pt quand la bande en fait au moins 160. Seuls les
 layouts qui ont une bande en portent donc un : `layout_split_left`,
 `layout_collage`, les deux trios (`.mb-trio__bas`), `layout_chapter_map` avec
 deux photos ou plus, et les layouts du 15/10/2026 dans leur bas de page
-(`.mb-bas`, `.mb-milieu` ; les photos en tête, seulement à côté du post-it). Le layout par
-défaut (photo flottante), `layout_hero_top` et les pages à `prompt` ou `quiz`
-n'en ont pas.
+(`.mb-bas`, `.mb-milieu`). Depuis le 09/12/2026 s'y ajoutent **la zone
+flottante** du layout par défaut et du récit pleine feuille
+(`.mb-day__floats` : derrière la photo et le post-it) et **les deux photos en
+tête** quand elles n'ont pas de post-it (`.mb-tete`).
+
+Restent sans tracé : le récit qui contourne une photo, la carte de chapitre à
+moins de deux photos (elle a son trajet pointillé), `layout_hero_top`, les
+planches de trois photos et plus, la pleine page, la page de texte seul et les
+pages à `prompt` ou `quiz`.
+
+`backend/test/visual/filDerriereLesBlocs.test.ts` compose un carnet, le rend
+et suit le trait point par point : aucun ne tombe sur une ligne de récit.
 
 > **Pourquoi il passait sous le texte (carnet du 06/10).** Le tracé était posé
 > à hauteur fixe sur la page — 24, 48 ou 96 pt du bas — en supposant la bande
@@ -746,7 +771,7 @@ de mise en page, gabarit) :
 | Légendes des pages de photos | **Jamais** |
 | Photo en pleine page | **De temps en temps** : une par chapitre au plus |
 | Stickers | **Bibliothèque dessinée**, liés au récit, autant par étape que le réglage « Décorations » (2 par défaut), deux par page au plus |
-| Tracé pointillé | **Un par double page au plus**, derrière des photos |
+| Tracé pointillé | ~~Un par double page au plus~~ **Rouvert le 09/12/2026 : sur chaque page qui a une photo ou un post-it pour le porter**, derrière eux — § « Le tracé pointillé du voyage » |
 | Fun fact | **Un post-it partout**, à peu près un toutes les trois pages (13/10/2026), au titre varié et sans mention « rédigé par IA » (15/10/2026) — § « Les fun facts » |
 | Rythme | Jamais deux fois le même design sur une double page |
 | Carte de chapitre | À chaque nouveau lieu |

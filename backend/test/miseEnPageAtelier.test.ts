@@ -508,12 +508,13 @@ describe("mise en page de l'atelier", () => {
       }
     });
 
-    it("pose au plus une étiquette et un tracé par double page", () => {
+    it("pose au plus une étiquette par double page", () => {
+      // Le tracé, lui, n'est plus borné à un par double page : la règle du
+      // 12/10/2026 est rouverte (Hugo, 09/12/2026) — voir « le fil pointillé ».
       const jours = carnet();
       expect(jours.some((j) => objets(j).some((p) => p["label"]))).toBe(true);
       for (const d of doubles(jours)) {
         expect(d.flatMap(objets).filter((p) => p["label"]).length).toBeLessThanOrEqual(1);
-        expect(d.filter((j) => ["a", "b", "c"].includes(String(j["trace"]))).length).toBeLessThanOrEqual(1);
       }
     });
 
@@ -1811,5 +1812,89 @@ describe("l'inclinaison des stickers", () => {
     // Il n'a pas de famille de la bibliothèque : on ne sait pas ce qu'il montre.
     expect(M.angleSticker(undefined, "billet-de-train.png", "top-left")).toBeNull();
     expect(M.angleSticker("billet-de-train.png", "billet-de-train.png", "top-left")).toBeNull();
+  });
+});
+
+/**
+ * **Le fil pointillé, rouvert** (Hugo, 09/12/2026 : « Rouvre le fil »).
+ *
+ * La règle du 12/10/2026 — un tracé par double page au plus — le posait sur
+ * une page sur trois (37 % du carnet d'essai, 30 et 34 % de deux vrais
+ * carnets). Le carnet composé à la main l'a sur 35 pages sur 45.
+ *
+ * Mesuré dans son PDF, tiret par tiret : **il passe derrière les blocs, pas
+ * dans les blancs**. 38 % de ses tirets sont sous une photo, une carte ou un
+ * sticker, 38 % à côté d'eux à leur hauteur, 23 % dans une rangée vide, 2 % à
+ * la hauteur d'une ligne de récit. Notre place — derrière la bande — était
+ * donc la bonne ; il manquait des pages.
+ */
+describe("le fil pointillé", () => {
+  const long = (n: number) => Array.from({ length: n }, (_, i) => paragrapheDe(`le marché ${i}`, 2)).join(" ");
+  const FORMATS = [0.75, 0.75, 1.33, 0.75, 0.56, 1, 0.75, 1.5];
+  const etapes: ReturnType<typeof etape>[] = [];
+  for (const paragraphes of [1, 2, 3, 4, 5, 6]) {
+    for (let nb = 0; nb <= 8; nb += 1) {
+      const i = etapes.length;
+      const photos = Array.from({ length: nb }, (_, k) => photo(`f${i}-${k}`, FORMATS[(i + k * 3) % FORMATS.length]));
+      etapes.push(
+        etape(long(paragraphes), photos, {
+          photos: photos.map((ph, k) => ({ id: ph.id, paragraphe: k % paragraphes, scene: `s${k}` })),
+          funFacts: [{ texte: "Paros a donné son marbre à la Vénus de Milo.", pertinence: 8, registre: "culture", paragraphe: 0 }],
+        }),
+      );
+    }
+  }
+  const jours = M.composerJours(etapes, { pagesAvant: 2, funFacts: true });
+  const trace = (j: Jour) => ["a", "b", "c"].includes(String(j["trace"]));
+  const photosDe = (j: Jour) => (j.photos as unknown[]).length;
+  const encart = (j: Jour) => ((j["fun_facts"] as string[]) || []).length > 0;
+  const cases = (j: Jour) => photosDe(j) + (j["case_fun_fact"] === undefined ? 0 : 1);
+  /** La page a-t-elle une photo ou un post-it derrière lesquels le fil passe ? */
+  const porte = (j: Jour): boolean => {
+    if (j["pleine_page"]) return false;
+    if (j["layout_photo_page"] || j["layout_photo_wall_intro"]) return cases(j) <= 2;
+    if (j["layout_chapter_map"]) return photosDe(j) >= 2;
+    if (j["layout_story_opener"] || j["layout_story_facts"]) return !j["quiz"] && (photosDe(j) >= 1 || encart(j));
+    if (j["layout_story_full"]) return encart(j);
+    return Boolean(
+      j["layout_split_left"] || j["layout_collage"] || j["layout_trio_portrait"] || j["layout_trio_landscape"] || j["layout_recit_deux_photos"] || j["layout_recit_encart_milieu"] || j["layout_photos_en_tete"],
+    );
+  };
+
+  it("passe sur chaque page qui a une photo ou un post-it derrière lesquels passer", () => {
+    const porteuses = jours.filter(porte);
+    // Les deux cas ajoutés : la zone flottante du bas, et les deux photos en tête sans post-it.
+    expect(porteuses.some((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && photosDe(j) === 1)).toBe(true);
+    expect(porteuses.some((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && photosDe(j) === 0 && encart(j))).toBe(true);
+    expect(porteuses.some((j) => j["layout_photos_en_tete"] && !encart(j))).toBe(true);
+    for (const j of porteuses) expect(trace(j), Object.keys(j).find((k) => k.startsWith("layout_") && j[k])).toBe(true);
+  });
+
+  it("ne se pose pas là où rien ne le porte", () => {
+    // Le récit qui contourne une photo, la carte de chapitre (qui a son trajet),
+    // la grande photo en tête, la planche de trois photos et plus, le texte seul.
+    const nues = jours.filter((j) => !porte(j));
+    expect(nues.some((j) => j["layout_recit_photo"])).toBe(true);
+    expect(nues.some((j) => j["layout_photo_page"] && cases(j) >= 3)).toBe(true);
+    expect(nues.some((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && photosDe(j) === 0 && !encart(j))).toBe(true);
+    for (const j of nues) expect(trace(j)).toBe(false);
+  });
+
+  it("est sur plus de la moitié des pages, au lieu d'une sur trois", () => {
+    // Mesuré sur ce carnet : 37 % avant, 67 % après. La référence : 78 %.
+    expect(jours.filter(trace).length / jours.length).toBeGreaterThan(0.55);
+  });
+
+  it("ne dessine jamais le même tracé sur les deux pages d'une double page", () => {
+    let deux = 0;
+    jours.forEach((j, i) => {
+      // `pagesAvant` 2 : la page de rang impair est à gauche, la suivante lui fait face.
+      if ((2 + 1 + i) % 2 !== 0 || !jours[i + 1]) return;
+      const face = jours[i + 1]!;
+      if (!trace(j) || !trace(face)) return;
+      deux += 1;
+      expect(j["trace"]).not.toBe(face["trace"]);
+    });
+    expect(deux).toBeGreaterThan(10);
   });
 });

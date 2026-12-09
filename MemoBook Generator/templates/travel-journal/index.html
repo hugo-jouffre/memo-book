@@ -820,7 +820,7 @@
              « Après-midi à Manille ») : les photos en haut, le récit pleine
              largeur dessous, et le post-it du fun fact pincé en bas à droite,
              le tracé pointillé à côté. #}
-          <div class="mb-tete">
+          <div class="mb-tete">{% if not a_encart %}{{ mb_trace(trace) }}{% endif %}
             {{ mb_photo(day.photos[0], 'tete-a') }}
             {% if day.photos | length >= 2 %}{{ mb_photo(day.photos[1], 'tete-b') }}{% endif %}
           </div>
@@ -901,7 +901,7 @@
             {{ day.body_html | safe }}
           </div></div>
           {% if a_encart %}
-            <div class="mb-day__floats mb-day__floats--sans-photo">{{ mb_encart(day, '', 'pince') }}</div>
+            <div class="mb-day__floats mb-day__floats--sans-photo">{{ mb_trace(trace) }}{{ mb_encart(day, '', 'pince') }}</div>
           {% endif %}
 
         {% else %}
@@ -944,7 +944,7 @@
               </div>
             {% endif %}
           {% elif a_encart or (day.photos and day.photos | length >= 1) %}
-            <div class="mb-day__floats">
+            <div class="mb-day__floats">{{ mb_trace(trace) }}
               {% if a_encart %}{{ mb_encart(day, ('mb-card--contre' if day.photos and day.photos | length >= 1 else ''), 'scotch') }}{% endif %}
               {% if day.photos and day.photos | length >= 1 %}
                 {{ mb_photo(day.photos[0], 'tilt-left') }}

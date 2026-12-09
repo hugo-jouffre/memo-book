@@ -2179,20 +2179,41 @@
 
   /* ------------------------------------------------------------ les décors --- */
 
-  /** Les variantes du tracé pointillé du voyage, tour à tour d'une double page à l'autre. */
+  /** Les variantes du tracé pointillé du voyage, tour à tour d'une page à l'autre. */
   const TRACES = ["a", "b", "c"];
 
   /** Les emplacements de photos d'une planche : ses photos, et le fun fact qui en prend un. */
   const casesDe = (plan) => plan.photos.length + (plan.caseEncart ? 1 : 0);
 
-  /** La page a-t-elle une bande de photos, derrière laquelle le tracé peut passer ? */
+  /**
+   * La page a-t-elle des blocs — photos, post-it — derrière lesquels le tracé
+   * peut passer ?
+   *
+   * **Le fil passe derrière les blocs, pas dans les blancs** (mesuré dans le
+   * PDF du carnet de Maÿlis, tiret par tiret) : 38 % de ses tirets sont sous
+   * une photo, une carte ou un sticker, 38 % à côté d'eux à leur hauteur, 23 %
+   * dans une rangée vide, 2 % à la hauteur d'une ligne de récit. Il est sous
+   * tout le récit sur 26 pages sur 35.
+   *
+   * Depuis le 09/12/2026, la zone flottante du bas — la photo et le post-it
+   * d'une page de récit — le porte aussi, et les deux photos en tête même sans
+   * post-it : c'étaient 0 page sur 25 et 1 sur 8 du carnet d'essai.
+   *
+   * Restent sans tracé : le récit qui contourne une photo (rien sous lui que
+   * le post-it, dont la hauteur change), la carte de chapitre à moins de deux
+   * photos (elle a déjà son trajet pointillé), la grande photo en tête, les
+   * planches de trois photos et plus, la pleine page, la page de texte seul.
+   */
   function porteUnTrace(plan) {
     if (plan.genre === "planche") return !plan.pleinePage && casesDe(plan) <= 2;
     if (plan.layout === "layout_chapter_map") return plan.photos.length >= 2;
-    // Les layouts du 15/10/2026 ont leur tracé dans le bas de page, derrière
-    // la photo et le post-it ; la page aux photos en tête, seulement à côté
-    // du post-it.
-    if (plan.layout === "layout_photos_en_tete") return Boolean(plan.encart);
+    // La zone flottante n'existe qu'avec une photo ou un post-it, et le quiz
+    // la remplace.
+    if (["layout_story_opener", "layout_story_facts"].includes(plan.layout)) {
+      return !plan.quiz && (plan.photos.length >= 1 || Boolean(plan.encart));
+    }
+    // Le récit pleine feuille n'a de zone en bas que pour son post-it.
+    if (plan.layout === "layout_story_full") return Boolean(plan.encart);
     return [
       "layout_split_left",
       "layout_collage",
@@ -2200,6 +2221,7 @@
       "layout_trio_landscape",
       "layout_recit_deux_photos",
       "layout_recit_encart_milieu",
+      "layout_photos_en_tete",
     ].includes(plan.layout);
   }
 
@@ -2517,8 +2539,11 @@
    * - **une étiquette de titre** au plus par double page, sur la photo la
    *   mieux notée qui en a une — celle que le voyageur a écrite passe avant
    *   celles de l'IA ;
-   * - **un tracé pointillé** au plus par double page, derrière une bande de
-   *   photos, de préférence sur la page de gauche ;
+   * - **un tracé pointillé** sur chaque page qui a de quoi le porter
+   *   (`porteUnTrace`), derrière ses photos et son post-it. La règle « un par
+   *   double page au plus » du 12/10/2026 est rouverte (Hugo, 09/12/2026) : le
+   *   carnet de référence a le sien sur 35 pages sur 45, les nôtres sur une
+   *   page sur trois ;
    * - **autant de stickers par étape que le réglage « Décorations »** (1 à 4,
    *   aucun à 0 ; 2 par défaut), deux par page au plus, à leurs places
    *   (`placesSticker`), répartis sur les pages de l'étape (`ordreDesPlaces`) ;
@@ -2548,9 +2573,12 @@
       }
       if (meilleure) meilleure.plan.etiquette = meilleure.photo.id;
 
-      // Le tracé.
-      const porteur = double.find(porteUnTrace);
-      if (porteur) porteur.trace = TRACES[tour++ % TRACES.length];
+      // Le tracé : sur chaque page qui a de quoi le porter, et jamais le même
+      // dessin sur les deux pages d'une double page.
+      for (const plan of double) {
+        if (!porteUnTrace(plan)) continue;
+        plan.trace = TRACES[tour++ % TRACES.length];
+      }
     }
 
     // Les stickers, étape par étape.

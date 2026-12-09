@@ -33,10 +33,23 @@ Le résumé brut compte 52 photos : il inclut un lambeau de 3 % de large sur la
 p.20 — la photo de la p.19 qui déborde sur sa voisine. Les chiffres de ce
 dossier l'écartent, d'où 51.
 
-Trois choses ne sont pas dans les images et ont été relevées à l'œil, page par
-page : le **fil pointillé** (tracé vectoriel), le **scotch** et le nombre de
-lignes de récit. Le **remplissage** vient de notre propre mesure
-(`backend/src/services/remplissage.ts`), appliquée aux pages de référence.
+Deux choses ne sont pas dans les images et ont été relevées à l'œil, page par
+page : le **scotch** et le nombre de lignes de récit. Le **remplissage** vient
+de notre propre mesure (`backend/src/services/remplissage.ts`), appliquée aux
+pages de référence.
+
+Le **fil pointillé**, d'abord relevé à l'œil lui aussi, est mesuré depuis le
+09/12/2026 : dans le PDF ce n'est pas un trait mais 5 000 petits tirets remplis,
+orange-brun, et le récit y est en glyphes vectorisés. `outils/traces-pdf.swift`
+relève chaque forme remplie avec sa couleur, `outils/parcours-du-fil.py` dit
+où tombent ses tirets, à quelle hauteur, et s'il se raccorde d'une page à l'autre. Cette mesure a défait deux phrases
+écrites à l'œil — voir la règle T8.
+
+```bash
+swiftc -O docs/direction-artistique/outils/traces-pdf.swift -o /tmp/traces-pdf
+/tmp/traces-pdf "le-carnet.pdf" /tmp/traces.json
+python3 docs/direction-artistique/outils/parcours-du-fil.py /tmp/traces.json /tmp/elements.json
+```
 
 ## Les chiffres qui comptent
 

@@ -231,14 +231,32 @@ est dessus 10 fois, la photo 5 fois. La carte est à côté de la photo (9 fois 
 gauche, 9 à droite) et décalée : plus haut 12 fois, plus bas 8, à sa hauteur 2
 fois seulement. Elles forment un groupe ; le récit va de l'autre côté.
 
-### T8 — Le fil relie tout
+### T8 — Le fil relie les blocs
 
-Présent sur **35 pages sur 45**. Il traverse la page d'un bord à l'autre, passe
-dans le plus grand vide et y fait une ou deux boucles, glisse derrière les
-photos, les cartes et les stickers. Il entre dans une page à la hauteur où il
-sortait de la précédente (relevé à l'œil : au moins 7 doubles pages sur 22
-raccordées au pli, à moins de 1 % près). Il ne finit qu'une fois : sur une
-épingle (p.34). Les dix pages sans fil sont déjà pleines.
+Présent sur **35 pages sur 45**. C'est un ruban qui traverse la page — d'un
+bord à l'autre sur 25 pages, jusqu'à un seul bord sur 10 — avec une ou deux
+petites boucles.
+
+**Il passe derrière les blocs, pas dans les blancs.** Relevé dans le PDF tiret
+par tiret (le fil y est fait de 5 000 petits tirets remplis) : 38 % sont sous
+une photo, une carte ou un sticker, 38 % à côté d'eux à leur hauteur, 23 % dans
+une rangée vide, 2 % à la hauteur d'une ligne de récit. À sa hauteur on trouve
+une photo sur 18 pages, une carte sur 7, un sticker seul sur 3, rien sur 7. Il
+est sous tout le récit sur 26 pages, entre deux blocs de récit sur 4, au-dessus
+sur 3 ; son centre est à 73 % de la hauteur en médiane.
+
+Au pli, il sort d'une page et entre dans celle d'en face sur 10 doubles pages,
+dont 6 à la même hauteur ; à la tourne, 2 fois sur 9 — autant dire par hasard.
+Il ne finit qu'une fois : sur une épingle (p.34).
+
+Ce n'est pas 35 dessins : une dizaine de formes reviennent, à l'identique (les
+mêmes longueurs sur les p.22, 25, 30, 32 et 44 ; sur les p.7, 21 et 43).
+
+> **Corrigé le 09/12/2026.** J'avais écrit, à l'œil, qu'il « passe dans le
+> plus grand vide » et que « les dix pages sans fil sont déjà pleines ». La
+> mesure dit le contraire : son centre ne tombe dans une bande vide que sur 7
+> pages sur 35, et les pages sans fil sont aussi remplies que les autres (47 %
+> de la page occupée en médiane, contre 46 %).
 
 ### T9 — Peu de stickers, mais grands
 
