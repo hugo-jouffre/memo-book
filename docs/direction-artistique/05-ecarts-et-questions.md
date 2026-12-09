@@ -13,8 +13,8 @@ mesurer sur un carnet rendu comme les précédents.
 
 | Sujet | Le carnet fait main | Notre moteur | Ce qui bloque |
 |---|---|---|---|
-| **Angle des photos** | Continu : 2° à 8°, médiane 4°, jamais deux fois le même sur une double page | Trois valeurs fixes : −6,5°, +5°, −2° (`.mb-photo--tilt-*`) | Rien — `style.css` |
-| **Deux photos** | Toujours en éventail, sens opposés | Selon la classe de la case | Rien |
+| **Angle des photos** | Un entier de 2° à 8°, médiane 4° ; le même deux fois sur 4 doubles pages sur 21 seulement | Trois valeurs fixes pour les bandes (−6,5°, +5°, −2°), une par maquette : 58 % des photos d'un carnet à −6,5° ou +5° | **Fait** — hugo-jouffre/memo-book#357 |
+| **Deux photos** | Toujours en sens opposés ; côte à côte, en éventail | Les deux photos en tête et le trio en portrait se fermaient vers le haut | **Fait** — même PR |
 | **Fil pointillé** | 35 pages sur 45 ; traverse les blancs, se raccorde d'une page à l'autre | Un par double page au plus, seulement derrière une bande de photos | Décision du 12/10/2026 |
 | **Largeur de la carte** | 40 à 59 % de la page | 148 pt, soit 35 % | Les capacités de récit mesurées avec la carte à 148 pt |
 | **Carte et photo** | Se touchent une fois sur deux | Côte à côte, sans recouvrement, hors layouts du 15/10 | Gabarit |
@@ -37,9 +37,12 @@ identiques en vis-à-vis.
 
 ## Ce que je ferais, dans cet ordre
 
-1. **Les angles** — remplacer les trois valeurs fixes par la suite du prompt et
-   garantir l'éventail. Petit, sans conflit, visible sur toutes les pages. C'est
-   le premier signe « machine » qu'on lit dans nos carnets.
+1. **Les angles** — **fait** (hugo-jouffre/memo-book#357). Chaque photo a son
+   angle, deux photos s'ouvrent en éventail. La mesure sur nos pages rendues a
+   posé une limite : **la photo que le récit contourne ne supporte que 2°**, son
+   contour mord sur la colonne dès 3°. La référence la penche de 3° à 5°, avec
+   une colonne de texte plus large que la nôtre. Lui donner cet angle demande
+   d'élargir sa marge, donc de reprendre la capacité de récit de la page.
 2. **La carte qui touche la photo**, plus large. Elle transforme deux blocs en
    un groupe.
 3. **Le fil partout** — s'il est rouvert. C'est lui qui rend les seuils de vide

@@ -120,6 +120,8 @@ Tu peux t'en écarter, mais pour une raison que tu saurais dire.
   page n'a pas de photo, ou une petite.
 - **L'étiquette sur une photo** : une toutes les neuf pages, en haut, sur le
   ciel, inclinée de 5° à 9°.
+- **Une photo seule penche vers le pli**, trois fois sur quatre : elle regarde
+  la page d'en face. Deux photos d'une même page restent à 2° l'une de l'autre.
 - **La photo est en bas sur l'ouverture, en haut une fois sur deux sur la page
   d'en face** : la double page se lit en diagonale.
 - **Une photo sur cinq sort par le haut ou le bas** de la page.
@@ -240,7 +242,8 @@ Les décisions du prompt se répartissent donc ainsi :
 |---|---|---|
 | Photo principale, ordre des photos | l'agent, puis `withBestPhotosFirst` | l'ordre de `photos[]` |
 | Place de la photo, récit qui contourne | le composeur | le choix du `layout_*` |
-| Angle des photos, des cartes | le gabarit | `style.css` — trois valeurs fixes aujourd'hui |
+| Angle des photos | le composeur, depuis hugo-jouffre/memo-book#357 | `inclinerPhotos` : `AMPLITUDES`, `PLAFOND_ANGLE` |
+| Angle des cartes | le gabarit | `style.css` — une valeur fixe par gabarit |
 | Carte contre la photo | le gabarit | les layouts du 15/10 (`recit_deux_photos`, `photos_en_tete`, `recit_encart_milieu`) |
 | Stickers : lesquels, où | le composeur | `stickersDe`, `placesSticker` |
 | Fil | le composeur | `day.trace` |

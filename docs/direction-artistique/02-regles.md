@@ -37,7 +37,9 @@ celle de droite à droite.
 - **Pourquoi.** Deux angles identiques font un motif répété, donc mécanique.
   Opposés, ils se répondent comme deux tirages jetés sur une table.
 - **Dans le carnet.** 9 pages à deux photos sur 9 ; 6 paires côte à côte sur 6
-  en éventail. P.15 : +8° et −6°. P.4 : +3° et −4°.
+  en éventail. P.15 : +8° et −6°. P.4 : +3° et −4°. Des trois diagonales, deux
+  s'ouvrent aussi (p.31, p.48) et une se referme (p.42). Les deux angles sont
+  voisins sans être égaux : à 2° l'un de l'autre sur 8 pages sur 9.
 - **À éviter.** Deux photos à −5° côte à côte.
 
 ### S3 — Jamais plus de deux photos sur une page qui porte du récit
@@ -193,9 +195,13 @@ Jamais deux photos empilées de même taille.
 
 Répartition mesurée des angles de photo : 2° → 14 %, 3° → 18 %, 4° → 24 %,
 5° → 25 %, 6° → 6 %, 7° → 4 %, 8° → 4 %. Autant à gauche (24) qu'à droite (26).
-Jamais deux fois le même angle sur une double page. Une photo de soirée ou de
-fête supporte un angle fort (p.24, −8°) ; un moment calme, un angle faible
-(p.33, −1°).
+Ce sont des angles entiers : la personne qui a composé le carnet a tapé 3, 4
+ou 5, pas tourné à la main. Rarement deux fois le même sur une double page — 4
+doubles pages sur 21 en répètent un. Une photo de soirée ou de fête supporte un
+angle fort (p.24, −8°) ; un moment calme, un angle faible (p.33, −1°).
+
+**Une photo seule regarde la page d'en face** : 21 sur 29 penchent vers le pli,
+et en vis-à-vis deux photos seules penchent en sens opposés 9 fois sur 12.
 
 ### T6 — La carte penche à contre-pente de la photo
 
