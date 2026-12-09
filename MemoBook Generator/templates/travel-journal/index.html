@@ -42,23 +42,37 @@
               stroke="#5d564e" stroke-width="0.7" />
       </symbol>
 
-      <!-- Tracés du voyage : quatre boucles distinctes. Un motif unique répété
-           d'une page à l'autre se lit comme une trame, pas comme un tracé. -->
+      <!-- Tracés du voyage : trois dessins. Un motif unique répété d'une page à
+           l'autre se lit comme une trame, pas comme un tracé.
+
+           Redessinés le 09/12/2026 (le fil rouvert) sur deux mesures du carnet
+           de référence :
+           - **les deux bouts sont à la même hauteur** (y = 20), à plat sur les
+             60 premières et les 75 dernières unités — là où tombent les bords
+             de la page. Deux tracés posés à la même hauteur se raccordent donc
+             au pli, quels que soient leurs dessins ;
+           - **la boucle pend sous cette ligne** (y de 24 à 56). Posée sur le
+             bas des photos, la ligne passe derrière elles et la boucle en
+             ressort : derrière une bande de deux photos, on ne voyait que 17 %
+             du trait. -->
       <symbol id="mb-path-1" viewBox="0 0 500 60" preserveAspectRatio="none">
-        <path d="M0 26 C60 6 118 4 168 20 C214 35 236 54 268 52 C302 50 312 26 292 18
-                 C276 11 262 26 276 38 C296 55 350 56 400 44 C444 33 476 22 500 14"
+        <path d="M0 20 C36 20 64 20 96 20 C140 20 168 26 196 38 C222 50 250 56 268 50
+                 C290 43 290 26 272 24 C256 22 248 36 262 44 C284 56 330 50 362 36
+                 C388 25 404 20 426 20 C452 20 478 20 500 20"
               fill="none" stroke="currentColor" stroke-width="3.4"
               stroke-linecap="round" stroke-dasharray="13 11" />
       </symbol>
       <symbol id="mb-path-2" viewBox="0 0 500 60" preserveAspectRatio="none">
-        <path d="M0 40 C48 44 92 28 140 20 C186 12 214 24 210 36 C206 47 186 48 182 38
-                 C177 26 200 12 240 10 C300 7 344 30 392 34 C438 38 472 28 500 20"
+        <path d="M0 20 C30 20 50 20 78 20 C104 20 124 30 146 42 C166 53 190 52 192 40
+                 C194 30 178 26 168 34 C158 42 176 56 204 50 C236 43 262 26 300 24
+                 C336 22 352 38 378 40 C400 42 408 20 428 20 C452 20 478 20 500 20"
               fill="none" stroke="currentColor" stroke-width="3.2"
               stroke-linecap="round" stroke-dasharray="11 12" />
       </symbol>
       <symbol id="mb-path-3" viewBox="0 0 500 60" preserveAspectRatio="none">
-        <path d="M0 14 C56 30 96 46 152 46 C206 46 232 30 288 28 C330 26 348 44 336 52
-                 C324 59 306 50 314 40 C328 23 380 18 430 26 C464 31 484 38 500 44"
+        <path d="M0 20 C28 20 48 20 70 20 C106 20 132 38 170 42 C206 46 228 30 262 28
+                 C292 26 308 36 324 46 C340 55 364 54 364 42 C364 32 348 30 340 38
+                 C332 46 350 58 374 50 C396 42 404 20 426 20 C452 20 478 20 500 20"
               fill="none" stroke="currentColor" stroke-width="3.5"
               stroke-linecap="round" stroke-dasharray="14 10" />
       </symbol>
@@ -954,6 +968,14 @@
         {% endif %}
 
       </div>
+      {# Le fil d'une page qui n'a ni bande ni zone flottante pour le porter
+         (Hugo, 09/12/2026) : le récit qui contourne une photo, la grande photo
+         en tête, le récit sans photo ni post-it. Il est posé sur la feuille,
+         en bas, à la hauteur de celui d'une bande de bas de page — et
+         seulement quand le composeur le demande (`day.trace`) : lui seul sait
+         que le récit laisse le bas libre. Sans `trace`, rien. #}
+      {% set zone_du_bas = (day.fun_facts and day.fun_facts | length >= 1) or (day.photos and day.photos | length >= 1) or day.prompt or day.quiz %}
+      {% if day.trace in ['a', 'b', 'c'] and (day.layout_recit_photo or day.layout_hero_top or ((day.layout_story_opener or day.layout_story_facts or day.layout_story_full) and not zone_du_bas)) %}<div class="mb-path mb-path--{{ day.trace }} mb-path--page" aria-hidden="true"><svg viewBox="0 0 500 60" preserveAspectRatio="none"><use href="#mb-path-{{ {'a': 1, 'b': 2, 'c': 3}[day.trace] }}" /></svg></div>{% endif %}
       {{ mb_stickers(day, 'page') }}
       {# La mention « rédigé par IA » ne s'imprime plus sous un fun fact (Hugo,
          15/10/2026 : le lecteur n'a pas besoin de le savoir). `ai_note` reste

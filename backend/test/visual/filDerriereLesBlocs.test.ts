@@ -92,7 +92,22 @@ function carnet(): Record<string, unknown>[] {
   return M.composerJours(etapes, { pagesAvant: 2, funFacts: true });
 }
 
-type Fil = { page: number; porteur: string; variante: string; points: number; surLeRecit: number };
+type Fil = {
+  page: number;
+  /** La page est à gauche de sa double page. */
+  gauche: boolean;
+  porteur: string;
+  variante: string;
+  points: number;
+  surLeRecit: number;
+  /** La part du trait qui n'est sous aucune photo, aucune carte, aucun sticker. */
+  visible: number;
+  /** La hauteur du trait aux bords gauche et droit de la page, en points depuis le haut. */
+  entreA: number | null;
+  sortA: number | null;
+  /** Le bas de la zone qui le porte, en points depuis le haut de la page. */
+  basDeZone: number;
+};
 
 describe.runIf(disponible)("le fil derrière les blocs", () => {
   let browser: Browser;
@@ -111,10 +126,31 @@ describe.runIf(disponible)("le fil derrière les blocs", () => {
     // tsx nomme les fonctions fléchées qu'il transmet à la page ; elle ne connaît pas ce nom.
     await page.evaluate("globalThis.__name = (f) => f");
     const mesure = await page.evaluate(() => {
-      const sortie: { page: number; porteur: string; variante: string; points: number; surLeRecit: number }[] = [];
+      const sortie: { page: number; gauche: boolean; porteur: string; variante: string; points: number; surLeRecit: number; visible: number; entreA: number | null; sortA: number | null; basDeZone: number }[] = [];
+      const dans = (x: number, y: number, q: number[][]) => {
+        let sens = 0;
+        for (let i = 0; i < 4; i += 1) {
+          const a = q[i]!, b = q[(i + 1) % 4]!;
+          const c = (b[0]! - a[0]!) * (y - a[1]!) - (b[1]! - a[1]!) * (x - a[0]!);
+          if (c !== 0) {
+            if (sens === 0) sens = Math.sign(c);
+            else if (Math.sign(c) !== sens) return false;
+          }
+        }
+        return true;
+      };
+      const quadDe = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        const tr = getComputedStyle(el).transform;
+        const mm = tr && tr !== "none" ? new DOMMatrixReadOnly(tr) : new DOMMatrixReadOnly();
+        const ox = (r.left + r.right) / 2, oy = (r.top + r.bottom) / 2, lw = el.offsetWidth, lh = el.offsetHeight;
+        return [[-lw / 2, -lh / 2], [lw / 2, -lh / 2], [lw / 2, lh / 2], [-lw / 2, lh / 2]].map(([x, y]) => [ox + mm.a * x! + mm.c * y!, oy + mm.b * x! + mm.d * y!]);
+      };
       const jours = [...document.querySelectorAll<HTMLElement>(".page--day")];
       jours.forEach((pg, rang) => {
         const pr = pg.getBoundingClientRect();
+        const k = 420 / pr.width; // px → pt
+        const blocs = [...pg.querySelectorAll<HTMLElement>(".mb-photo:not(.mb-photo--fun-fact), .mb-card, .mb-sticker img")].map(quadDe);
         // Les lignes du récit, hors photos, cartes et stickers.
         const lignes: DOMRect[] = [];
         const tw = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT);
@@ -135,18 +171,35 @@ describe.runIf(disponible)("le fil derrière les blocs", () => {
           const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, w = el.offsetWidth, h = el.offsetHeight;
           // Le tracé vit dans un repère de 500 × 60, étiré à la boîte, puis tourné ou retourné avec elle.
           const N = 200;
-          let points = 0, surLeRecit = 0;
+          let points = 0, surLeRecit = 0, caches = 0;
+          const aGauche: number[] = [], aDroite: number[] = [];
           // La demi-épaisseur du trait, en pixels : 2 pt.
           const marge = (2 * pr.width) / 420;
           for (let i = 0; i <= N; i += 1) {
             const p = path.getPointAtLength((longueur * i) / N);
             const x0 = (p.x / 500 - 0.5) * w, y0 = (p.y / 60 - 0.5) * h;
             const x = cx + m.a * x0 + m.c * y0, y = cy + m.b * x0 + m.d * y0;
+            // À 6 pt d'un bord de la page : la hauteur où le trait y entre ou en sort.
+            if (Math.abs(x - pr.left) < 6 / k) aGauche.push((y - pr.top) * k);
+            if (Math.abs(x - pr.right) < 6 / k) aDroite.push((y - pr.top) * k);
             if (x < pr.left || x > pr.right || y < pr.top || y > pr.bottom) continue;
             points += 1;
+            if (blocs.some((q) => dans(x, y, q))) caches += 1;
             if (lignes.some((l) => x >= l.left - marge && x <= l.right + marge && y >= l.top - marge && y <= l.bottom + marge)) surLeRecit += 1;
           }
-          sortie.push({ page: rang + 1, porteur: el.parentElement!.className.split(" ")[0]!, variante: [...el.classList].find((c) => c.startsWith("mb-path--"))!.slice(9), points, surLeRecit });
+          const moyenne = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
+          sortie.push({
+            page: rang + 1,
+            gauche: pg.classList.contains("page--gauche"),
+            porteur: el.parentElement!.className.split(" ")[0]!,
+            variante: [...el.classList].find((c) => c.startsWith("mb-path--"))!.slice(9),
+            points,
+            surLeRecit,
+            visible: points ? 1 - caches / points : 0,
+            entreA: moyenne(aGauche),
+            sortA: moyenne(aDroite),
+            basDeZone: (el.parentElement!.getBoundingClientRect().bottom - pr.top) * k,
+          });
         }
       });
       return { fils: sortie, pages: jours.length };
@@ -173,10 +226,69 @@ describe.runIf(disponible)("le fil derrière les blocs", () => {
     expect(porteurs).toContain("mb-gallery");
   });
 
+  it("court en bas de la feuille là où la page n'a ni bande ni zone flottante", () => {
+    // Le récit qui contourne une photo, le récit court sans photo : le tracé y
+    // est enfant de la page elle-même.
+    expect(fils.filter((f) => f.porteur === "page").length).toBeGreaterThan(3);
+  });
+
   it("ne passe jamais sur une ligne de récit", () => {
     for (const f of fils) {
       expect(f.points, `page ${f.page}`).toBeGreaterThan(50);
       expect(f.surLeRecit, `page ${f.page}, ${f.porteur}, tracé ${f.variante}`).toBe(0);
     }
+  });
+
+  /**
+   * **Le fil se voit** (second temps, 09/12/2026). Derrière une bande de deux
+   * photos, on n'en voyait que 17 % : les photos prennent toute la largeur, et
+   * sa boucle tombait derrière elles. Dans la référence, 62 % du fil se voit —
+   * une seule photo y prend 47 % de la largeur à sa hauteur. La ligne passe
+   * maintenant au bas des blocs, et la boucle pend dessous.
+   */
+  it("se voit pour plus de la moitié", () => {
+    const visibles = fils.map((f) => f.visible).sort((a, b) => a - b);
+    // Mesuré : médiane 23 % avant, 66 % après. La référence : 64 %.
+    expect(visibles[Math.floor(visibles.length / 2)]).toBeGreaterThan(0.5);
+    // Mais il passe toujours derrière quelque chose : ce n'est pas un trait posé dans le blanc.
+    expect(fils.filter((f) => f.visible < 0.98).length / fils.length).toBeGreaterThan(0.6);
+  });
+
+  /**
+   * **Le fil se raccorde au pli.** Dans la référence, sur 10 doubles pages où
+   * il sort d'une page et entre dans l'autre, 6 le font à la même hauteur. Nos
+   * tracés entraient et sortaient chacun à sa hauteur : 3 doubles pages sur
+   * 33. Leurs deux bouts sont maintenant à la même hauteur, et les zones du
+   * bas de page — bandes de photos, page d'album — le posent sur la même
+   * ligne.
+   */
+  const doubles = () => {
+    const parPage = new Map(fils.map((f) => [f.page, f]));
+    return fils.flatMap((g) => {
+      const d = parPage.get(g.page + 1);
+      return g.gauche && d && !d.gauche && g.sortA !== null && d.entreA !== null ? [{ g, d, ecart: Math.abs(g.sortA - d.entreA) }] : [];
+    });
+  };
+
+  it("se raccorde au pli quand les deux pages le portent en bas", () => {
+    // Le bas de la zone de contenu, où finissent les bandes de bas de page ;
+    // la page d'album, haute comme la feuille, pose son tracé sur la même ligne.
+    const surLaFeuille = (f: Fil) => f.porteur === "mb-photowall" || f.porteur === "page";
+    const basDeContenu = Math.max(...fils.filter((f) => !surLaFeuille(f)).map((f) => f.basDeZone));
+    const enBas = (f: Fil) => surLaFeuille(f) || (["mb-gallery", "mb-bas", "mb-trio__bas"].includes(f.porteur) && Math.abs(f.basDeZone - basDeContenu) < 2);
+    const paires = doubles().filter(({ g, d }) => enBas(g) && enBas(d));
+    expect(paires.length).toBeGreaterThanOrEqual(4);
+    // À 2 pt près : un tiers de pour cent de la hauteur de la page.
+    for (const { g, d, ecart } of paires) expect(ecart, `pages ${g.page} | ${d.page}, ${g.porteur} | ${d.porteur}`).toBeLessThan(2);
+  });
+
+  it("ne se raccorde pas quand une des deux zones est plus haut dans sa page", () => {
+    // Le fil reste attaché à ses blocs : une bande de photos qui s'arrête au
+    // milieu de la page, des photos en tête, n'ont pas leur fil à la hauteur de
+    // la page d'en face. La référence aussi : 4 doubles pages sur 10.
+    const surLaFeuille = (f: Fil) => f.porteur === "mb-photowall" || f.porteur === "page";
+    const decalees = doubles().filter(({ g, d }) => Math.abs(g.basDeZone - d.basDeZone) > 60 && !surLaFeuille(g) && !surLaFeuille(d));
+    expect(decalees.length).toBeGreaterThan(0);
+    for (const { ecart } of decalees) expect(ecart).toBeGreaterThan(30);
   });
 });

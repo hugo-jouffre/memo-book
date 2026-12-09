@@ -1849,21 +1849,29 @@ describe("le fil pointillé", () => {
   const photosDe = (j: Jour) => (j.photos as unknown[]).length;
   const encart = (j: Jour) => ((j["fun_facts"] as string[]) || []).length > 0;
   const cases = (j: Jour) => photosDe(j) + (j["case_fun_fact"] === undefined ? 0 : 1);
-  /** La page a-t-elle une photo ou un post-it derrière lesquels le fil passe ? */
-  const porte = (j: Jour): boolean => {
+  /**
+   * La page a-t-elle une photo ou un post-it derrière lesquels le fil passe ?
+   * `null` quand cela dépend de la longueur du récit : le fil court alors en
+   * bas de la feuille, si le récit la laisse libre.
+   */
+  const porte = (j: Jour): boolean | null => {
     if (j["pleine_page"]) return false;
     if (j["layout_photo_page"] || j["layout_photo_wall_intro"]) return cases(j) <= 2;
     if (j["layout_chapter_map"]) return photosDe(j) >= 2;
-    if (j["layout_story_opener"] || j["layout_story_facts"]) return !j["quiz"] && (photosDe(j) >= 1 || encart(j));
-    if (j["layout_story_full"]) return encart(j);
+    if (j["layout_story_opener"] || j["layout_story_facts"]) return j["quiz"] ? false : photosDe(j) >= 1 || encart(j) ? true : null;
+    if (j["layout_story_full"]) return encart(j) ? true : null;
+    if (j["layout_recit_photo"]) return encart(j) ? true : null;
+    if (j["layout_hero_top"]) return null;
     return Boolean(
       j["layout_split_left"] || j["layout_collage"] || j["layout_trio_portrait"] || j["layout_trio_landscape"] || j["layout_recit_deux_photos"] || j["layout_recit_encart_milieu"] || j["layout_photos_en_tete"],
     );
   };
 
   it("passe sur chaque page qui a une photo ou un post-it derrière lesquels passer", () => {
-    const porteuses = jours.filter(porte);
-    // Les deux cas ajoutés : la zone flottante du bas, et les deux photos en tête sans post-it.
+    const porteuses = jours.filter((j) => porte(j) === true);
+    // Les cas ajoutés : la zone flottante du bas, les deux photos en tête sans
+    // post-it, et le récit qui contourne une photo, derrière son post-it.
+    expect(porteuses.some((j) => j["layout_recit_photo"])).toBe(true);
     expect(porteuses.some((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && photosDe(j) === 1)).toBe(true);
     expect(porteuses.some((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && photosDe(j) === 0 && encart(j))).toBe(true);
     expect(porteuses.some((j) => j["layout_photos_en_tete"] && !encart(j))).toBe(true);
@@ -1871,13 +1879,35 @@ describe("le fil pointillé", () => {
   });
 
   it("ne se pose pas là où rien ne le porte", () => {
-    // Le récit qui contourne une photo, la carte de chapitre (qui a son trajet),
-    // la grande photo en tête, la planche de trois photos et plus, le texte seul.
-    const nues = jours.filter((j) => !porte(j));
-    expect(nues.some((j) => j["layout_recit_photo"])).toBe(true);
+    // La planche de trois photos et plus, la pleine page, la carte de chapitre
+    // à moins de deux photos (elle a déjà son trajet pointillé).
+    const nues = jours.filter((j) => porte(j) === false);
     expect(nues.some((j) => j["layout_photo_page"] && cases(j) >= 3)).toBe(true);
-    expect(nues.some((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && photosDe(j) === 0 && !encart(j))).toBe(true);
     for (const j of nues) expect(trace(j)).toBe(false);
+  });
+
+  /**
+   * **Le fil en bas de la feuille** (09/12/2026). Une page sans bande ni zone
+   * flottante le porte quand son récit laisse le bas libre — la règle des
+   * stickers : 60 % de la capacité de la page au plus. Dans la référence, 7
+   * pages sur 35 ont ainsi le fil sous le récit, sans bloc à sa hauteur.
+   */
+  it("court en bas de la feuille sous un récit court, pas sous une page pleine", () => {
+    const seul = (j: Jour) => (j["layout_story_opener"] || j["layout_story_facts"]) && photosDe(j) === 0 && !encart(j);
+    const signesDe = (j: Jour) => j.body_html.replace(/<[^>]+>/g, "").length;
+    // Un récit d'une phrase : la page d'ouverture a tout son bas libre.
+    const court = M.composerJours([etape(phrase("le port"), [])]);
+    expect(court).toHaveLength(1);
+    expect(seul(court[0]!)).toBeTruthy();
+    expect(trace(court[0]!)).toBe(true);
+    // Un long récit sans photo : ses pages pleines n'ont pas de fil, et aucune
+    // page qui en a un n'est plus remplie qu'une page qui n'en a pas.
+    const plein = M.composerJours([etape(long(9), [])]).filter(seul);
+    const sans = plein.filter((j) => !trace(j));
+    expect(sans.length).toBeGreaterThan(0);
+    for (const j of sans) expect(signesDe(j)).toBeGreaterThan(300);
+    const suites = (l: Jour[]) => l.filter((j) => !j["day_intro"]);
+    for (const a of suites(plein.filter(trace))) for (const b of suites(sans)) expect(signesDe(a)).toBeLessThan(signesDe(b));
   });
 
   it("est sur plus de la moitié des pages, au lieu d'une sur trois", () => {
