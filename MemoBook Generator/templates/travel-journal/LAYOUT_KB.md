@@ -247,7 +247,7 @@ récit la raconte (`mode` sur le point d'arrivée) :
 | Moyen | Trait |
 |---|---|
 | `avion` | **courbe en pointillés serrés** (1.4 1.8) — l'arc d'un vol, bombé vers le haut |
-| `bateau` (ferry, navette maritime, croisière) | **droite en pointillés** (2 2) |
+| `bateau` (ferry, navette maritime, croisière) | **pointillés** (2 2), **par la mer** (voir plus bas) |
 | `train` (TGV, TER) | **droite à longs tirets** (3.2 1.2) |
 | `velo` | **droite à tirets moyens** (1.6 1.4) |
 | `pied` (marche, randonnée) | **droite en pointillés courts** (0.6 1.2) |
@@ -266,6 +266,42 @@ On ne devine pas : si le récit ne dit pas comment on est passé d'une île à
 l'autre, le mode reste inconnu. Dans l'app, l'agent le pose sur chaque point
 (`mode`) ; dans l'atelier, il vient des `trajets` de l'analyse d'étape. Dessin :
 `segmentsDuTrajet`, dans `carte.js` et `mapSvg.ts` (gardés identiques).
+
+**Un trajet en bateau passe par la mer** (Hugo, 08/12/2026 : « l'arc ne doit
+jamais passer à l'intérieur des frontières terrestres »). La route contourne
+les terres (`MiseEnPage.passagesEnMer`) : une grille de 0,05° où les terres
+sont peintes, un plus court chemin sur la mer, à une case du rivage. Deux
+précautions, mesurées sur les contours détaillés (09/12/2026) : la mer la plus
+proche d'un port peut être un bassin fermé (l'estuaire du Tage derrière
+Lisbonne), et l'écart d'une case referme un détroit étroit (Gibraltar, 14 km)
+— les deux ports sont alors raccrochés à **une même mer**, au besoin au ras des
+côtes. Sans passage, la jambe reste une droite.
+
+**Trois règles lisent le voyage entier, pas l'étape seule**
+(`Voyage.lieuxDeSejour`, que suivent les cartes de chapitre et la carte de la
+quatrième de couverture) :
+
+1. **Un trajet n'explique une arrivée que s'il vient d'ailleurs** — au moins le
+   tiers de la jambe depuis le séjour d'avant. « Du port au centre de Cadix, à
+   pied » arrive bien à Cadix ; ce n'est pas ainsi qu'on est venu de Lisbonne.
+2. **Une croisière ne raconte pas chaque traversée.** Quand le récit ne
+   raconte, d'un séjour à l'autre, **que des trajets en bateau, et au moins
+   deux**, les jambes qu'il tait se font en bateau elles aussi : on est resté à
+   bord. Une seule jambe racontée autrement (une voiture louée, un vol), et
+   rien n'est déduit. La première arrivée ne compte pas : on vient de la
+   maison.
+3. **Une traversée déduite que la mer ne relie pas n'en est pas une** : une
+   ville dans les terres garde le trait d'un trajet inconnu.
+
+> Le dos du carnet de Gaëlle (Hugo, 09/12/2026) : deux traversées racontées sur
+> huit. Les six autres coupaient l'Espagne et le Portugal en ligne droite, cinq
+> au trait plein de la route, une — Lisbonne → Cadix, 350 km — au pointillé de
+> la marche. Les cartes de chapitre avaient le même défaut.
+>
+> Limite connue : un voyage qui mêle deux ferrys racontés et de la route jamais
+> racontée (Corse puis Sardaigne en voiture) serait tracé en mer le long des
+> côtes. Il suffit qu'un seul trajet par la route soit raconté pour que rien ne
+> soit déduit.
 
 ### Séjour en un seul lieu : le pays, puis la ville
 
@@ -1590,13 +1626,16 @@ les textes, ni les chiffres, ni la carte.
     le lieu principal de chaque étape (`Voyage.lieuxDeSejour`) : ni les sites
     visités en chemin (une plage, un musée, un village d'excursion), ni les
     escales de transit, ni la maison. Chaque trajet au trait de son moyen de
-    transport (§ « Les cartes ») ; les côtes en trait fin, les villes en
-    anneaux verts, leurs noms placés là où ils ne chevauchent rien, au besoin
-    au bout d'un filet. Le cadre entoure toutes ces villes (une marge, un degré
-    au moins), quel que soit le nombre de pays ;
+    transport (§ « Les cartes »), **une jambe en bateau par la mer** — une
+    croisière ne coupe pas l'Espagne ; les côtes en trait fin, les villes en
+    anneaux verts. **Les noms ne se posent ni sur un autre nom, ni sur un
+    point, ni sur le trajet** ; au plus près du point d'abord — et là, de
+    préférence à la place qui ne touche pas une côte —, puis au bout d'un
+    filet. Le cadre entoure toutes ces villes (une marge, un degré au moins),
+    quel que soit le nombre de pays ;
   - **« Mon voyage en quelques chiffres »** : les jours, les kilomètres
-    parcourus, puis les pays s'il y en a plusieurs — sinon **les lieux de la
-    carte, comptés comme elle les montre** : « 4 îles visitées » pour les
+    parcourus, puis les pays s'il y en a plusieurs — **ceux de la carte** —,
+    sinon **les lieux de la carte, comptés comme elle les montre** : « 4 îles visitées » pour les
     Cyclades, « 3 villes visitées », « 5 lieux visités » quand la carte mêle
     villes et îles. Une île, c'est le `genre: "ile"` de l'analyse ; pour les
     analyses plus anciennes, un site posé sur une terre qui n'est pas la plus
@@ -1617,11 +1656,22 @@ d'étape :
 
 - **kilomètres** : la somme des **trajets racontés** (`trajets` : départ,
   arrivée, moyen de transport), aller et retour compris — à vol d'oiseau en
-  avion et en bateau, **1,3 fois** par la route ou le rail. Aucun trajet
-  raconté : pas de chiffre, plutôt qu'un chiffre inventé ;
+  avion et en bateau, **1,3 fois** par la route ou le rail — **et des jambes
+  que le récit tait**, d'un séjour au suivant, à vol d'oiseau. D'un séjour à
+  l'autre le voyageur a bien fait la route, qu'il la raconte ou non : la ligne
+  droite en est le plancher, pas une invention (Hugo, 09/12/2026 — le dos du
+  carnet de Gaëlle annonçait 1 145 km pour une croisière qui en fait plus de
+  4 000). Ni trajet raconté ni deux séjours : pas de chiffre. Le chiffre reste
+  un minimum : une traversée compte en ligne droite, pas le long de sa route
+  en mer ;
 - **pays visités** et **villes visitées**, distincts : une ville ou un village
   compte comme ville, une île, une plage ou un musée non (`genre`). La maison —
   le départ du premier trajet — n'est ni un lieu visité ni un pays visité.
+  **En quatrième, les pays sont ceux des séjours que la carte montre**, comme
+  les îles et les villes : le chiffre se lit à côté d'elle (Gaëlle : « 6 pays
+  visités » sous une carte qui en montre cinq). Un pays d'excursion, où l'on
+  n'a pas séjourné, n'y compte donc pas ; le bandeau de l'atelier garde le
+  compte du récit.
 
 **Les photos des plats.** L'atelier propose les **trois** photos les plus
 adaptées à la première et **trois autres** pour la quatrième ; le voyageur

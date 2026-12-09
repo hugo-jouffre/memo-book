@@ -38,6 +38,10 @@
   const Voyage = enNode
     ? require("./voyage.js")
     : { nombreCourt: (n) => racine.Voyage.nombreCourt(n), normaliser: (t) => racine.Voyage.normaliser(t) };
+  // La route en mer est celle des cartes de chapitre : le composeur la calcule.
+  const MiseEnPage = enNode
+    ? require("./mise-en-page.js")
+    : { passagesEnMer: (de, vers, terres) => racine.MiseEnPage?.passagesEnMer(de, vers, terres) ?? null };
 
   /**
    * La fiche d'un relié 154 × 216 mm de 48 pages, reçue de Pumbo le 07/10/2026.
@@ -449,16 +453,22 @@
 
   /**
    * Les trois chiffres de la quatrième. Les jours d'abord, puis les
-   * kilomètres quand le récit raconte des trajets, puis les pays quand il y en
-   * a plusieurs — sinon les lieux : « 1 pays visité » ne dit rien d'un voyage
-   * en Grèce, « 4 îles visitées » si. Les lieux sont ceux de la carte
-   * (`sejours`, de `lieuxDeQuatrieme`) ; à défaut, les villes du récit.
+   * kilomètres quand le voyage en compte, puis les pays quand il y en a
+   * plusieurs — sinon les lieux : « 1 pays visité » ne dit rien d'un voyage
+   * en Grèce, « 4 îles visitées » si. Les lieux **et les pays** sont ceux de
+   * la carte (`sejours`, de `lieuxDeQuatrieme`) ; à défaut, ceux du récit.
+   *
+   * Les pays se comptaient sur tout le récit, sites d'excursion compris : au
+   * dos du carnet de Gaëlle (Hugo, 09/12/2026), « 6 pays visités » sous une
+   * carte qui en montre cinq. Le chiffre se lit à côté de la carte ; il
+   * compte ce qu'elle montre, comme les îles et les villes.
    */
   function chiffresQuatrieme({ jours, km, pays, villes, sejours }) {
     const candidats = [];
     if (jours) candidats.push({ valeur: String(jours), libelle: jours > 1 ? "jours\nde voyage" : "jour\nde voyage" });
     if (km) candidats.push({ valeur: Voyage.nombreCourt(km), libelle: "km\nparcourus" });
-    const nPays = pays?.length || 0;
+    const paysDeLaCarte = [...new Set((sejours || []).map((l) => l.pays).filter(Boolean))];
+    const nPays = paysDeLaCarte.length || pays?.length || 0;
     const nVilles = villes?.length || 0;
     const lieuxPays = nPays ? { valeur: String(nPays), libelle: nPays > 1 ? "pays\nvisités" : "pays\nvisité" } : null;
     const lieux = sejours?.length
@@ -562,6 +572,47 @@
 
   const arrondi2 = (v) => Math.round(v * 100) / 100;
 
+  /** Le segment [p, q] traverse-t-il le rectangle `b` = [gauche, haut, droite, bas] ? (Liang–Barsky) */
+  function segmentCroise(p, q, b) {
+    let t0 = 0;
+    let t1 = 1;
+    const dx = q[0] - p[0];
+    const dy = q[1] - p[1];
+    for (const [d, e] of [[-dx, p[0] - b[0]], [dx, b[2] - p[0]], [-dy, p[1] - b[1]], [dy, b[3] - p[1]]]) {
+      if (d === 0) {
+        if (e < 0) return false;
+        continue;
+      }
+      const r = e / d;
+      if (d < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+    return t1 > t0;
+  }
+
+  /**
+   * La route en mer d'une jambe, gardée d'un rendu à l'autre : la maquette se
+   * redessine à chaque retouche, et la recherche prend deux dixièmes de
+   * seconde pour une croisière de huit jambes. Les routes tiennent aux
+   * contours qui les ont données — et à leur nombre : l'atelier les charge
+   * pays par pays dans le même objet, une route cherchée avant la fin du
+   * chargement ne doit pas rester.
+   */
+  const routesEnMer = new WeakMap();
+  function routeEnMer(de, vers, terres, contours) {
+    if (!terres.length || !contours || typeof contours !== "object") return null;
+    let memoire = routesEnMer.get(contours);
+    if (!memoire) routesEnMer.set(contours, (memoire = new Map()));
+    const cle = `${terres.length}:${de.lon},${de.lat}>${vers.lon},${vers.lat}`;
+    if (!memoire.has(cle)) memoire.set(cle, MiseEnPage.passagesEnMer(de, vers, terres));
+    return memoire.get(cle);
+  }
+
   /**
    * La carte de la quatrième : les villes (ou les îles) où le voyage a
    * séjourné, reliées dans l'ordre de visite, chaque trajet au trait de son
@@ -576,6 +627,8 @@
     const { vue, projeter } = Carte.outils.cadrer(cadre, zone.l, zone.h, 0);
     const dans = (p) => [zone.x + p[0], zone.y + p[1]];
     const rect = [zone.x, zone.y, zone.x + zone.l, zone.y + zone.h];
+    // Les côtes tracées, pour que les noms les évitent quand ils le peuvent.
+    const segmentsDesCotes = [];
 
     for (const pays of Object.values(detail || {})) {
       if (!pays?.rings || (pays.bbox && !Carte.outils.seCroisent(pays.bbox, vue))) continue;
@@ -586,6 +639,7 @@
         for (const morceau of couperPolyligne(Carte.outils.simplifier(pts, 0.12), rect)) {
           const [o, s, e, n] = Carte.outils.boiteDe(morceau);
           if (e - o < 0.6 && n - s < 0.6) continue;
+          for (let k = 1; k < morceau.length; k += 1) segmentsDesCotes.push([morceau[k - 1], morceau[k]]);
           elements.push({
             type: "chemin",
             points: morceau.map((p) => p.map(arrondi2)),
@@ -606,22 +660,61 @@
       velo: [1.1, 1.0],
       pied: [0.45, 0.9],
     };
-    const projetes = lieux.map((l) => {
+    // Une jambe en bateau contourne les terres, comme sur les cartes de
+    // chapitre (Hugo, 09/12/2026 : au dos du carnet de Gaëlle, Barcelone →
+    // Gibraltar et Lisbonne → Cadix traversaient l'Espagne en ligne droite).
+    const terres = Object.values(detail || {}).flatMap((p) => p?.rings || []);
+    const projetes = lieux.map((l, i) => {
       const [x, y] = dans(projeter(l.lon, l.lat));
-      return { x: arrondi2(x), y: arrondi2(y), mode: l.mode };
+      const passages = i && l.mode === "bateau" ? routeEnMer(lieux[i - 1], l, terres, detail) : null;
+      return {
+        x: arrondi2(x),
+        y: arrondi2(y),
+        // Une traversée déduite (`Voyage.resterABord`) que la mer ne relie pas
+        // n'en est pas une : son trait redevient celui d'un trajet inconnu.
+        mode: i && l.deduit && terres.length && !passages ? null : l.mode,
+        ...(passages?.length ? { via: passages.map(([lon, lat]) => dans(projeter(lon, lat)).map(arrondi2)) } : {}),
+      };
     });
+    // Une jambe, un tracé : ses points de passage font une seule ligne, dont
+    // les tirets ne repartent pas à chaque coude. Seul l'arc d'un vol reste
+    // une courbe à deux points.
+    const jambes = [];
     for (const s of Carte.outils.segmentsDuTrajet(projetes, null)) {
-      elements.push({
-        type: "chemin",
-        points: [s.a, s.b],
-        courbe: s.c,
-        ferme: false,
-        trait: {
-          couleur: "vert",
-          epaisseur: 0.7,
-          tirets: TIRETS_QUATRIEME[s.mode] || null,
-        },
-      });
+      const derniere = jambes[jambes.length - 1];
+      if (derniere && derniere.jambe === s.jambe && !s.c) derniere.points.push(s.b);
+      else jambes.push({ jambe: s.jambe, mode: s.mode, points: [s.a, s.b], courbe: s.c });
+    }
+    // Ce que le trajet occupe, pour que les noms ne se posent pas dessus : ses
+    // segments, l'arc d'un vol ramené à huit cordes.
+    const segmentsDuTrajet = [];
+    for (const j of jambes) {
+      const ligne = j.courbe
+        ? Array.from({ length: 9 }, (_, k) => {
+            const t = k / 8;
+            const [a, b] = j.points;
+            return [
+              (1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * j.courbe[0] + t * t * b[0],
+              (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * j.courbe[1] + t * t * b[1],
+            ];
+          })
+        : j.points;
+      for (let k = 1; k < ligne.length; k += 1) segmentsDuTrajet.push([ligne[k - 1], ligne[k]]);
+      // Une route en mer peut sortir du cadre de la carte : elle s'y arrête.
+      const morceaux = j.courbe ? [j.points] : couperPolyligne(j.points, rect);
+      for (const morceau of morceaux) {
+        elements.push({
+          type: "chemin",
+          points: morceau.map((p) => p.map(arrondi2)),
+          ...(j.courbe ? { courbe: j.courbe } : {}),
+          ferme: false,
+          trait: {
+            couleur: "vert",
+            epaisseur: 0.7,
+            tirets: TIRETS_QUATRIEME[j.mode] || null,
+          },
+        });
+      }
     }
 
     // Les lieux, une seule fois chacun, et leurs noms.
@@ -631,9 +724,14 @@
       if (!uniques.some((u) => Voyage.normaliser(u.nom) === Voyage.normaliser(l.nom))) uniques.push({ ...l, ...projetes[i] });
     }
     const occupes = uniques.map((u) => [u.x - R - 0.3, u.y - R - 0.3, u.x + R + 0.3, u.y + R + 0.3]);
-    const libre = (b) =>
+    const horsDesBlocs = (b) =>
       b[0] >= rect[0] && b[1] >= rect[1] && b[2] <= rect[2] && b[3] <= rect[3] &&
       !occupes.some((o) => b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3]);
+    // Un nom ne se pose pas non plus sur le trajet : au dos du carnet de
+    // Gaëlle, « Malaga » et « Marseille » étaient barrés par une jambe.
+    const horsDuTrajet = (b) => !segmentsDuTrajet.some(([p, q]) => segmentCroise(p, q, b));
+    const horsDesCotes = (b) => !segmentsDesCotes.some(([p, q]) => segmentCroise(p, q, b));
+    const libre = (b) => horsDesBlocs(b) && horsDuTrajet(b);
     const CORPS = 6.5;
     const hLigne = CORPS * MM_PAR_PT * 1.25;
     for (const u of uniques) {
@@ -662,7 +760,15 @@
           candidats.push({ b, aligne: cos > 0.3 ? "gauche" : cos < -0.3 ? "droite" : "centre", filet: [ax, ay] });
         }
       }
-      const choix = candidats.find((c) => libre(c.b));
+      // Parmi les places au plus près du point, celle qui ne touche pas une
+      // côte d'abord : un nom se lit mieux sur le papier nu qu'à cheval sur le
+      // rivage. Un filet ne vaut pas mieux qu'une côte sous le nom, on ne
+      // s'éloigne donc pas pour si peu. Et faute de place hors du trajet,
+      // mieux vaut un nom barré qu'un lieu sans nom.
+      const choix =
+        candidats.find((c) => !c.filet && libre(c.b) && horsDesCotes(c.b)) ||
+        candidats.find((c) => libre(c.b)) ||
+        candidats.find((c) => horsDesBlocs(c.b));
       if (!choix) continue;
       occupes.push(choix.b);
       if (choix.filet) {

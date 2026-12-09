@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { croisiere, etapeA, trajet as trajetDe, villes } from "./croisiereDeGaelle.js";
 
 /**
  * La mise en page de l'atelier (`MemoBook Generator/public/mise-en-page.js`) :
@@ -12,6 +13,7 @@ const require = createRequire(import.meta.url);
 type Jour = Record<string, unknown> & { photos: (string | { url: string })[]; body_html: string };
 const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   composerJours: (etapes: unknown[], options?: Record<string, unknown>) => Jour[];
+  passagesEnMer: (de: unknown, vers: unknown, terres: unknown) => [number, number][] | null;
   cadreDuVoyage: (lieux: unknown[], pays: string, contours: unknown) => [number, number, number, number] | null;
   composition: (plan: unknown) => string;
   layoutAvecEncart: (plan: unknown) => string | null;
@@ -19,6 +21,10 @@ const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   couperEnDeux: (texte: string[]) => [string[], string[]];
   inclinerPhotos: (jours: Jour[], pagesAvant: number, graines?: (photo: unknown) => number | null) => Jour[];
   angleSticker: (famille: string | undefined, fichier: string, place: string, tour?: number) => number | null;
+};
+const V = require("../../MemoBook Generator/public/voyage.js") as {
+  lieuxDeSejour: (etapes: unknown[]) => { nom: string; lat: number; lon: number }[];
+  distanceKm: (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => number;
 };
 const carte = require("../../MemoBook Generator/public/carte.js") as {
   renderMapDataUri: (contours: unknown, requete: unknown) => string;
@@ -954,6 +960,106 @@ describe("mise en page de l'atelier", () => {
       const [, , e2] = requetes[1]!.cadre;
       expect(e2).toBeGreaterThan(25.9);
       expect(requetes[1]!.cadre).not.toEqual(requetes[0]!.cadre);
+    });
+  });
+
+  /**
+   * La croisière de Gaëlle (Hugo, 09/12/2026) : le récit ne raconte que deux
+   * traversées sur huit, et les cartes traçaient les six autres en ligne
+   * droite par-dessus l'Espagne — l'une au pointillé de la marche.
+   */
+  describe("une croisière qui ne raconte pas chaque traversée", () => {
+    type Point = { label: string; mode: string | null; via?: [number, number][] };
+    const cartesDe = (etapes: typeof croisiere) => {
+      const requetes: { points: Point[] }[] = [];
+      M.composerJours(
+        etapes.map((e) => etape(paragrapheDe("le port", 1), [], { ...e.analyse, photos: [] }, e.analyse.lieu.nom)),
+        { contours, dessinerCarte: (r: { points: Point[] }) => (requetes.push(r), "data:image/svg+xml;base64,") },
+      );
+      return requetes;
+    };
+
+    it("trace en bateau, par la mer, les traversées que le récit tait", () => {
+      const cartes = cartesDe(croisiere);
+      const arrivee = (nom: string) => cartes.map((c) => c.points[c.points.length - 1]!).find((p) => p.label === nom)!;
+      // (Gibraltar n'a pas de carte ici : les contours du monde ne le situent pas.)
+      for (const nom of ["Lisbonne", "Malaga", "Ibiza"]) {
+        expect(arrivee(nom).mode, nom).toBe("bateau");
+        expect(arrivee(nom).via!.length, nom).toBeGreaterThan(0);
+      }
+      // Du port au centre de Cadix à pied : ce n'est pas ainsi qu'on est venu de Lisbonne.
+      expect(arrivee("Cadix").mode).toBe("bateau");
+    });
+
+    it("laisse inconnue une jambe dès que le voyage ne se fait plus qu'en bateau", () => {
+      const { barcelone, cadix } = villes;
+      const cartes = cartesDe([
+        ...croisiere.slice(0, 3),
+        etapeA(cadix, [trajetDe(barcelone, cadix, "voiture")]),
+        ...croisiere.slice(6),
+      ]);
+      const malaga = cartes.map((c) => c.points[c.points.length - 1]!).find((p) => p.label === "Malaga")!;
+      expect(malaga.mode).toBeNull();
+      expect(malaga.via).toBeUndefined();
+    });
+
+    /**
+     * Avec les contours détaillés que l'atelier charge, la mer la plus proche
+     * de Lisbonne est l'estuaire du Tage, fermé dans la grille, et l'écart
+     * d'une case au rivage referme le détroit de Gibraltar : deux jambes sur
+     * huit n'avaient pas de route.
+     */
+    it("trouve la route en mer de chaque jambe avec les contours détaillés, sans toucher terre", () => {
+      const detail = ["FR", "IT", "ES", "PT", "GI", "MA", "DZ", "MC"].map(
+        (code) =>
+          JSON.parse(readFileSync(resolve(import.meta.dirname, `../../assets/maps/detail/${code}.json`), "utf8")) as {
+            rings: [number, number][][];
+          },
+      );
+      const terres = detail.flatMap((p) => p.rings);
+      const boites = terres.map((r) => [
+        Math.min(...r.map((p) => p[0])),
+        Math.min(...r.map((p) => p[1])),
+        Math.max(...r.map((p) => p[0])),
+        Math.max(...r.map((p) => p[1])),
+      ]);
+      const surTerre = ([x, y]: [number, number]) =>
+        terres.some((r, k) => {
+          const [o, s, e, n] = boites[k] as [number, number, number, number];
+          if (x < o || x > e || y < s || y > n) return false;
+          let dedans = false;
+          for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+            const [xi, yi] = r[i]!;
+            const [xj, yj] = r[j]!;
+            if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dedans = !dedans;
+          }
+          return dedans;
+        });
+      const km = (a: [number, number], b: [number, number]) =>
+        V.distanceKm({ lon: a[0], lat: a[1] }, { lon: b[0], lat: b[1] });
+      const sejours = V.lieuxDeSejour(croisiere);
+      for (let i = 1; i < sejours.length; i += 1) {
+        const [de, vers] = [sejours[i - 1]!, sejours[i]!];
+        const jambe = `${de.nom} → ${vers.nom}`;
+        const passages = M.passagesEnMer(de, vers, terres);
+        expect(passages, jambe).not.toBeNull();
+        const [a, b] = [[de.lon, de.lat], [vers.lon, vers.lat]] as [number, number][];
+        const ligne = [a!, ...passages!, b!];
+        // Tous les trois kilomètres, hors de l'approche des ports : un port est enclavé dans la grille.
+        let aTerre = 0;
+        for (let s = 1; s < ligne.length; s += 1) {
+          const n = Math.max(2, Math.ceil(km(ligne[s - 1]!, ligne[s]!) / 3));
+          for (let k = 0; k < n; k += 1) {
+            const u = (k + 0.5) / n;
+            const p: [number, number] = [
+              ligne[s - 1]![0] + u * (ligne[s]![0] - ligne[s - 1]![0]),
+              ligne[s - 1]![1] + u * (ligne[s]![1] - ligne[s - 1]![1]),
+            ];
+            if (km(p, a!) > 30 && km(p, b!) > 30 && surTerre(p)) aTerre += 1;
+          }
+        }
+        expect(aTerre, jambe).toBe(0);
+      }
     });
   });
 

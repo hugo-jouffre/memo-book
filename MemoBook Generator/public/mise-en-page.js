@@ -858,6 +858,62 @@
     return points.filter((_, i) => garder[i]);
   }
 
+  /**
+   * Deux cases de mer, une près de chaque bout (à `rayon` cases au plus), qui
+   * baignent dans la même mer — celles qui rapprochent le plus les deux ports
+   * de l'eau. `null` quand aucune mer ne les relie. Les mers ne sont
+   * parcourues que là où on les croise : autour des deux bouts.
+   */
+  function dansLaMemeMer(g, ca, cb, rayon) {
+    const { terre, L, H } = g;
+    const mer = new Int32Array(L * H);
+    let mers = 0;
+    const parcourir = (depart) => {
+      mers += 1;
+      mer[depart] = mers;
+      const pile = [depart];
+      while (pile.length) {
+        const c = pile.pop();
+        const i = c % L;
+        const j = (c - i) / L;
+        for (let dj = -1; dj <= 1; dj += 1)
+          for (let di = -1; di <= 1; di += 1) {
+            const a = i + di;
+            const b = j + dj;
+            if (a < 0 || b < 0 || a >= L || b >= H) continue;
+            const k = b * L + a;
+            if (terre[k] || mer[k]) continue;
+            mer[k] = mers;
+            pile.push(k);
+          }
+      }
+    };
+    const proches = ([i0, j0]) => {
+      const parMer = new Map();
+      for (let dj = -rayon; dj <= rayon; dj += 1)
+        for (let di = -rayon; di <= rayon; di += 1) {
+          const i = i0 + di;
+          const j = j0 + dj;
+          if (i < 0 || j < 0 || i >= L || j >= H) continue;
+          const k = j * L + i;
+          if (terre[k]) continue;
+          if (!mer[k]) parcourir(k);
+          const d = Math.hypot(di, dj);
+          const garde = parMer.get(mer[k]);
+          if (!garde || d < garde[2]) parMer.set(mer[k], [i, j, d]);
+        }
+      return parMer;
+    };
+    const pres = proches(ca);
+    const loin = proches(cb);
+    let choix = null;
+    for (const [n, x] of pres) {
+      const y = loin.get(n);
+      if (y && (!choix || x[2] + y[2] < choix[0])) choix = [x[2] + y[2], [x[0], x[1]], [y[0], y[1]]];
+    }
+    return choix ? [choix[1], choix[2]] : null;
+  }
+
   /** La route maritime entre deux points, ou null si la grille ne passe pas. */
   function routeMaritime(a, b, anneaux, pas = 0.1, marge = 2) {
     const boite = [
@@ -876,6 +932,7 @@
     // zigzague au pas de la grille : beaucoup de longueur dans peu d'espace,
     // et les tirets s'y tassent au point de redevenir un trait plein. Un
     // bateau passe au large, de toute façon.
+    const brute = g.terre;
     const large = new Uint8Array(g.terre);
     for (let j = 0; j < g.H; j += 1)
       for (let i = 0; i < g.L; i += 1) {
@@ -916,13 +973,52 @@
     };
     const d = auLarge(a);
     const f = auLarge(b);
-    if (!d || !f) return null;
-    const brut = router(g, d, f);
+    let brut = d && f ? router(g, d, f) : null;
+    // **La mer la plus proche d'un port n'est pas toujours la bonne.** Avec
+    // les contours détaillés, c'est parfois un bassin fermé — l'estuaire du
+    // Tage derrière Lisbonne, la baie de Gibraltar — d'où aucune route ne
+    // sort ; et l'écart d'une case au rivage referme un détroit de moins de
+    // trois cases (Gibraltar : 14 km, le pas en fait 5,5). On raccroche alors
+    // les deux ports à une même mer, d'abord au large, puis au plus près des
+    // côtes. Mesuré sur la croisière de Gaëlle (Hugo, 09/12/2026) : deux des
+    // huit jambes ne passaient pas, Gibraltar → Lisbonne et Cadix → Malaga.
+    if (!brut) {
+      for (const terre of [large, brute]) {
+        g.terre = terre;
+        const bouts = dansLaMemeMer(g, vers(a), vers(b), 12);
+        brut = bouts ? router(g, bouts[0], bouts[1]) : null;
+        if (brut) break;
+      }
+    }
     if (!brut) return null;
     const geo = brut.map(([i, j]) => [g.o + (i + 0.5) * pas, g.s + (j + 0.5) * pas]);
     geo[0] = a;
     geo[geo.length - 1] = b;
-    return { chemin: simplifierChemin(geo, pas * 1.8), cases: brut.length, mer: g.terre.filter((v) => !v).length, total: g.L * g.H };
+    // Passée au ras des côtes, la route garde ses coudes : simplifiée comme
+    // au large, elle coupait la pointe de Tarifa.
+    const tolerance = pas * (g.terre === brute ? 0.75 : 1.8);
+    return { chemin: simplifierChemin(geo, tolerance), cases: brut.length, mer: g.terre.filter((v) => !v).length, total: g.L * g.H };
+  }
+
+  /**
+   * Les points de passage d'une jambe en mer entre deux lieux (`{ lon, lat }`) :
+   * la route qui contourne les terres, sans ses deux bouts — une liste vide
+   * quand la ligne droite passe déjà au large. `null` quand la mer ne relie
+   * pas les deux lieux (l'un est dans les terres, ou la grille ne trouve pas
+   * de passage), ou sans contours pour le dire. Les cartes de chapitre et
+   * celle de la quatrième de couverture s'en servent toutes deux : le même
+   * voyage ne passe pas par la mer dans le carnet et par-dessus l'Espagne au
+   * dos.
+   */
+  function passagesEnMer(de, vers, terres) {
+    if (!de || !vers || !terres?.length) return null;
+    let route = null;
+    try {
+      route = routeMaritime([de.lon, de.lat], [vers.lon, vers.lat], terres, PAS_MER, MARGE_MER);
+    } catch {
+      route = null;
+    }
+    return route ? route.chemin.slice(1, -1) : null;
   }
 
   /** Le lieu principal de chaque étape, dans l'ordre : l'itinéraire du voyage. */
@@ -3215,18 +3311,17 @@
     // la même jambe revient sur chaque carte de chapitre qui la porte.
     const terres = Object.values(contours || {}).flatMap((p) => p?.rings || []);
     const routesEnMer = new Map();
+    // Le moyen de transport qui a mené à chaque séjour, lu sur tout le voyage
+    // (`Voyage.lieuxDeSejour`) : un trajet local n'y explique pas une jambe,
+    // et une croisière garde le bateau pour les traversées qu'elle tait. La
+    // quatrième de couverture lit la même liste.
+    const sejours = new Map(Voyage.lieuxDeSejour(etapes).map((l) => [l.etape, l]));
+    // Les points de passage d'une jambe en bateau : `null` quand la mer ne la
+    // relie pas, une liste vide quand la ligne droite passe déjà au large.
     const viaDe = (de, vers) => {
       if (!de || vers.mode !== "bateau" || !terres.length) return null;
       const cle = `${de.lon},${de.lat}>${vers.lon},${vers.lat}`;
-      if (!routesEnMer.has(cle)) {
-        let route = null;
-        try {
-          route = routeMaritime([de.lon, de.lat], [vers.lon, vers.lat], terres, PAS_MER, MARGE_MER);
-        } catch {
-          route = null;
-        }
-        routesEnMer.set(cle, route && route.chemin.length > 2 ? route.chemin.slice(1, -1) : null);
-      }
+      if (!routesEnMer.has(cle)) routesEnMer.set(cle, passagesEnMer(de, vers, terres));
       return routesEnMer.get(cle);
     };
     let lieuPrecedent = null;
@@ -3301,7 +3396,13 @@
       // Pour un séjour en un seul lieu, chaque étape qui emmène le voyageur
       // ailleurs dans la ville : sa carte trace ses déplacements.
       const situeBrut = lieuSitue(etape.analyse, contours);
-      const situe = situeBrut && { ...situeBrut, mode: modeArrivee(etape.analyse, situeBrut.nom) };
+      const sejourIci = situeBrut && sejours.get(index);
+      const arrivee = sejourIci && normaliser(sejourIci.nom) === normaliser(situeBrut.nom) ? sejourIci : null;
+      const situe = situeBrut && {
+        ...situeBrut,
+        mode: arrivee ? arrivee.mode : modeArrivee(etape.analyse, situeBrut.nom),
+        ...(arrivee?.deduit ? { deduit: true } : {}),
+      };
       if (situe) itineraireDuVoyage.push(situe);
       const cleLieu = normaliser(situe?.nom || etape.lieu);
       const sejour = Boolean(situe && sejourUnique(lieux, situe.pays, principaux));
@@ -3437,9 +3538,11 @@
               label: i === chemin.length - 1 ? situe.nom || etape.lieu : c.nom,
               lat: c.lat,
               lon: c.lon,
-              mode: c.mode,
+              // Une traversée déduite que la mer ne relie pas n'en est pas
+              // une : son trait redevient celui d'un trajet qu'on ne connaît pas.
+              mode: i && c.deduit && terres.length && !viaParRang[i] ? null : c.mode,
               ...(i < chemin.length - 1 ? { secondaire: true } : {}),
-              ...(viaParRang[i] ? { via: viaParRang[i] } : {}),
+              ...(viaParRang[i]?.length ? { via: viaParRang[i] } : {}),
             })),
           };
         }
@@ -3669,6 +3772,7 @@
     cadresDesCartes,
     cadreDuChemin,
     routeMaritime,
+    passagesEnMer,
     paysDesCartes,
     cadresDesVilles,
     sejourUnique,
