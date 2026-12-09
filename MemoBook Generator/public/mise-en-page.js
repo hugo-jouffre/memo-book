@@ -2397,6 +2397,72 @@
   }
 
   /**
+   * L'inclinaison des stickers (Hugo, 09/12/2026, d'après le carnet de Maÿlis).
+   * Tous penchaient, de −4°, +5° ou +6° selon leur place : le phare comme la
+   * boussole. Dans la référence, mesurée sticker par sticker, 15 sur 26 sont
+   * **droits** — tout ce qui tient debout : le scooter, la jeep, le palmier, la
+   * routarde, les cocktails, le bol de riz, le repère. Les 11 autres penchent,
+   * et ce sont les objets qu'on pose à plat ou qu'on tient en main : la carte
+   * (7°), le passeport (10°), la boussole (3° et 8°), l'appareil photo (6° et
+   * 12°), le sac (8°). L'avion, lui, ne fait que lever le nez (2,7°).
+   *
+   * Trois exceptions sur 26 : un tampon droit, une photo droite parce que son
+   * dessin penche déjà, une assiette à 10°.
+   *
+   * - `plat` : de 4° à 8° — la référence va à 12°, mais nos places ont été
+   *   mesurées pour 6° ;
+   * - `vol` : 2° ou 3° ;
+   * - toute autre famille de la bibliothèque : droite.
+   *
+   * Un sticker hors bibliothèque (découpé dans une photo du voyageur) n'a pas
+   * de famille connue : il garde l'angle de sa place.
+   */
+  const POSE_DU_STICKER = {
+    "appareil-photo": "plat",
+    "billet-avion": "plat",
+    boussole: "plat",
+    carte: "plat",
+    passeport: "plat",
+    "sac-a-dos": "plat",
+    tongs: "plat",
+    bouee: "plat",
+    ancre: "plat",
+    avion: "vol",
+    drone: "vol",
+    // Debout, ou dessiné déjà penché (la carte postale) : droit.
+    bateau: "droit",
+    biere: "droit",
+    cocktail: "droit",
+    "carte-postale": "droit",
+    globe: "droit",
+    palmier: "droit",
+    personnage: "droit",
+    phare: "droit",
+    plage: "droit",
+    repere: "droit",
+    scooter: "droit",
+    taxi: "droit",
+  };
+  const ANGLES_STICKER = { plat: [6, 4, 8, 5, 7], vol: [3, 2] };
+  /** Les places du côté droit de la page : le sticker y penche à droite, comme avant. */
+  const PLACES_A_DROITE = ["top-right", "bottom-right", "band-right", "band-top-right", "title"];
+
+  /**
+   * L'angle d'un sticker de la bibliothèque à sa place, en degrés — négatif
+   * vers la gauche —, ou `null` s'il garde celui de sa place. `tour` change
+   * d'une double page à l'autre : le même dessin ne revient pas au même angle.
+   */
+  function angleSticker(famille, fichier, place, tour = 0) {
+    const pose = POSE_DU_STICKER[famille];
+    if (!pose) return null;
+    if (pose === "droit") return 0;
+    const graine = graineDe(`${fichier}/${tour}`);
+    const amplitudes = ANGLES_STICKER[pose];
+    const sens = place === "center" ? ((graine >>> 8) % 2 ? A_DROITE : A_GAUCHE) : PLACES_A_DROITE.includes(place) ? A_DROITE : A_GAUCHE;
+    return sens * amplitudes[graine % amplitudes.length];
+  }
+
+  /**
    * Le sticker d'une place : la famille la mieux liée à l'étape de la page —
    * son titre, puis son récit, puis le reste du voyage, puis les familles de
    * voyage —, moins elle a déjà servi, mieux elle vaut. Jamais deux fois la
@@ -2515,10 +2581,12 @@
         poses.set(famille, (poses.get(famille) || 0) + 1);
         derniereDouble.set(choix.fichier, place.rangDouble);
         derniereFamille.set(famille, place.rangDouble);
+        const angle = angleSticker(choix.famille, choix.fichier, place.place, place.rangDouble);
         (place.plan.stickers ??= []).push({
           url: choix.url || choix.fichier,
           place: place.place,
           largeur: largeurSticker(choix, place.album, place.max, place.maxH),
+          ...(angle === null ? {} : { angle }),
           famille,
         });
         posees += 1;
@@ -3563,6 +3631,7 @@
     lieuxDuVoyage,
     composition,
     inclinerPhotos,
+    angleSticker,
     composerJours,
     recalerSurLaCible,
     TOLERANCE_PAGES_CIBLE,

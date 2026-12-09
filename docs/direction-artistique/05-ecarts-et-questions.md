@@ -20,7 +20,7 @@ mesurer sur un carnet rendu comme les précédents.
 | **Carte et photo** | Se touchent une fois sur deux | Côte à côte, sans recouvrement, hors layouts du 15/10 | Gabarit |
 | **Fréquence des cartes** | 60 % des pages, jamais deux par page | Une toutes les trois pages, puis une toutes les quatre | Décisions du 13/10 et du 08/12 |
 | **Taille des stickers** | Largeur médiane 34 % (jusqu'à 56 %) | 90 à 120 pt, soit 21 à 29 % | **La définition des images** : la référence pose des dessins de 1 024 px, nos exports Notion en font 140 à 280 |
-| **Angle des stickers** | 15 sur 26 droits (tout ce qui a un sol) ; les autres 3° à 12° | Tous inclinés : −4°, +5° ou +6° selon la place | Rien |
+| **Angle des stickers** | 15 sur 26 droits (ce qui tient debout) ; les autres 3° à 12° | Tous inclinés : −4°, +5° ou +6° selon la place | **Fait** : 0° debout, 4° à 8° à plat, 2° ou 3° en vol |
 | **Nombre de stickers** | Aucun sur 59 % des pages ; jusqu'à 3 sur une page sans photo | 2 par étape, 2 par page au plus | Décision du 12/10 |
 | **Scotch** | 7 photos sur 51 | Sur chaque photo | Décision du 12/10 (« toujours ») |
 | **Photos par page** | 1 sur 64 % des pages ; jamais 3 avec du récit | Bandes de 2, trios de 3 | Les trios sont des maquettes du 15/10 |
@@ -49,8 +49,8 @@ identiques en vis-à-vis.
    de la référence atteignables : sans lui, un blanc de 15 % est un trou ; avec
    lui, c'est une respiration.
 4. **Les seuils de vide**, resserrés à 12 % et 10 % une fois le fil posé.
-5. **Les stickers droits et grands** — droits tout de suite, grands quand les
-   images le permettront.
+5. **Les stickers droits et grands** — droits : **fait**, ce qui tient debout
+   ne penche plus. Grands : quand les images le permettront.
 6. **Le scotch rare**.
 
 ## Douze points à trancher

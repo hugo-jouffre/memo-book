@@ -901,6 +901,26 @@ recherche ne s'arrêtait qu'à la première virgule. Trois styles se mêlent —
 sticker découpé, dessin, trait —, qui ne règlent que la taille : 60 à 140 pt
 selon la place, jamais plus que 150 dpi ne le permet.
 
+**Ce qui tient debout reste droit** (Hugo, 09/12/2026, d'après le carnet de
+Maÿlis). Tous les stickers penchaient, de −4°, +5° ou +6° selon leur place — le
+phare comme la boussole. Dans la référence, mesurée sticker par sticker, 15 sur
+26 sont droits : le scooter, la jeep, le palmier, la routarde, les cocktails,
+le bol de riz, le repère. Les 11 autres sont des objets qu'on pose à plat — la
+carte (7°), le passeport (10°), la boussole (3° et 8°), l'appareil photo (6° et
+12°), le sac (8°) — ou un avion qui lève le nez (2,7°). Le composeur donne donc
+son angle à chaque sticker de la bibliothèque (`angle`, `angleSticker`), d'après
+sa famille (`POSE_DU_STICKER`) :
+
+| Pose | Familles | Angle |
+|---|---|---|
+| Debout | bateau, bière, cocktail, globe, palmier, personnage, phare, plage, repère, scooter, taxi — et la carte postale, dessinée déjà penchée | **0°** |
+| À plat | appareil photo, billet d'avion, boussole, carte, passeport, sac à dos, tongs, bouée, ancre | 4° à 8°, vers la gauche à gauche de la page, vers la droite à droite ; jamais le même d'une double page à l'autre |
+| En vol | avion, drone | 2° ou 3° |
+
+⚠ **Une famille ajoutée à la bibliothèque se classe ici** : un test échoue
+sinon. Un sticker hors bibliothèque — découpé dans une photo du voyageur — n'a
+pas de famille connue et garde l'angle de sa place.
+
 Les places (`placesSticker`), jamais par-dessus le récit ni dans le pli :
 
 | Page | Places |

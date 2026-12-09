@@ -278,3 +278,21 @@ describe("gabarit — l'inclinaison choisie par le composeur (09/12/2026)", () =
     expect(balises(page([{ url: photo, poids: 1.2 }, photo]))[0]).toContain('style="flex-grow: 1.2;"');
   });
 });
+
+describe("gabarit — l'inclinaison d'un sticker (09/12/2026)", () => {
+  const sticker = (s: Record<string, unknown>) =>
+    html({ days: [{ ...jour("1"), stickers: [{ url: "https://exemple.test/phare.png", place: "bottom-left", largeur: 90, ...s }] }] }).match(
+      /<div class="mb-sticker mb-sticker--bottom-left"[^>]*><img[^>]*>/,
+    )?.[0];
+
+  it("tient droit un sticker à 0° : l'angle nul passe avant celui de la place", () => {
+    // Le piège : un 0 pris pour « pas d'angle » laisserait le phare à −4°.
+    expect(sticker({ angle: 0 })).toContain('style="transform: rotate(0deg)"');
+    expect(sticker({ angle: -6 })).toContain('style="transform: rotate(-6deg)"');
+  });
+
+  it("garde l'angle de la place sans `angle`", () => {
+    expect(sticker({})).toBeDefined();
+    expect(sticker({})).not.toContain("transform");
+  });
+});
