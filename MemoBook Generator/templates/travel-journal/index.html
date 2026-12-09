@@ -180,11 +180,13 @@
 
   {# Les stickers de la bibliothèque posés sur la page. `largeur` (pt) vient du
      composeur, qui ne dépasse jamais la définition du dessin ; sans elle, la
-     largeur de la place. #}
+     largeur de la place. `angle` aussi (`angleSticker`) : 0 pour ce qui tient
+     debout, quelques degrés pour un objet posé à plat ; sans lui, l'angle de
+     la place. #}
   {# `ou` : « note » pour le sticker posé à droite du titre de l'étape, dans
      le bloc de récit qu'il suit ; « bande » pour ceux du haut d'une bande de
      photos, qui la suivent où qu'elle soit ; « page » pour tous les autres. #}
-  {% macro mb_stickers(day, ou) %}{% for s in day.stickers or [] %}{% if ('note' if s.place == 'title' else ('bande' if s.place in ['band-top-left', 'band-top-right'] else 'page')) == ou %}<div class="mb-sticker mb-sticker--{{ s.place | default('bottom-left') }}"{% if s.largeur %} style="width: {{ s.largeur }}pt"{% endif %} aria-hidden="true"><img src="{{ s.url }}" alt="" /></div>{% endif %}{% endfor %}{% endmacro %}
+  {% macro mb_stickers(day, ou) %}{% for s in day.stickers or [] %}{% if ('note' if s.place == 'title' else ('bande' if s.place in ['band-top-left', 'band-top-right'] else 'page')) == ou %}<div class="mb-sticker mb-sticker--{{ s.place | default('bottom-left') }}"{% if s.largeur %} style="width: {{ s.largeur }}pt"{% endif %} aria-hidden="true"><img src="{{ s.url }}" alt=""{% if s.angle is number %} style="transform: rotate({{ s.angle }}deg)"{% endif %} /></div>{% endif %}{% endfor %}{% endmacro %}
 
   {# Le fun fact qui prend l'emplacement d'une photo (Hugo, 14/10/2026) : la
      page de k photos a le gabarit de k + 1, et l'emplacement que le composeur

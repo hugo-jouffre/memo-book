@@ -18,6 +18,7 @@ const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   bandeAjustee: (photos: unknown[], avecEncart: boolean) => { poids: number[]; bandeMax: number } | null;
   couperEnDeux: (texte: string[]) => [string[], string[]];
   inclinerPhotos: (jours: Jour[], pagesAvant: number, graines?: (photo: unknown) => number | null) => Jour[];
+  angleSticker: (famille: string | undefined, fichier: string, place: string, tour?: number) => number | null;
 };
 const carte = require("../../MemoBook Generator/public/carte.js") as {
   renderMapDataUri: (contours: unknown, requete: unknown) => string;
@@ -1737,5 +1738,78 @@ describe("l'inclinaison des photos", () => {
 
   it("rend le même carnet deux fois de la même façon", () => {
     expect(carnet().flatMap(inclinees).map((p) => p.angle)).toEqual(toutes.map((p) => p.angle));
+  });
+});
+
+/**
+ * **L'inclinaison des stickers** (Hugo, 09/12/2026, d'après le carnet de
+ * Maÿlis). Tous penchaient, de −4°, +5° ou +6° selon leur place — le phare
+ * comme la boussole. Dans la référence, mesurée sticker par sticker, 15 sur 26
+ * sont droits : tout ce qui tient debout. Les 11 autres sont des objets qu'on
+ * pose à plat (de 3° à 12°), ou un avion qui lève le nez (2,7°).
+ */
+describe("l'inclinaison des stickers", () => {
+  const index = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../assets/stickers/stickers.json"), "utf8")) as {
+    stickers: { fichier: string; famille: string; style: string; mots: string[]; maxPt: number }[];
+  };
+  const bibliotheque = index.stickers.map((s) => ({ ...s, url: `https://exemple.test/${s.fichier}` }));
+  type Pose = { url: string; place: string; angle?: number };
+  const jours = M.composerJours(
+    [
+      "le phare au bout du quai, puis le ferry",
+      "la carte et la boussole sorties du sac à dos",
+      "l'avion du retour, les passeports à la main",
+      "un cocktail sous le palmier, les tongs dans le sable",
+      "le taxi jusqu'à la plage, l'appareil photo en bandoulière",
+      "le scooter loué pour la journée, une bière au retour",
+    ].map((sujet, n) => etape(`${paragrapheDe(sujet, 2)} ${paragrapheDe(sujet, 2)}`, [photo(`s${n}-a`), photo(`s${n}-b`), photo(`s${n}-c`)], null, `Lieu ${n}`)),
+    { stickers: bibliotheque, decorations: 4 },
+  );
+  const poses = jours.flatMap((j) => (j["stickers"] as Pose[] | undefined) ?? []);
+  const familleDe = (s: Pose) => bibliotheque.find((b) => b.url === s.url)?.famille ?? "";
+  const DEBOUT = ["bateau", "biere", "cocktail", "globe", "palmier", "phare", "plage", "repere", "scooter", "taxi", "carte-postale"];
+  const A_PLAT = ["appareil-photo", "billet-avion", "boussole", "carte", "passeport", "sac-a-dos", "tongs", "bouee", "ancre"];
+
+  it("tient droit ce qui tient debout", () => {
+    const debout = poses.filter((s) => DEBOUT.includes(familleDe(s)));
+    expect(new Set(debout.map(familleDe)).size).toBeGreaterThanOrEqual(4);
+    for (const s of debout) expect(s.angle, familleDe(s)).toBe(0);
+  });
+
+  it("penche de 4° à 8° un objet posé à plat, du côté de sa place", () => {
+    const aPlat = poses.filter((s) => A_PLAT.includes(familleDe(s)));
+    expect(new Set(aPlat.map(familleDe)).size).toBeGreaterThanOrEqual(3);
+    for (const s of aPlat) {
+      expect(Math.abs(s.angle ?? 0), familleDe(s)).toBeGreaterThanOrEqual(4);
+      expect(Math.abs(s.angle ?? 0), familleDe(s)).toBeLessThanOrEqual(8);
+      // À droite de la page il penche à droite, à gauche à gauche : comme avant.
+      expect(Math.sign(s.angle ?? 0), s.place).toBe(/right|title/.test(s.place) ? 1 : -1);
+    }
+  });
+
+  it("laisse l'avion lever le nez, sans plus", () => {
+    for (const tour of [0, 1, 2, 3, 4, 5]) {
+      expect([2, 3]).toContain(Math.abs(M.angleSticker("avion", "avion-1.png", "top-left", tour) ?? 0));
+      expect([2, 3]).toContain(Math.abs(M.angleSticker("drone", "drone-1.png", "top-right", tour) ?? 0));
+    }
+  });
+
+  it("ne redonne pas le même angle au même dessin d'une double page à l'autre", () => {
+    const angles = Array.from({ length: 12 }, (_, tour) => M.angleSticker("boussole", "boussole-1.png", "bottom-left", tour));
+    expect(new Set(angles).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it("classe chaque famille de la bibliothèque", () => {
+    // Une famille ajoutée sans être classée garderait l'angle de sa place
+    // sans que personne le voie : ce test le dit.
+    for (const famille of new Set(index.stickers.map((s) => s.famille))) {
+      expect(M.angleSticker(famille, `${famille}-1.png`, "top-left"), famille).not.toBeNull();
+    }
+  });
+
+  it("laisse l'angle de sa place à un sticker découpé dans une photo", () => {
+    // Il n'a pas de famille de la bibliothèque : on ne sait pas ce qu'il montre.
+    expect(M.angleSticker(undefined, "billet-de-train.png", "top-left")).toBeNull();
+    expect(M.angleSticker("billet-de-train.png", "billet-de-train.png", "top-left")).toBeNull();
   });
 });
