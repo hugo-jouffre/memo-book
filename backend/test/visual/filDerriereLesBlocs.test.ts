@@ -226,6 +226,12 @@ describe.runIf(disponible)("le fil derrière les blocs", () => {
     expect(porteurs).toContain("mb-gallery");
   });
 
+  it("court en bas de la feuille là où la page n'a ni bande ni zone flottante", () => {
+    // Le récit qui contourne une photo, le récit court sans photo : le tracé y
+    // est enfant de la page elle-même.
+    expect(fils.filter((f) => f.porteur === "page").length).toBeGreaterThan(3);
+  });
+
   it("ne passe jamais sur une ligne de récit", () => {
     for (const f of fils) {
       expect(f.points, `page ${f.page}`).toBeGreaterThan(50);
@@ -267,8 +273,9 @@ describe.runIf(disponible)("le fil derrière les blocs", () => {
   it("se raccorde au pli quand les deux pages le portent en bas", () => {
     // Le bas de la zone de contenu, où finissent les bandes de bas de page ;
     // la page d'album, haute comme la feuille, pose son tracé sur la même ligne.
-    const basDeContenu = Math.max(...fils.filter((f) => f.porteur !== "mb-photowall").map((f) => f.basDeZone));
-    const enBas = (f: Fil) => f.porteur === "mb-photowall" || (["mb-gallery", "mb-bas", "mb-trio__bas"].includes(f.porteur) && Math.abs(f.basDeZone - basDeContenu) < 2);
+    const surLaFeuille = (f: Fil) => f.porteur === "mb-photowall" || f.porteur === "page";
+    const basDeContenu = Math.max(...fils.filter((f) => !surLaFeuille(f)).map((f) => f.basDeZone));
+    const enBas = (f: Fil) => surLaFeuille(f) || (["mb-gallery", "mb-bas", "mb-trio__bas"].includes(f.porteur) && Math.abs(f.basDeZone - basDeContenu) < 2);
     const paires = doubles().filter(({ g, d }) => enBas(g) && enBas(d));
     expect(paires.length).toBeGreaterThanOrEqual(4);
     // À 2 pt près : un tiers de pour cent de la hauteur de la page.
@@ -279,7 +286,8 @@ describe.runIf(disponible)("le fil derrière les blocs", () => {
     // Le fil reste attaché à ses blocs : une bande de photos qui s'arrête au
     // milieu de la page, des photos en tête, n'ont pas leur fil à la hauteur de
     // la page d'en face. La référence aussi : 4 doubles pages sur 10.
-    const decalees = doubles().filter(({ g, d }) => Math.abs(g.basDeZone - d.basDeZone) > 60 && g.porteur !== "mb-photowall" && d.porteur !== "mb-photowall");
+    const surLaFeuille = (f: Fil) => f.porteur === "mb-photowall" || f.porteur === "page";
+    const decalees = doubles().filter(({ g, d }) => Math.abs(g.basDeZone - d.basDeZone) > 60 && !surLaFeuille(g) && !surLaFeuille(d));
     expect(decalees.length).toBeGreaterThan(0);
     for (const { ecart } of decalees) expect(ecart).toBeGreaterThan(30);
   });

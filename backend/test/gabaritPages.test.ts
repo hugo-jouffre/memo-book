@@ -369,3 +369,36 @@ describe("gabarit — les tracés se raccordent au pli (09/12/2026)", () => {
     }
   });
 });
+
+describe("gabarit — le fil en bas de la feuille (09/12/2026)", () => {
+  const page = (jourDe: Record<string, unknown>) => html({ days: [{ ...jour("1"), ...jourDe }] });
+  // Quel que soit le dessin, et même sans dessin : un tracé posé sur la feuille.
+  const deLaPage = (h: string) => (h.match(/<div class="mb-path [^"]*mb-path--page"/g) ?? []).length;
+  const tous = (h: string) => (h.match(/<div class="mb-path /g) ?? []).length;
+
+  it("pose le tracé sur la feuille pour un récit sans photo ni post-it, et pour le récit qui contourne une photo", () => {
+    expect(deLaPage(page({ trace: "a", photos: [] }))).toBe(1);
+    const contourne = { layout_story_opener: false, layout_recit_photo: true, trace: "b" };
+    expect(deLaPage(page(contourne))).toBe(1);
+    // Avec son post-it aussi : le tracé passe derrière lui.
+    expect(deLaPage(page({ ...contourne, fun_facts: ["Un fait."] }))).toBe(1);
+    expect(deLaPage(page({ layout_story_opener: false, layout_hero_top: true, trace: "c" }))).toBe(1);
+  });
+
+  it("n'en pose qu'un : la zone flottante garde le sien", () => {
+    const avecPhoto = page({ trace: "a" });
+    expect(deLaPage(avecPhoto)).toBe(0);
+    expect(tous(avecPhoto)).toBe(1);
+    expect(tous(page({ trace: "a", photos: [] }))).toBe(1);
+  });
+
+  it("ne le pose jamais de lui-même : le composeur seul sait que le bas est libre", () => {
+    // Sans `trace`, le gabarit dessine un tracé sur les pages de gauche qui ont
+    // une bande. Pas celui-ci : sous un récit long, il passerait sur le texte.
+    const sans = { photos: [] };
+    for (const jours of [[{ ...jour("1"), ...sans }], [{ ...jour("1"), ...sans }, { ...jour("2"), ...sans }]]) {
+      expect(deLaPage(html({ days: jours }))).toBe(0);
+    }
+    expect(deLaPage(page({ trace: "aucun", photos: [] }))).toBe(0);
+  });
+});

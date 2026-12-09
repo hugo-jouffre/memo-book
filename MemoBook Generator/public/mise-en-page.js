@@ -2199,21 +2199,36 @@
    * d'une page de récit — le porte aussi, et les deux photos en tête même sans
    * post-it : c'étaient 0 page sur 25 et 1 sur 8 du carnet d'essai.
    *
-   * Restent sans tracé : le récit qui contourne une photo (rien sous lui que
-   * le post-it, dont la hauteur change), la carte de chapitre à moins de deux
-   * photos (elle a déjà son trajet pointillé), la grande photo en tête, les
-   * planches de trois photos et plus, la pleine page, la page de texte seul.
+   * Et **le bas de la feuille** quand le récit le laisse libre (`basLibre`) :
+   * sous un récit court sans photo ni post-it, sous la grande photo en tête,
+   * derrière le post-it du récit qui contourne une photo. Le tracé y est posé
+   * sur la feuille, à la hauteur des bandes de bas de page : dans la
+   * référence, 7 pages sur 35 l'ont ainsi sous le récit, sans bloc à sa
+   * hauteur.
+   *
+   * Restent sans tracé : la page que le récit remplit, la carte de chapitre à
+   * moins de deux photos (elle a déjà son trajet pointillé), les planches de
+   * trois photos et plus, la pleine page.
    */
   function porteUnTrace(plan) {
     if (plan.genre === "planche") return !plan.pleinePage && casesDe(plan) <= 2;
     if (plan.layout === "layout_chapter_map") return plan.photos.length >= 2;
+    // Le bas de la feuille est libre sous un récit court : la règle des
+    // stickers (`placesDeLaPage`), 60 % de la capacité au plus.
+    const basLibre = (capacite) => signes(plan.texte) <= capacite * PART_LIBRE_STICKER;
     // La zone flottante n'existe qu'avec une photo ou un post-it, et le quiz
-    // la remplace.
+    // la remplace ; sans elle, le bas de la feuille.
     if (["layout_story_opener", "layout_story_facts"].includes(plan.layout)) {
-      return !plan.quiz && (plan.photos.length >= 1 || Boolean(plan.encart));
+      return !plan.quiz && (plan.photos.length >= 1 || Boolean(plan.encart) || basLibre(CAPACITE_PAGE.defaut[plan.sorte]));
     }
     // Le récit pleine feuille n'a de zone en bas que pour son post-it.
-    if (plan.layout === "layout_story_full") return Boolean(plan.encart);
+    if (plan.layout === "layout_story_full") return Boolean(plan.encart) || basLibre(CAPACITE_PAGE.defaut[plan.sorte]);
+    if (plan.layout === "layout_hero_top") return basLibre(CAPACITE_PAGE.layout_hero_top[plan.sorte]);
+    // Le récit qui contourne une photo : derrière son post-it, ou à sa place
+    // quand le récit la laisse libre.
+    if (plan.layout === "layout_recit_photo") {
+      return Boolean(plan.encart) || signes(plan.texte) <= CAPACITE_PAGE.layout_recit_photo.postit[plan.sorte];
+    }
     return [
       "layout_split_left",
       "layout_collage",

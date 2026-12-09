@@ -968,6 +968,14 @@
         {% endif %}
 
       </div>
+      {# Le fil d'une page qui n'a ni bande ni zone flottante pour le porter
+         (Hugo, 09/12/2026) : le récit qui contourne une photo, la grande photo
+         en tête, le récit sans photo ni post-it. Il est posé sur la feuille,
+         en bas, à la hauteur de celui d'une bande de bas de page — et
+         seulement quand le composeur le demande (`day.trace`) : lui seul sait
+         que le récit laisse le bas libre. Sans `trace`, rien. #}
+      {% set zone_du_bas = (day.fun_facts and day.fun_facts | length >= 1) or (day.photos and day.photos | length >= 1) or day.prompt or day.quiz %}
+      {% if day.trace in ['a', 'b', 'c'] and (day.layout_recit_photo or day.layout_hero_top or ((day.layout_story_opener or day.layout_story_facts or day.layout_story_full) and not zone_du_bas)) %}<div class="mb-path mb-path--{{ day.trace }} mb-path--page" aria-hidden="true"><svg viewBox="0 0 500 60" preserveAspectRatio="none"><use href="#mb-path-{{ {'a': 1, 'b': 2, 'c': 3}[day.trace] }}" /></svg></div>{% endif %}
       {{ mb_stickers(day, 'page') }}
       {# La mention « rédigé par IA » ne s'imprime plus sous un fun fact (Hugo,
          15/10/2026 : le lecteur n'a pas besoin de le savoir). `ai_note` reste

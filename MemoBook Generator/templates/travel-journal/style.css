@@ -2228,6 +2228,17 @@ li { margin: 0; }
    de celui d'une bande de bas de page (35 pt du bord), pour s'y raccorder au
    pli. Il passe sous la photo du bas, ou dans le blanc sous une photo seule. */
 .mb-photowall--libre > .mb-path { z-index: 0; bottom: 13pt; left: -40pt; width: 500pt; }
+/* Le fil posé sur la feuille, en bas, à la même hauteur (09/12/2026) : pour
+   une page qui n'a ni bande ni zone flottante. Il est enfant de la page, comme
+   les stickers : ses distances comptent donc le fond perdu. Rang 1, sous
+   `.page__content` (rang 2) et tout ce qu'il porte — le récit, la photo que le
+   récit contourne, le post-it. */
+.page > .mb-path--page {
+  z-index: 1;
+  bottom: calc(13pt + var(--mb-bleed));
+  left: calc(-40pt + var(--mb-bleed));
+  width: 500pt;
+}
 .mb-photowall--1 .mb-photo--libre-a { top: 16%; left: 14%; width: 72%; height: 60%; transform: rotate(-2.5deg); }
 /* La même, couchée, pour une photo en largeur (`album_paysage`). */
 .mb-photowall--1.mb-photowall--paysage .mb-photo--libre-a { top: 24%; left: 9%; width: 82%; height: 42%; }

@@ -592,12 +592,21 @@ mesures l'ont guidé :
   où tombent les bords de la page, et les zones du bas de page — bandes de
   photos, page d'album — le posent sur la même ligne, 43 pt au-dessus du bord.
 
+- *Des pages n'en avaient pas.* Le récit qui contourne une photo, le récit
+  sans photo ni post-it, la grande photo en tête n'ont ni bande ni zone
+  flottante. **Le tracé y est posé sur la feuille, en bas**, sur la même ligne
+  que les bandes — mais seulement quand le récit laisse le bas libre
+  (`porteUnTrace`, la règle des stickers : 60 % de la capacité de la page au
+  plus, ou la place du post-it). Dans la référence, 7 pages sur 35 l'ont ainsi
+  sous le récit, sans bloc à sa hauteur. Le gabarit ne le dessine jamais de
+  lui-même : sans `day.trace`, rien — lui ne sait pas où finit le récit.
+
 | Sur 150 pages rendues | Avant le 09/12 | Premier temps | Second temps | Référence |
 |---|---|---|---|---|
-| Pages avec le fil | 37 % | 67 % | 67 % | 78 % |
-| Part visible du trait (médiane) | — | 23 % | 66 % | 64 % |
-| Sous un bloc / à côté / rangée vide | 66 / 25 / 9 % | 66 / 29 / 6 % | 31 / 43 / 25 % | 38 / 38 / 23 % |
-| Raccordé au pli | — | 3 sur 33 | 17 sur 33 | 6 sur 10 |
+| Pages avec le fil | 37 % | 67 % | 83 % | 78 % |
+| Part visible du trait (médiane) | — | 23 % | 73 % | 64 % |
+| Sous un bloc / à côté / rangée vide | 66 / 25 / 9 % | 66 / 29 / 6 % | 28 / 44 / 29 % | 38 / 38 / 23 % |
+| Raccordé au pli | — | 3 sur 33 | 24 sur 51 | 6 sur 10 |
 | Points du trait sur une ligne de récit | 0 | 0 | 0 | — |
 
 ⚠ **Ce qui ne ressemble pas à la référence** : la hauteur. Son centre est à
@@ -626,10 +635,14 @@ flottante** du layout par défaut et du récit pleine feuille
 (`.mb-day__floats` : derrière la photo et le post-it) et **les deux photos en
 tête** quand elles n'ont pas de post-it (`.mb-tete`).
 
-Restent sans tracé : le récit qui contourne une photo, la carte de chapitre à
-moins de deux photos (elle a son trajet pointillé), `layout_hero_top`, les
-planches de trois photos et plus, la pleine page, la page de texte seul et les
-pages à `prompt` ou `quiz`.
+Et, posé sur la feuille (`.mb-path--page`, enfant de la page comme les
+stickers), **le bas de la page** quand le récit le laisse libre : le récit qui
+contourne une photo (derrière son post-it, ou à sa place), le récit court sans
+photo ni post-it, la grande photo en tête.
+
+Restent sans tracé : la page que le récit remplit, la carte de chapitre à moins
+de deux photos (elle a son trajet pointillé), les planches de trois photos et
+plus, la pleine page et les pages à `prompt` ou `quiz`.
 
 `backend/test/visual/filDerriereLesBlocs.test.ts` compose un carnet, le rend
 et suit le trait point par point : aucun ne tombe sur une ligne de récit.
