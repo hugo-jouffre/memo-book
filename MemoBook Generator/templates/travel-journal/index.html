@@ -945,7 +945,7 @@
             {% endif %}
           {% elif a_encart or (day.photos and day.photos | length >= 1) %}
             <div class="mb-day__floats">
-              {% if a_encart %}{{ mb_encart(day, '', 'scotch') }}{% endif %}
+              {% if a_encart %}{{ mb_encart(day, ('mb-card--contre' if day.photos and day.photos | length >= 1 else ''), 'scotch') }}{% endif %}
               {% if day.photos and day.photos | length >= 1 %}
                 {{ mb_photo(day.photos[0], 'tilt-left') }}
               {% endif %}

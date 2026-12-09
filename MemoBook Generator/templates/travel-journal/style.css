@@ -1910,6 +1910,37 @@ li { margin: 0; }
 }
 
 .mb-day__floats .mb-card { position: absolute; bottom: 24pt; left: 4pt; }
+/* La carte contre la photo (Hugo, 09/12/2026, d'après le carnet de Maÿlis).
+   Dans la référence, 15 cartes sur 22 touchent la photo de leur page : elles
+   en mordent un coin, 3 % de la photo en médiane, et font 40 à 59 % de la
+   largeur de la page. Les nôtres en faisaient 35 %, à 26 pt de la photo —
+   deux blocs posés côte à côte, pas un groupe.
+
+   La carte s'élargit donc jusque sous la photo, qu'elle dépasse de 8 pt : la
+   photo, posée après elle, passe par-dessus. Rien de la photo n'est caché —
+   on ne sait pas où sont les visages —, et la carte ne perd que du papier :
+   sa marge de ce côté passe à 20 pt, parce que les deux penchent en sens
+   opposés et que le coin de la carte entre de 5 à 9 pt de plus sous la photo
+   (mesuré : à 10 pt, le bout du bandeau du titre passait dessous ; à 18 pt
+   encore, sous la plus grande photo et le plus long fun fact —
+   `carteContreLaPhoto.test.ts` le tient). Sa largeur suit celle de la photo
+   (`--mb-band`). */
+.mb-day__floats .mb-card--contre {
+  width: calc(100% - 165pt * var(--mb-band, 1) + 4pt);
+  min-width: 140pt;
+  max-width: 236pt;
+  padding-right: 20pt;
+}
+/* Élargie, la carte garde le même texte sur moins de lignes et s'aplatit : son
+   corps passe de 10,5 à 11,5 pt. Celles de la référence, à largeur égale, sont
+   moitié plus hautes que les nôtres, pour un texte aussi court. À côté d'une
+   photo agrandie (`--mb-band` 1,2 et plus), la carte est revenue à sa largeur
+   d'avant, et son corps aussi : mesuré, un long fun fact y montait à 162 pt
+   et son coin passait sous la photo. */
+.mb-card--contre .mb-card__body { font-size: max(10.5pt, min(11.5pt, calc(10.5pt + (1.2 - var(--mb-band, 1)) * 5pt))); }
+.mb-card--bas .mb-card__body,
+.mb-card--milieu .mb-card__body { font-size: 11.5pt; }
+.mb-bas--encart-seul .mb-card--bas .mb-card__body { font-size: 10.5pt; }
 /* La photo de la zone flottante grandit, elle aussi, avec le ratio : c'est
    elle qui porte le palier 25 %, et c'est elle qui remplit la page quand une
    étape très courte n'a ni fun fact ni décor pour le faire. Format conservé
@@ -2583,10 +2614,13 @@ li { margin: 0; }
 .mb-bas > .mb-path { z-index: 0; }
 .mb-bas > .mb-photo,
 .mb-bas > .mb-card { z-index: 1; }
-.mb-card--bas { width: 168pt; margin: 0 0 8pt 4pt; transform: rotate(5deg); }
+/* La carte du bas passe sous la photo posée à sa droite, de 8 pt (09/12/2026,
+   voir `.mb-card--contre`) : 219 pt, la moitié de la page, comme les cartes
+   de bas de page de la référence (56 %). La photo, qui la suit, est dessus. */
+.mb-card--bas { width: 219pt; margin: 0 -47pt 8pt 4pt; padding-right: 16pt; transform: rotate(5deg); }
 .mb-photo--bas { width: 122pt; height: 178pt; margin-left: auto; transform: rotate(-4deg); }
 .mb-bas--encart-seul { justify-content: flex-end; min-height: 150pt; }
-.mb-bas--encart-seul .mb-card--bas { margin: 0 6pt 12pt 0; transform: rotate(-6deg); }
+.mb-bas--encart-seul .mb-card--bas { width: 168pt; margin: 0 6pt 12pt 0; padding-right: 10pt; transform: rotate(-6deg); }
 
 /* Page de suite à deux photos en tête (« Après-midi à Manille »). */
 .mb-tete {
@@ -2615,10 +2649,15 @@ li { margin: 0; }
   padding: 0 4pt;
 }
 .mb-milieu > .mb-path { z-index: 0; }
-.mb-milieu > .mb-photo,
 .mb-milieu > .mb-card { z-index: 1; }
+/* La photo par-dessus la carte, qui glisse de 8 pt sous elle (09/12/2026, voir
+   `.mb-card--contre`) et remonte d'un cran : dans la référence, la carte est
+   plus haut ou plus bas que la photo, presque jamais à sa hauteur (2 sur 22).
+   Elle penche à gauche, à contre-pente de la photo, comme 11 des 15 cartes
+   qui touchent une photo. */
+.mb-milieu > .mb-photo { z-index: 2; }
 .mb-photo--milieu { flex: 0 0 auto; width: 134pt; height: 180pt; transform: rotate(5deg); }
-.mb-card--milieu { flex: 1 1 auto; width: auto; max-width: 196pt; transform: rotate(2deg); }
+.mb-card--milieu { flex: 1 1 auto; align-self: flex-start; width: auto; max-width: 215pt; margin: 14pt 0 0 -34pt; padding-left: 22pt; transform: rotate(-3deg); }
 
 /* --- La dernière page : « Le voyage continue en dehors du livre » ----------
    Maquette du 15/10/2026. Tout est posé sur la page finie (`inset` du fond

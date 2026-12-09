@@ -2951,6 +2951,7 @@
       return encart ? [place("entoure", A_DROITE), place("bas", A_GAUCHE)] : [place("entoure", A_GAUCHE), place("bas", A_DROITE)];
     }
     if (jour.layout_photos_en_tete) return [place("tete", A_GAUCHE), place("tete", A_DROITE)];
+    // Le post-it du milieu glisse sous la photo et penche à gauche : elle, à droite.
     if (jour.layout_recit_encart_milieu) return [place("milieu", A_DROITE)];
     if (jour.layout_trio_portrait || jour.layout_trio_landscape) {
       // La grande photo penche du côté opposé au récit qui la longe.

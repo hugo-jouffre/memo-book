@@ -296,3 +296,18 @@ describe("gabarit — l'inclinaison d'un sticker (09/12/2026)", () => {
     expect(sticker({})).not.toContain("transform");
   });
 });
+
+describe("gabarit — la carte contre la photo (09/12/2026)", () => {
+  const page = (photos: unknown[]) => html({ days: [{ ...jour("1"), fun_facts: ["Bogotá est perchée à 2 640 m."], photos }] });
+  const carte = (h: string) => h.match(/<div class="mb-card [^"]*"/)?.[0] ?? "";
+
+  it("élargit la carte flottante jusque sous la photo posée à côté d'elle", () => {
+    expect(carte(page([photo]))).toContain("mb-card--contre");
+  });
+
+  it("laisse sa largeur à la carte qui n'a pas de photo à côté", () => {
+    // Sans photo, rien sous quoi glisser : la carte s'élargirait jusqu'au bord de la page.
+    expect(carte(page([]))).not.toBe("");
+    expect(carte(page([]))).not.toContain("mb-card--contre");
+  });
+});

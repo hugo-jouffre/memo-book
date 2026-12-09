@@ -1039,6 +1039,39 @@ que le carnet ne répète pas le même mot — « Infos », « Le saviez-vous ? 
 rédaction est gardé ; sinon il se déduit du registre (`TITRE_PAR_REGISTRE`) ;
 jamais le même titre deux encarts de suite.
 
+**La carte contre la photo** (Hugo, 09/12/2026, d'après le carnet de Maÿlis).
+Mesuré dans le PDF de la référence : 15 cartes sur 22 touchent la photo de leur
+page — elles en mordent un coin, 3 % de la photo en médiane, de 1 à 10 % — et
+font 40 à 59 % de la largeur de la page (médiane 49 %). Les nôtres en faisaient
+35 %, à 26 pt de la photo : sur 150 pages rendues, **aucune carte sur 23 ne
+touchait une photo**. Deux blocs côte à côte, pas un groupe.
+
+Là où la carte et la photo sont voisines, la carte s'élargit donc **jusque sous
+la photo**, qu'elle dépasse de 8 pt :
+
+| Gabarit | Carte | Avant | Après |
+|---|---|---|---|
+| Récit puis carte et photo (`layout_story_opener`, `_facts`) | `.mb-card--contre` | 148 pt (35 %), à 32 pt de la photo | 188 pt (45 %) ; elle suit la largeur de la photo (`--mb-band`) |
+| Ouverture à deux photos (`layout_recit_deux_photos`) | `.mb-card--bas` | 168 pt (40 %), à 43 pt | 219 pt (52 %) |
+| Récit coupé par une bande (`layout_recit_encart_milieu`) | `.mb-card--milieu` | 182 pt (43 %), à 26 pt | 215 pt (51 %), remontée d'un cran, penchée à gauche (−3°) à contre-pente de la photo |
+
+- **La photo passe dessus**, jamais la carte : on ne sait pas où sont les
+  visages. Rien de la photo n'est caché, et la carte n'y perd que du papier.
+- ⚠ **Sa marge du côté de la photo est de 20 pt** (22 pt au milieu), pas de
+  10 : les deux penchent en sens opposés, et le coin de la carte entre de 5 à
+  9 pt de plus sous la photo. À 10 pt le bandeau du titre passait dessous ; à
+  18 pt encore, avec la plus grande photo et le plus long fun fact.
+- Son texte passe de 10,5 à 11,5 pt : élargie, elle s'aplatissait.
+- `backend/test/visual/carteContreLaPhoto.test.ts` le mesure dans le
+  navigateur du rendu, aux angles extrêmes de la photo et à 140 signes : la
+  carte mord 1 à 7 % de la photo, la photo est dessus, ni le titre ni le texte
+  de la carte ne passent dessous.
+
+Restent à l'écart : le post-it du récit contourné (la photo flotte dans le
+texte, sa hauteur change d'une page à l'autre), la carte sous deux photos en
+tête et celle de la colonne de côté. L'angle des cartes ne change pas : dans la
+référence il n'est pas varié non plus — 11 cartes sur 27 à 5°, 8 à 7°.
+
 **Où le poser, par ordre de préférence** (Hugo, 15/10/2026) : une page de
 **texte seul**, puis une page de **texte et de photos**, puis une page de
 **photos seules**. Le composeur l'ajoute à la note de chaque page candidate
