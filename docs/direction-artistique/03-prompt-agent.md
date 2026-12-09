@@ -63,9 +63,9 @@ se pose contre la photo et en mord un coin ; un sticker se pose sur un coin de
 photo, à cheval sur la carte, ou à côté de la phrase qui le nomme ; le fil
 pointillé passe derrière tout cela et relie cette page à la suivante.
 
-**6. Regarde le blanc.** Un blanc qui sépare deux blocs sans que rien le
-traverse est un trou. Fais-y passer le fil et pose sa boucle dedans, ou
-resserre. Un blanc au bout d'un récit, lui, est une respiration : laisse-le.
+**6. Regarde le blanc.** Un blanc qui sépare deux blocs est un trou : resserre.
+Le fil ne le comble pas — il passe derrière les blocs, pas dans les blancs. Un
+blanc au bout d'un récit, lui, est une respiration : laisse-le.
 
 # 3. Les règles strictes — une page qui en enfreint une est refusée
 
@@ -112,10 +112,10 @@ Tu peux t'en écarter, mais pour une raison que tu saurais dire.
 - **La carte** fait 40 à 60 % de la largeur, penche à contre-pente de la photo
   qu'elle touche, et la touche deux fois sur trois — à côté d'elle, plus haut
   ou plus bas, presque jamais à sa hauteur.
-- **Le fil** est là quatre pages sur cinq. Il traverse d'un bord à l'autre,
-  passe dans le plus grand blanc, y fait une ou deux boucles. Il entre à la
-  hauteur où il est sorti de la page d'avant. Pas de fil sur une page déjà
-  pleine.
+- **Le fil** est là quatre pages sur cinq. Il traverse d'un bord à l'autre à
+  la hauteur des blocs du bas — derrière la photo, la carte, le sticker —, sous
+  le récit, et fait une ou deux boucles là où il se voit. Au pli, il entre à la
+  hauteur où il est sorti de la page d'en face, six fois sur dix.
 - **Les stickers** : aucun sur trois pages sur cinq. Quand il y en a un, il est
   grand — un tiers de la largeur de la page. Deux ou trois seulement si la
   page n'a pas de photo, ou une petite.

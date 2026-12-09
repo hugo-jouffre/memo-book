@@ -40,13 +40,12 @@ stricte : un « non » refuse la page. Les autres portent sur une tendance : un
 
 ## Le vide
 
-17. **Tout blanc entre deux blocs fait-il moins de 12 % de la hauteur, ou est-il
-    traversé par le fil ?**
+17. **Tout blanc entre deux blocs fait-il moins de 12 % de la hauteur ?**
 18. **Le dernier élément arrive-t-il à moins de 10 % du bas de la page ?**
 19. Chaque vide a-t-il l'air voulu — aucun coin oublié, aucun élément trop loin
     des autres ?
-20. S'il reste un grand blanc, est-il voulu : annoncé par le récit, tenu par la
-    boucle du fil ?
+20. S'il reste un grand blanc, est-il voulu, au bout du récit ? Le fil ne le
+    comble pas : il passe derrière les blocs.
 
 ## Les stickers et les cartes
 
