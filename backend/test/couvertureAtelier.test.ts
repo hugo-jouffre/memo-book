@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { renderTemplateToHtml } from "../src/services/bookPdf.js";
+import { croisiere, villes } from "./croisiereDeGaelle.js";
 
 /**
  * La couverture imprimée de l'atelier (`MemoBook Generator/public/couverture.js`) :
@@ -57,6 +58,7 @@ const C = require("../../MemoBook Generator/public/couverture.js") as {
 const V = require("../../MemoBook Generator/public/voyage.js") as {
   lieuxDeSejour: (etapes: unknown[]) => unknown[];
 };
+const W = V as unknown as { chiffresDuVoyage: (etapes: unknown[]) => { km: number | null; pays: string[]; villes: string[] } };
 const detail = (code: string) =>
   JSON.parse(readFileSync(resolve(import.meta.dirname, `../../assets/maps/detail/${code}.json`), "utf8")) as unknown;
 
@@ -314,6 +316,96 @@ describe("couverture : la maquette", () => {
     for (const e of m.elements.filter((x) => x.type === "chemin")) {
       for (const [x] of e["points"] as number[][]) expect(x).toBeLessThan(m.largeur / 2);
     }
+  });
+});
+
+/**
+ * La carte de la quatrième du carnet de Gaëlle (Hugo, 09/12/2026) : imprimée,
+ * elle coupait l'Espagne en ligne droite, barrait « Malaga » et « Marseille »
+ * d'une jambe, et annonçait six pays sous une carte qui en montre cinq.
+ */
+describe("couverture : la carte de la quatrième", () => {
+  const contours = Object.fromEntries(["FR", "IT", "ES", "PT", "GI", "MA", "DZ", "MC"].map((code) => [code, detail(code)]));
+  type Chemin = { type: string; points: [number, number][]; trait: { epaisseur: number; tirets: number[] | null } };
+  type Nom = { type: string; texte: string; x: number; y: number; l: number; h: number; police: string; corps: number };
+  const carteDe = (lieux: unknown[]) => {
+    const m = C.maquette({
+      textes: { titre: "Méditerranée", voyageurs: "Gaëlle et Séb", dates: "novembre 2026" },
+      carte: { lieux: C.lieuxDeQuatrieme(lieux, contours), detail: contours },
+    });
+    const chemins = m.elements.filter((e) => e.type === "chemin") as unknown as Chemin[];
+    return {
+      jambes: chemins.filter((e) => e.trait.epaisseur === 0.7),
+      cotes: chemins.filter((e) => e.trait.epaisseur === 0.45),
+      noms: m.elements.filter((e) => e.type === "texte" && e["police"] === "Playfair Display" && e["corps"] === 6.5) as unknown as Nom[],
+    };
+  };
+  /** Le segment [p, q] traverse-t-il la boîte du nom ? */
+  const traverse = (p: [number, number], q: [number, number], n: Nom) => {
+    let t0 = 0;
+    let t1 = 1;
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    for (const [d, e] of [[-dx, p[0] - n.x], [dx, n.x + n.l - p[0]], [-dy, p[1] - n.y], [dy, n.y + n.h - p[1]]] as [number, number][]) {
+      if (d === 0) {
+        if (e < 0) return false;
+        continue;
+      }
+      const r = e / d;
+      if (d < 0) t0 = Math.max(t0, r);
+      else t1 = Math.min(t1, r);
+      if (t0 > t1) return false;
+    }
+    return t1 - t0 > 0.02;
+  };
+  const segments = (chemins: Chemin[]) => chemins.flatMap((c) => c.points.slice(1).map((p, i) => [c.points[i]!, p] as const));
+  const surUnTrait = (n: Nom, chemins: Chemin[]) => segments(chemins).some(([p, q]) => traverse(p, q, n));
+
+  it("trace toute la croisière par la mer, aux tirets du bateau", () => {
+    const { jambes } = carteDe(V.lieuxDeSejour(croisiere));
+    expect(jambes).toHaveLength(8);
+    // Imprimé : deux jambes aux tirets du bateau, une au pointillé de la marche, cinq au trait plein.
+    expect(jambes.map((j) => j.trait.tirets)).toEqual(Array(8).fill([1.6, 1.4]));
+    // Une ligne droite n'a que deux points : chaque jambe contourne une terre.
+    for (const j of jambes) expect(j.points.length).toBeGreaterThan(2);
+  });
+
+  it("ne pose aucun nom sur le trajet", () => {
+    const { jambes, noms } = carteDe(V.lieuxDeSejour(croisiere));
+    expect(noms.map((n) => n.texte)).toEqual(["Marseille", "Savone", "Barcelone", "Gibraltar", "Lisbonne", "Cadix", "Malaga", "Ibiza"]);
+    expect(noms.filter((n) => surUnTrait(n, jambes)).map((n) => n.texte)).toEqual([]);
+  });
+
+  it("préfère pour un nom, au plus près du point, la place qui ne touche pas une côte", () => {
+    const { cotes, noms } = carteDe(V.lieuxDeSejour(croisiere));
+    // Lisbonne a l'Atlantique à sa gauche : son nom n'a rien à faire à cheval sur le rivage.
+    const lisbonne = noms.find((n) => n.texte === "Lisbonne")!;
+    expect(surUnTrait(lisbonne, cotes)).toBe(false);
+  });
+
+  it("rend au trait d'un trajet inconnu une traversée déduite que la mer ne relie pas", () => {
+    const { barcelone, lisbonne } = villes;
+    const madrid = { nom: "Madrid", pays: "ES", lat: 40.42, lon: -3.7, genre: "ville" };
+    const { jambes } = carteDe([
+      { ...barcelone, mode: null },
+      { ...madrid, mode: "bateau", deduit: true },
+      { ...lisbonne, mode: "bateau", deduit: true },
+    ]);
+    // Madrid est à trois cents kilomètres de la mer : pas de tirets de bateau, une ligne droite.
+    expect(jambes.map((j) => [j.trait.tirets, j.points.length])).toEqual([
+      [null, 2],
+      [null, 2],
+    ]);
+  });
+
+  it("compte les pays que la carte montre", () => {
+    const sejours = C.lieuxDeQuatrieme(V.lieuxDeSejour(croisiere), contours);
+    const recit = W.chiffresDuVoyage(croisiere);
+    // Le récit range un site de Gibraltar sous le Royaume-Uni : six pays, pour cinq sur la carte.
+    expect(recit.pays).toHaveLength(6);
+    const chiffres = C.chiffresQuatrieme({ ...recit, jours: 12, sejours }).map((c) => `${c.valeur} ${c.libelle.replace("\n", " ")}`);
+    expect(chiffres[2]).toBe("5 pays visités");
+    // Sans carte, le chiffre reste celui du récit.
+    expect(C.chiffresQuatrieme({ ...recit, jours: 12 })[2]!.valeur).toBe("6");
   });
 });
 

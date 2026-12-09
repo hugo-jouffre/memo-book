@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
+import { croisiere, etapeA, portDeCadix, trajet as trajetDeCroisiere, villes } from "./croisiereDeGaelle.js";
 
 /**
  * Le voyage tel que les récits le racontent (`MemoBook Generator/public/voyage.js`) :
@@ -13,8 +14,8 @@ const V = require("../../MemoBook Generator/public/voyage.js") as {
   familleDe: (mode: string | null) => string | null;
   distanceKm: (a: Lieu, b: Lieu) => number;
   itineraire: (etapes: unknown[]) => (Lieu & { mode: string | null; revisite: boolean })[];
-  lieuxDeSejour: (etapes: unknown[]) => (Lieu & { mode: string | null })[];
-  chiffresDuVoyage: (etapes: unknown[]) => { km: number | null; pays: string[]; villes: string[] };
+  lieuxDeSejour: (etapes: unknown[]) => (Lieu & { mode: string | null; raconte: boolean; deduit?: boolean; etape: number })[];
+  chiffresDuVoyage: (etapes: unknown[]) => { km: number | null; pays: string[]; villes: string[]; jambesTues: number };
   nombreCourt: (n: number | null) => string;
 };
 
@@ -31,6 +32,7 @@ const paros = lieu("Paros", "GR", 37.08, 25.15);
 const naoussa = lieu("Naoussa", "GR", 37.123, 25.238, "ville");
 const naxos = lieu("Naxos", "GR", 37.1, 25.38);
 const trajet = (depart: Lieu, arrivee: Lieu, mode: string) => ({ depart, arrivee, mode });
+const trajetDe = trajetDeCroisiere as (depart: Lieu, arrivee: Lieu, mode: string) => unknown;
 
 const etapes = [
   {
@@ -133,8 +135,83 @@ describe("le voyage raconté", () => {
     expect(vol.km).toBe(Math.round(V.distanceKm(a, b)));
   });
 
-  it("ne compte pas de kilomètres quand le récit ne raconte aucun trajet", () => {
+  it("ne compte pas de kilomètres quand le récit ne raconte aucun trajet et ne quitte pas son lieu", () => {
     expect(V.chiffresDuVoyage([{ analyse: { lieu: paros, lieux: [] } }]).km).toBeNull();
+  });
+
+  /**
+   * Le dos du carnet de Gaëlle (Hugo, 09/12/2026) : deux traversées racontées
+   * sur huit, et 350 km tracés « à pied » parce que le récit dit qu'on a
+   * marché du port au centre de Cadix.
+   */
+  describe("les jambes que le récit tait", () => {
+    const { lisbonne, cadix, barcelone, savone, marseille } = villes;
+
+    it("ne prend pas le chemin du port au centre pour le trajet qui a mené à la ville", () => {
+      // Le premier trajet raconté part de la maison : sans lui, Lisbonne passerait pour elle.
+      const aLisbonne = etapeA(lisbonne, [trajetDe(villes.limoux, lisbonne, "avion")]);
+      const sejours = V.lieuxDeSejour([aLisbonne, etapeA(cadix, [trajetDe(portDeCadix, cadix, "pied")])]);
+      expect(sejours.map((l) => [l.nom, l.mode, l.raconte])).toEqual([
+        ["Lisbonne", "avion", true],
+        ["Cadix", null, false],
+      ]);
+      // Le trajet qui vient d'aussi loin que la jambe l'explique, quel que soit son rang dans le récit.
+      for (const trajets of [
+        [trajetDe(portDeCadix, cadix, "pied"), trajetDe(lisbonne, cadix, "bateau")],
+        [trajetDe(lisbonne, cadix, "bateau"), trajetDe(portDeCadix, cadix, "pied")],
+      ]) {
+        const [, arrivee] = V.lieuxDeSejour([aLisbonne, etapeA(cadix, trajets)]);
+        expect([arrivee!.mode, arrivee!.raconte]).toEqual(["bateau", true]);
+      }
+    });
+
+    it("garde le bateau pour les traversées qu'une croisière ne raconte pas", () => {
+      const sejours = V.lieuxDeSejour(croisiere);
+      expect(sejours.map((l) => l.nom)).toEqual([
+        "Marseille", "Savone", "Barcelone", "Gibraltar", "Lisbonne", "Cadix", "Malaga", "Ibiza", "Marseille",
+      ]);
+      // La première arrivée vient de la maison ; ensuite tout se fait à bord.
+      expect(sejours.map((l) => l.mode)).toEqual(["voiture", ...Array<string>(8).fill("bateau")]);
+      expect(sejours.map((l) => Boolean(l.deduit))).toEqual([false, false, false, true, true, true, true, true, true]);
+      // Chaque séjour dit quelle étape l'ouvre : les cartes de chapitre s'y retrouvent.
+      expect(sejours.map((l) => l.etape)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    });
+
+    it("ne déduit rien d'une seule traversée, ni dès qu'une jambe se raconte autrement", () => {
+      const depart = etapeA(marseille, [trajetDe(villes.limoux, marseille, "voiture")]);
+      const uneSeule = V.lieuxDeSejour([
+        depart,
+        etapeA(savone, [trajetDe(marseille, savone, "bateau")]),
+        etapeA(barcelone),
+      ]);
+      expect(uneSeule.map((l) => l.mode)).toEqual(["voiture", "bateau", null]);
+      const parLaRoute = V.lieuxDeSejour([
+        depart,
+        etapeA(savone, [trajetDe(marseille, savone, "bateau")]),
+        etapeA(barcelone, [trajetDe(savone, barcelone, "bateau")]),
+        etapeA(cadix, [trajetDe(barcelone, cadix, "voiture")]),
+        etapeA(lisbonne),
+      ]);
+      expect(parLaRoute.map((l) => l.mode)).toEqual(["voiture", "bateau", "bateau", "voiture", null]);
+    });
+
+    it("compte à vol d'oiseau les jambes que le récit tait, une fois chacune", () => {
+      const c = V.chiffresDuVoyage(croisiere);
+      const s = V.lieuxDeSejour(croisiere);
+      const racontes = V.distanceKm(villes.limoux, marseille) * 1.3 + V.distanceKm(marseille, savone) + V.distanceKm(savone, barcelone);
+      // Du port au centre de Cadix : raconté, donc compté — mais pas la jambe depuis Lisbonne.
+      const local = V.distanceKm(portDeCadix, cadix) * 1.3;
+      const tues = [3, 4, 5, 6, 7, 8].reduce((km, i) => km + V.distanceKm(s[i - 1]!, s[i]!), 0);
+      expect(c.jambesTues).toBe(6);
+      expect(c.km).toBe(Math.round(racontes + local + tues));
+      // 1 217 km avec les seuls trajets racontés : la croisière en fait plus de 4 000.
+      expect(c.km).toBeGreaterThan(4000);
+    });
+
+    it("compte la distance entre deux séjours même quand le récit ne raconte aucun trajet", () => {
+      const c = V.chiffresDuVoyage([etapeA(lisbonne), etapeA(cadix)]);
+      expect(c.km).toBe(Math.round(V.distanceKm(lisbonne, cadix)));
+    });
   });
 
   it("écrit les grands nombres comme la quatrième", () => {

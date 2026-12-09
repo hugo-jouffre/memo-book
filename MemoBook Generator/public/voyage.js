@@ -187,6 +187,9 @@
     return ordre;
   }
 
+  /** La part de la jambe qu'un trajet raconté doit couvrir pour l'expliquer. */
+  const PART_DE_LA_JAMBE = 1 / 3;
+
   /**
    * Les lieux de séjour, dans l'ordre : le lieu principal de chaque étape — la
    * ville, ou l'île pour un voyage d'île en île —, sans les sites visités en
@@ -194,34 +197,86 @@
    * transit, ni la maison. C'est ce que montre la carte de la quatrième de
    * couverture : « Paros, Naxos, Ios, Mykonos », pas chaque plage.
    *
-   * Chaque lieu porte `mode`, le moyen de transport qui y a mené, cherché dans
-   * les trajets de son étape puis de l'étape d'avant (on raconte souvent le
-   * ferry du soir à la fin de la journée précédente).
+   * Chaque lieu porte :
+   *
+   * - `mode`, le moyen de transport qui y a mené, cherché dans les trajets de
+   *   son étape puis de l'étape d'avant (on raconte souvent le ferry du soir à
+   *   la fin de la journée précédente) ;
+   * - `raconte`, vrai quand le récit raconte cette arrivée ;
+   * - `deduit`, quand le moyen de transport vient de `resterABord` et non du
+   *   récit ;
+   * - `etape`, le rang de l'étape qui ouvre le séjour.
+   *
+   * **Un trajet n'explique une arrivée que s'il vient d'ailleurs** : au moins
+   * le tiers de la jambe depuis le séjour d'avant (`PART_DE_LA_JAMBE`). « Du
+   * port au centre de Cadix, à pied » arrive bien à Cadix, mais ce n'est pas
+   * ainsi qu'on est venu de Lisbonne — au dos du carnet de Gaëlle (Hugo,
+   * 09/12/2026), ces 350 km étaient tracés au pointillé de la marche.
    */
   function lieuxDeSejour(etapes) {
     const maison = domicile(etapes);
     const ordre = [];
-    const arriveeA = (analyse, cle) => {
-      const t = (analyse?.trajets || []).find((x) => normaliser(x?.arrivee?.nom) === cle);
-      return t ? modeDe(t.mode) : undefined;
-    };
     etapes.forEach((etape, i) => {
       const lieu = lieuValide(etape.analyse?.lieu);
       if (!lieu) return;
       const cle = normaliser(lieu.nom);
-      if ((maison && cle === maison) || (ordre.length && normaliser(ordre[ordre.length - 1].nom) === cle)) return;
-      const mode = arriveeA(etape.analyse, cle) ?? arriveeA(etapes[i - 1]?.analyse, cle) ?? null;
-      ordre.push({ ...lieu, mode, revisite: ordre.some((l) => normaliser(l.nom) === cle) });
+      const precedent = ordre[ordre.length - 1] || null;
+      if ((maison && cle === maison) || (precedent && normaliser(precedent.nom) === cle)) return;
+      const jambe = precedent ? distanceKm(precedent, lieu) : 0;
+      const arriveeA = (analyse) => {
+        const t = (analyse?.trajets || []).find((x) => {
+          if (normaliser(x?.arrivee?.nom) !== cle) return false;
+          const depart = lieuValide(x?.depart);
+          return !depart || distanceKm(depart, lieu) >= jambe * PART_DE_LA_JAMBE;
+        });
+        return t ? modeDe(t.mode) : undefined;
+      };
+      const ici = arriveeA(etape.analyse);
+      const avant = arriveeA(etapes[i - 1]?.analyse);
+      ordre.push({
+        ...lieu,
+        mode: ici ?? avant ?? null,
+        raconte: ici !== undefined || avant !== undefined,
+        revisite: ordre.some((l) => normaliser(l.nom) === cle),
+        etape: i,
+      });
     });
-    return ordre;
+    return resterABord(ordre);
+  }
+
+  /**
+   * **Une croisière ne raconte pas chaque traversée.** Quand le récit ne
+   * raconte, d'un séjour à l'autre, que des trajets en bateau — et au moins
+   * deux —, les jambes qu'il tait se font en bateau elles aussi : on est resté
+   * à bord. Elles portent `deduit`, et une carte ne les trace en mer que si la
+   * mer relie leurs deux bouts.
+   *
+   * Une seule jambe racontée autrement (une voiture louée, un vol), et rien
+   * n'est déduit : ce n'est plus une croisière, et on ne devine pas. La
+   * première arrivée ne compte pas — on vient de la maison, pas d'une escale.
+   *
+   * Au dos du carnet de Gaëlle (Hugo, 09/12/2026), deux traversées racontées
+   * sur huit : les six autres coupaient l'Espagne et le Portugal en ligne
+   * droite, au trait plein de la route.
+   */
+  function resterABord(sejours) {
+    const connues = sejours.slice(1).filter((l) => l.mode);
+    if (connues.length < 2 || connues.some((l) => l.mode !== "bateau")) return sejours;
+    return sejours.map((l, i) => (i && !l.mode ? { ...l, mode: "bateau", deduit: true } : l));
   }
 
   /**
    * Les chiffres du voyage tirés des récits :
    *
    * - `km` : la somme des trajets racontés — à vol d'oiseau pour l'avion et le
-   *   bateau, 1,3 fois pour la terre —, arrondie au kilomètre ; `null` si le
-   *   récit n'en raconte aucun ;
+   *   bateau, 1,3 fois pour la terre — **et des jambes que le récit tait**,
+   *   d'un séjour au suivant, à vol d'oiseau elles aussi ; arrondie au
+   *   kilomètre. `null` quand il n'y a ni trajet raconté ni deux séjours.
+   *   D'un séjour à l'autre le voyageur a bien fait la route, qu'il la raconte
+   *   ou non : la ligne droite en est le plancher, pas une invention. Le dos
+   *   du carnet de Gaëlle (Hugo, 09/12/2026) annonçait 1 145 km pour une
+   *   croisière qui en fait plus de 4 000 — le récit n'en racontait que deux
+   *   traversées. `jambesTues` dit combien de jambes sont comptées ainsi ;
    * - `pays` et `villes` : les pays et les villes (ou villages) distincts où le
    *   récit emmène le voyageur. Une plage ou un musée est un lieu, pas une
    *   ville.
@@ -229,9 +284,12 @@
   function chiffresDuVoyage(etapes) {
     const trajets = trajetsDuVoyage(etapes);
     const visites = itineraire(etapes);
-    const km = trajets.length
+    const sejours = lieuxDeSejour(etapes);
+    const tues = sejours.flatMap((l, i) => (i && !l.raconte ? [{ depart: sejours[i - 1], arrivee: l, mode: l.mode }] : []));
+    const jambes = [...trajets, ...tues];
+    const km = jambes.length
       ? Math.round(
-          trajets.reduce(
+          jambes.reduce(
             (total, t) => total + distanceKm(t.depart, t.arrivee) * (familleDe(t.mode) === "terre" ? DETOUR_TERRE : 1),
             0,
           ),
@@ -242,7 +300,7 @@
       ...new Map(visites.filter((l) => l.genre === "ville").map((l) => [normaliser(l.nom), l.nom])).values(),
     ];
     const analysees = etapes.filter((e) => e.analyse).length;
-    return { km, pays, villes, trajets: trajets.length, analysees, etapes: etapes.length };
+    return { km, pays, villes, trajets: trajets.length, jambesTues: tues.length, analysees, etapes: etapes.length };
   }
 
   /** « 22k », « 1 250 », « 640 » : le nombre tel qu'il tient dans une case de la quatrième. */

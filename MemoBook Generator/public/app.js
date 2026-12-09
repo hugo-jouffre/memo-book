@@ -1272,6 +1272,7 @@ function statistiquesVoyage() {
     lieux: lieux.length,
     listeLieux: lieux,
     km: tires.km,
+    jambesTues: tires.jambesTues,
     pays: tires.pays,
     villes: tires.villes,
     analysees: tires.analysees,
@@ -1325,7 +1326,11 @@ function rendreStats() {
           detail: connu
             ? s.km === null
               ? "Aucun trajet raconté dans les récits analysés."
-              : "Somme des trajets racontés : vol d'oiseau en avion et en bateau, 1,3 fois par la route ou le rail."
+              : `Somme des trajets racontés : vol d'oiseau en avion et en bateau, 1,3 fois par la route ou le rail.${
+                  s.jambesTues
+                    ? ` ${s.jambesTues > 1 ? `${s.jambesTues} jambes que le récit ne raconte pas sont comptées` : "Une jambe que le récit ne raconte pas est comptée"} à vol d'oiseau, d'un séjour au suivant.`
+                    : ""
+                }`
             : attente,
         }),
         tuile(connu ? nombre(s.pays.length) : "—", "pays", {
