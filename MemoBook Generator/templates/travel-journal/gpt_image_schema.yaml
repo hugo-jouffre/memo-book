@@ -657,6 +657,15 @@ $defs:
                   description: >
                     Dans une bande ajustée (`bande_max`) : la part de largeur de la
                     photo, son format borné à [0,5 ; 2]. Calculé par le composeur.
+                angle:
+                  type: number
+                  minimum: -8
+                  maximum: 8
+                  description: >
+                    L'inclinaison de la photo, en degrés, négative vers la gauche.
+                    Calculée par le composeur (`inclinerPhotos`) : de 2° à 7°, jamais
+                    deux fois la même sur une double page, deux photos d'une page en
+                    sens opposés. Absente : l'angle fixe de l'emplacement.
       photo_captions:
         type: array
         description: Légendes alignées avec l'ordre des photos

@@ -259,3 +259,22 @@ describe("gabarit — le fun fact à la place d'une photo (14/10/2026)", () => {
     expect(colonne).not.toContain("mb-photo--fun-fact");
   });
 });
+
+describe("gabarit — l'inclinaison choisie par le composeur (09/12/2026)", () => {
+  const page = (photos: unknown[]) => html({ days: [{ ...jour("1"), layout_split_left: true, layout_story_opener: false, photos }] });
+  const balises = (h: string) => [...h.matchAll(/<div class="mb-photo mb-photo--tilt-[^"]*"[^>]*>/g)].map((m) => m[0]);
+
+  it("applique l'angle de la photo par-dessus celui de son emplacement", () => {
+    const [g, d] = balises(page([{ url: photo, angle: -4 }, { url: photo, angle: 3, poids: 1.2 }]));
+    expect(g).toContain('style=" transform: rotate(-4deg);"');
+    // La part de largeur d'une bande ajustée reste dans le même attribut.
+    expect(d).toContain('style="flex-grow: 1.2; transform: rotate(3deg);"');
+  });
+
+  it("garde l'angle de l'emplacement à un payload qui n'en porte pas", () => {
+    // Les échantillons du gabarit et les carnets déjà composés : leur rendu
+    // ne bouge pas d'un pixel.
+    for (const b of balises(page([photo, { url: photo }]))) expect(b).not.toContain("style=");
+    expect(balises(page([{ url: photo, poids: 1.2 }, photo]))[0]).toContain('style="flex-grow: 1.2;"');
+  });
+});
