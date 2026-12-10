@@ -1087,6 +1087,25 @@ deux photos : une page d'album, les tirages inclinés et le tracé pointillé en
 eux, et un sticker dans le blanc que laissent les photos. De trois à cinq
 photos, c'est la planche bord à bord habituelle.
 
+**Une photo seule prend la page** (Hugo, 10/12/2026 — retour de Gaëlle :
+« beaucoup d'espaces vides qui devraient être comblés […] en grossissant les
+photos déjà présentes »). Le nombre pair de pages par étape et le recalage sur
+la cible créent ces pages en fin d'étape : sur la V5 de Gaëlle, 19 pages sur 48
+ne portaient qu'une photo, et 7 des 9 pages dont le blanc dépassait 12 % de la
+hauteur étaient de celles-là. Mesuré à la place réelle des images et du post-it :
+
+| La page | Avant | Depuis le 10/12/2026 | Part de la page couverte |
+|---|---|---|---|
+| une photo en hauteur | 72 % × 60 % | **84 % × 74 %** | 47,8 % → 68,8 % |
+| une photo en largeur (`album_paysage`) | 82 % × 42 % | **94 % × 58 %** | 38,2 % → 60,3 % |
+| une photo et le fun fact | 60 % × 44 % chacun, 8 % de blanc entre eux | photo **82 % × 62 %**, le post-it glissé sous son bord | 35,5 % → 62,8 % |
+
+Le post-it d'une page d'album à une photo se glisse **sous** le bord de la
+photo — en bas quand il est en case 1, en haut en case 0 —, au milieu du bord,
+de 4 pt : la photo reste dessus, comme partout (« jamais par-dessus une
+photo »), et rien de ce qui se lit ne passe dessous, même à 5°
+d'inclinaison. Tenu par `test/visual/planchesPleines.test.ts`.
+
 **Ce qu'il faut éviter, par ordre de coût** : un nombre de pages impair ; une
 page de plus que nécessaire ; une page de récit sans photo quand l'étape en a ;
 une page de photos qui n'en porte qu'une (puis deux) ; un récit étiré d'une
@@ -1305,7 +1324,9 @@ décide ensuite :
   k + 1 — la planche de quatre pour trois photos, la page d'album à deux pour
   une seule, le collage de trois pour une bande de deux —, et le post-it
   « Infos » occupe l'emplacement qu'aucune photo n'y tient (`case_fun_fact`,
-  son rang dans les emplacements). **Jamais par-dessus une photo** : un
+  son rang dans les emplacements). Sur la page d'album à une photo, la photo
+  prend la page et le post-it se glisse sous son bord (`album_encart`, voir
+  § « La page "photos + stickers" »). **Jamais par-dessus une photo** : un
   emplacement déjà pris ne l'accueille pas. L'emplacement est celui qui rogne
   le moins les photos ; si l'une d'elles y perdait plus d'un tiers, la page
   n'accueille pas le fun fact. À coût égal, le dernier emplacement. Ni la
@@ -1546,7 +1567,8 @@ emplacement, le contour déborde sans compter), dans l'ordre où le gabarit lit
 | `layout_recit_photo` | 1 | 0,51 |
 | `layout_chapter_map` | 1 | 0,69 — au-dessus de la carte |
 | `layout_chapter_map` | 2 | 0,89 · 0,89 — en bande |
-| `layout_photo_page` (page d'album) | 1 | 0,85 — 1,38 couchée pour une photo en largeur (`album_paysage`) |
+| `layout_photo_page` (page d'album) | 1 | 0,8 — 1,14 couchée pour une photo en largeur (`album_paysage`) ; 0,85 et 1,38 avant le 10/12/2026 |
+| `layout_photo_page` (page d'album), une photo et le fun fact | 1 + fun fact | 0,93 (`album_encart`) |
 | `layout_photo_page` (page d'album) | 2 | 0,96 · 0,96 |
 | `layout_trio_portrait` | 3 | 0,58 (à côté du récit) · 0,75 · 0,75 |
 | `layout_trio_landscape` | 3 | 0,58 (à côté du récit) · 0,74 · 1,42 |

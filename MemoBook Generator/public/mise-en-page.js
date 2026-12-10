@@ -283,13 +283,20 @@
     layout_recit_deux_photos: { 2: [0.61, 0.69] },
     layout_photos_en_tete: { 2: [0.71, 0.71] },
     layout_recit_encart_milieu: { 1: [0.74] },
-    // Une seule photo en largeur sur la page d'album.
-    album_paysage: { 1: [1.38] },
+    // Une seule photo en largeur sur la page d'album : 94 % × 58 % de la page
+    // depuis le 10/12/2026 (1,38 avant, à 82 % × 42 %).
+    album_paysage: { 1: [1.14] },
+    // Une photo et le fun fact sur la page d'album : la photo prend la page,
+    // le post-it se colle sur son coin (10/12/2026). L'emplacement du fun fact
+    // n'est pas une photo : son format ne compte pas.
+    album_encart: { 2: [0.93, 0.93] },
     // La photo en pleine page, bord à bord : le format de la page.
     pleine_page: { 1: [420 / 595] },
     layout_photo_page: {
-      // Une ou deux photos : la page d'album de fin d'étape.
-      1: [0.85],
+      // Une ou deux photos : la page d'album de fin d'étape. Une photo seule y
+      // fait 84 % × 74 % de la page depuis le 10/12/2026 (0,85 avant, à
+      // 72 % × 60 %).
+      1: [0.8],
       2: [0.96, 0.96],
       3: [0.71, 0.44, 1.59],
       4: [0.71, 0.44, 0.6, 0.95],
@@ -376,7 +383,7 @@
   function photosRendues(plan, gabarit) {
     if (!plan.caseEncart) return placerPhotos(gabarit, plan.photos);
     const { c, ordre, gabarit: avecCase } = plan.caseEncart;
-    const formats = FORMATS_EMPLACEMENTS[avecCase][plan.photos.length + 1].filter((_, i) => i !== c);
+    const formats = formatsAvecCase(avecCase, plan.photos.length).filter((_, i) => i !== c);
     return placerPhotos(avecCase, ordre.map((k) => plan.photos[k]), formats);
   }
 
@@ -1988,6 +1995,14 @@
   }
 
   /**
+   * Les formats du gabarit de `n` photos et du fun fact. Une photo et le fun
+   * fact sur une page d'album n'ont pas la géométrie de deux photos : la photo
+   * y prend la page (`album_encart`).
+   */
+  const formatsAvecCase = (gabarit, n) =>
+    gabarit === "layout_photo_page" && n === 1 ? FORMATS_EMPLACEMENTS.album_encart[2] : FORMATS_EMPLACEMENTS[gabarit][n + 1];
+
+  /**
    * Les photos de la page dans le gabarit de k + 1 emplacements, l'encart
    * dans celui qui les rogne le moins : `{ rendues, caseEncart }`, où
    * `caseEncart` est le rang de l'emplacement de l'encart. `null` si une photo
@@ -1997,7 +2012,7 @@
   function photosAvecCase(plan) {
     const gabarit = gabaritAvecCase(plan);
     if (!gabarit) return null;
-    const formats = FORMATS_EMPLACEMENTS[gabarit][plan.photos.length + 1];
+    const formats = formatsAvecCase(gabarit, plan.photos.length);
     let meilleur = null;
     // À coût égal, le dernier emplacement : le fun fact ferme la bande ou la planche.
     for (let c = formats.length - 1; c >= 0; c -= 1) {
@@ -3881,6 +3896,7 @@
 
   const api = {
     SIGNES_PAR_PARAGRAPHE,
+    FORMATS_EMPLACEMENTS,
     LIGNES_INTRO,
     SIGNES_PAR_LIGNE_INTRO,
     lignesIntro,

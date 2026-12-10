@@ -2260,11 +2260,38 @@ li { margin: 0; }
   left: calc(-40pt + var(--mb-bleed));
   width: 500pt;
 }
-.mb-photowall--1 .mb-photo--libre-a { top: 16%; left: 14%; width: 72%; height: 60%; transform: rotate(-2.5deg); }
+/* **Une photo seule prend la page** (Hugo, 10/12/2026 — retour de Gaëlle :
+   « beaucoup d'espaces vides qui devraient être comblés […] en grossissant
+   les photos déjà présentes »). Ces pages viennent surtout du nombre pair de
+   pages par étape et du recalage sur la cible : sur la V5 de Gaëlle, 19 pages
+   sur 48 portaient une photo et rien d'autre, et ce sont elles qui ouvraient
+   les plus grands blancs du carnet. La photo y faisait 72 % × 60 % de la
+   page, et 82 % × 42 % en largeur : elle en fait maintenant 84 % × 74 %, et
+   94 % × 58 % en largeur. Les formats changent avec : `FORMATS_EMPLACEMENTS`,
+   `mise-en-page.js`. */
+.mb-photowall--1 .mb-photo--libre-a { top: 7%; left: 8%; width: 84%; height: 74%; transform: rotate(-2.5deg); }
 /* La même, couchée, pour une photo en largeur (`album_paysage`). */
-.mb-photowall--1.mb-photowall--paysage .mb-photo--libre-a { top: 24%; left: 9%; width: 82%; height: 42%; }
+.mb-photowall--1.mb-photowall--paysage .mb-photo--libre-a { top: 17%; left: 3%; width: 94%; height: 58%; }
 .mb-photowall--2 .mb-photo--libre-a { top: 7%; left: 7%; width: 60%; height: 44%; transform: rotate(-4deg); }
 .mb-photowall--2 .mb-photo--libre-b { bottom: 9%; right: 7%; width: 60%; height: 44%; transform: rotate(3.5deg); }
+/* **Une photo et le fun fact** : la photo prend la page, et le post-it se
+   glisse sous son bord, au milieu — sous le bas de la photo quand il est
+   en case 1, sous son haut en case 0. Avant, chacun avait la moitié de la
+   page : la photo 60 % × 44 %, le post-it de 150 pt seul au milieu de
+   l'autre moitié, et un blanc de 22 % sous lui.
+
+   **La photo reste dessus** : le fun fact ne se pose jamais par-dessus une
+   photo (Hugo, 14/10/2026), et la carte glisse sous la photo comme sur les
+   pages de récit (09/12/2026). Il s'y engage de 4 pt, au milieu du bord, là
+   où l'inclinaison de la photo ne bouge pas son bord ; aux extrémités du
+   post-it, à 5° d'inclinaison, le bord monte ou descend de 8 pt au plus :
+   jamais jusqu'au titre, sous 10 pt de marge. */
+.mb-photowall--encart-1 .mb-photo--libre-a { top: 6%; left: 6%; width: 82%; height: 62%; }
+.mb-photowall--encart-1 .mb-photo--libre-b { top: calc(68% - 4pt); left: 22%; right: auto; bottom: auto; width: 50%; height: 24%; transform: none; align-items: flex-start; z-index: 0; }
+.mb-photowall--encart-0 .mb-photo--libre-a { top: 4%; left: 28%; width: 50%; height: calc(26% + 4pt); transform: none; align-items: flex-end; z-index: 0; }
+.mb-photowall--encart-0 .mb-photo--libre-b { top: 30%; bottom: auto; right: 6%; width: 82%; height: 62%; }
+.mb-photowall--encart-1 .mb-card--case,
+.mb-photowall--encart-0 .mb-card--case { width: 100%; max-width: 100%; transform: none; }
 
 /* Photo héro en haut de page. Hauteur réglée par le ratio texte / photo
    (`--mb-band`) : 268 pt de conception, de 200 à 330 selon le ratio demandé.
