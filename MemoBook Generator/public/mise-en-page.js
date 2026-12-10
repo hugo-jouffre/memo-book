@@ -3330,7 +3330,8 @@
     // (`Voyage.lieuxDeSejour`) : un trajet local n'y explique pas une jambe,
     // et une croisière garde le bateau pour les traversées qu'elle tait. La
     // quatrième de couverture lit la même liste.
-    const sejours = new Map(Voyage.lieuxDeSejour(etapes).map((l) => [l.etape, l]));
+    const listeDesSejours = Voyage.lieuxDeSejour(etapes);
+    const sejours = new Map(listeDesSejours.map((l) => [l.etape, l]));
     // Les points de passage d'une jambe en bateau : `null` quand la mer ne la
     // relie pas, une liste vide quand la ligne droite passe déjà au large.
     const viaDe = (de, vers) => {
@@ -3339,6 +3340,25 @@
       if (!routesEnMer.has(cle)) routesEnMer.set(cle, passagesEnMer(de, vers, terres));
       return routesEnMer.get(cle);
     };
+    // La croisière entière, une fois pour tout le carnet : ses escales dans
+    // l'ordre, chacune avec la route en mer qui y mène, et le cadre qui les
+    // contient toutes, détours compris.
+    const croisiere = Voyage.estUneCroisiere(listeDesSejours)
+      ? (() => {
+          const escales = listeDesSejours.map((l, i) => {
+            const via = i ? viaDe(listeDesSejours[i - 1], l) : null;
+            // Une traversée déduite que la mer ne relie pas n'en est pas une.
+            const mode = i && l.deduit && terres.length && !via ? null : i ? l.mode : null;
+            return { nom: l.nom, lat: l.lat, lon: l.lon, etape: l.etape, mode, via };
+          });
+          return {
+            escales,
+            cadre: cadreDuChemin([...escales, ...escales.flatMap((e) => (e.via || []).map(([lon, lat]) => ({ lon, lat })))]),
+            // L'escale d'une étape : la sienne, ou la dernière avant elle.
+            rangDe: (index) => escales.reduce((k, e, i) => (e.etape <= index ? i : k), 0),
+          };
+        })()
+      : null;
     let lieuPrecedent = null;
     // Séjour en un seul lieu : pays dont la carte du pays est déjà passée,
     // lieux déjà nommés, et le parcours en ville, dans l'ordre.
@@ -3420,7 +3440,9 @@
       };
       if (situe) itineraireDuVoyage.push(situe);
       const cleLieu = normaliser(situe?.nom || etape.lieu);
-      const sejour = Boolean(situe && sejourUnique(lieux, situe.pays, principaux));
+      // Une croisière n'a pas de séjour en un seul lieu : même son port de
+      // départ, où elle revient, se lit sur la carte de toute la croisière.
+      const sejour = !croisiere && Boolean(situe && sejourUnique(lieux, situe.pays, principaux));
       let nouveauLieu = index === 0 || (cleLieu && cleLieu !== lieuPrecedent);
       if (cleLieu) lieuPrecedent = cleLieu;
       // Les lieux de l'étape pas encore passés, dans l'ordre du récit — sauf
@@ -3519,6 +3541,29 @@
             ],
             ville: true,
             titre: titreDuSejour.get(situe.pays) || "",
+          };
+        } else if (croisiere) {
+          // **Une croisière, une seule carte** (Hugo, 10/12/2026 — retour de
+          // Gaëlle : « s'agissant d'une croisière elle pourrait être super
+          // claire et simple, avec des courbes allant de ville en ville, de
+          // manière cohérente tout au long du voyage »). Chaque chapitre
+          // montre toute la croisière dans le même cadre : le chemin déjà fait,
+          // l'escale du chapitre, et le reste en retrait. Le cadre ne saute
+          // plus de 4° à 25° d'une page à l'autre.
+          const courant = croisiere.rangDe(index);
+          requete = {
+            regions: [situe.pays],
+            cadre: croisiere.cadre,
+            courbes: true,
+            points: croisiere.escales.map((c, i) => ({
+              label: i === courant ? situe.nom || etape.lieu : c.nom,
+              lat: c.lat,
+              lon: c.lon,
+              mode: c.mode,
+              etat: i < courant ? "passe" : i === courant ? "courant" : "avenir",
+              ...(i === courant ? {} : { secondaire: true }),
+              ...(c.via?.length ? { via: c.via } : {}),
+            })),
           };
         } else {
           // **Le trajet réel, pays confondus** (Hugo, 08/12/2026). La carte ne

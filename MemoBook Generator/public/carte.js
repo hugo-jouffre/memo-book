@@ -245,6 +245,194 @@
     return svg;
   }
 
+  /* ------------------------------------------------- la croisière en courbes --- */
+
+  /** Un point est-il sur une terre ? `terres` : des anneaux déjà projetés, chacun avec sa boîte. */
+  function surTerre([x, y], terres) {
+    for (const { anneau, boite } of terres) {
+      if (x < boite[0] || x > boite[2] || y < boite[1] || y > boite[3]) continue;
+      let dedans = false;
+      for (let i = 0, j = anneau.length - 1; i < anneau.length; j = i++) {
+        const [xi, yi] = anneau[i];
+        const [xj, yj] = anneau[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dedans = !dedans;
+      }
+      if (dedans) return true;
+    }
+    return false;
+  }
+
+  /** L'approche d'un port : un port est sur la côte, souvent au fond d'une baie, et sa jambe y touche terre. */
+  const APPROCHE_PORT = 7;
+
+  /** Un point passe-t-il à moins de `marge` d'une côte dessinée ? */
+  function presDUneCote([x, y], terres, marge) {
+    for (const { anneau, boite } of terres) {
+      if (x < boite[0] - marge || x > boite[2] + marge || y < boite[1] - marge || y > boite[3] + marge) continue;
+      for (let i = 0, j = anneau.length - 1; i < anneau.length; j = i++) {
+        const [ax, ay] = anneau[j];
+        const [bx, by] = anneau[i];
+        const dx = bx - ax;
+        const dy = by - ay;
+        const l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+        if (Math.hypot(x - ax - t * dx, y - ay - t * dy) < marge) return true;
+      }
+    }
+    return false;
+  }
+
+  /** L'écart à la côte qu'une courbe garde quand elle le peut, en points. */
+  const AU_LARGE = 1.5;
+  /** Les simplifications essayées, de la plus franche à la plus fidèle, en points. */
+  const TOLERANCES_COURBE = [10, 6, 3.5, 2, 0];
+
+  /**
+   * Une jambe en mer, en courbe, si la courbe reste au large ; `null` sinon.
+   *
+   * - Deux points (la ligne droite passe déjà au large) : un arc, bombé de
+   *   15 % de sa longueur d'un côté, sinon de l'autre.
+   * - Des points de passage (la route contourne une terre) : la route
+   *   simplifiée, de la façon la plus franche qui tienne, puis lissée en
+   *   spline de Catmull-Rom centripète, qui passe par chaque point gardé sans
+   *   boucler. À l'échelle d'une croisière entière, la route brute colle au
+   *   rivage : simplifiée, elle va d'une ville à l'autre en quelques courbes.
+   *
+   * La courbe est échantillonnée et chaque point testé contre les terres
+   * dessinées, hors de l'approche des ports : d'abord à `AU_LARGE` de toute
+   * côte, puis seulement hors des terres. Au moindre point sur terre, on garde
+   * la ligne brisée. Rend `{ d, echantillons }`.
+   */
+  function courbeAuLarge(ligne, terres) {
+    const [debut, fin] = [ligne[0], ligne[ligne.length - 1]];
+    const aQuai = (p) => Math.hypot(p[0] - debut[0], p[1] - debut[1]) < APPROCHE_PORT || Math.hypot(p[0] - fin[0], p[1] - fin[1]) < APPROCHE_PORT;
+    const tient = (pts, marge) => pts.every((p) => aQuai(p) || (!surTerre(p, terres) && (!marge || !presDUneCote(p, terres, marge))));
+    const r = (v) => Math.round(v * 10) / 10;
+    // Deux points : un arc, bombé de 15 % de sa longueur, d'un côté puis de l'autre.
+    const arcs = ([a, b]) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n = Math.max(8, Math.ceil(l / 2));
+      return [1, -1].map((sens) => {
+        const c = [(a[0] + b[0]) / 2 + sens * -(b[1] - a[1]) * 0.15, (a[1] + b[1]) / 2 + sens * (b[0] - a[0]) * 0.15];
+        return { d: `M${r(a[0])} ${r(a[1])}Q${r(c[0])} ${r(c[1])} ${r(b[0])} ${r(b[1])}`, echantillons: Array.from({ length: n + 1 }, (_, k) => pointQuad(a, c, b, k / n)) };
+      });
+    };
+    const candidates = [];
+    const vues = new Set();
+    for (const tolerance of ligne.length === 2 ? [0] : TOLERANCES_COURBE) {
+      const gardes = tolerance ? simplifier(ligne, tolerance) : ligne;
+      const cle = gardes.map((p) => p.join(",")).join(";");
+      if (vues.has(cle)) continue;
+      vues.add(cle);
+      candidates.push(...(gardes.length === 2 ? arcs(gardes) : [spline(gardes)]));
+    }
+    for (const marge of [AU_LARGE, 0]) {
+      const bonne = candidates.find((c) => tient(c.echantillons, marge));
+      if (bonne) return bonne;
+    }
+    return null;
+  }
+
+  /** Une spline de Catmull-Rom centripète (α = 0,5) par `pts`, en cubiques de Bézier : `{ d, echantillons }`. */
+  function spline(pts) {
+    const r = (v) => Math.round(v * 10) / 10;
+    const dist = (p, q) => Math.pow(Math.hypot(q[0] - p[0], q[1] - p[1]), 0.5);
+    let d = `M${r(pts[0][0])} ${r(pts[0][1])}`;
+    const echantillons = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const d1 = dist(p0, p1);
+      const d2 = dist(p1, p2);
+      const d3 = dist(p2, p3);
+      const b1 =
+        d1 < 1e-6
+          ? p1
+          : [0, 1].map((k) => (d1 * d1 * p2[k] - d2 * d2 * p0[k] + (2 * d1 * d1 + 3 * d1 * d2 + d2 * d2) * p1[k]) / (3 * d1 * (d1 + d2)));
+      const b2 =
+        d3 < 1e-6
+          ? p2
+          : [0, 1].map((k) => (d3 * d3 * p1[k] - d2 * d2 * p3[k] + (2 * d3 * d3 + 3 * d3 * d2 + d2 * d2) * p2[k]) / (3 * d3 * (d3 + d2)));
+      d += `C${r(b1[0])} ${r(b1[1])} ${r(b2[0])} ${r(b2[1])} ${r(p2[0])} ${r(p2[1])}`;
+      const n = Math.max(6, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 2));
+      for (let k = 1; k <= n; k += 1) {
+        const t = k / n;
+        const u = 1 - t;
+        echantillons.push([0, 1].map((q) => u * u * u * p1[q] + 3 * u * u * t * b1[q] + 3 * u * t * t * b2[q] + t * t * t * p2[q]));
+      }
+    }
+    return { d, echantillons };
+  }
+
+  /** Le milieu d'une ligne échantillonnée, à mi-longueur. */
+  function milieuDe(pts) {
+    const l = pts.map((p, i) => (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0));
+    const total = l.reduce((a, b) => a + b, 0);
+    let reste = total / 2;
+    for (let i = 1; i < pts.length; i += 1) {
+      if (reste <= l[i]) {
+        const t = l[i] ? reste / l[i] : 0;
+        return { p: [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t], total };
+      }
+      reste -= l[i];
+    }
+    return { p: pts[pts.length - 1], total };
+  }
+
+  /**
+   * **La croisière en courbes** (Hugo, 10/12/2026 — retour de Gaëlle : « des
+   * courbes allant de ville en ville, de manière cohérente tout au long du
+   * voyage »). Toute la croisière sur chaque carte de chapitre :
+   *
+   * - le chemin déjà fait (`etat: passe`) au trait de son moyen de
+   *   transport, la jambe qui arrive à l'escale du chapitre (`courant`) plus
+   *   appuyée, avec son dessin de bateau à mi-chemin ;
+   * - ce qui reste à faire (`avenir`) en retrait, fin et pâle ;
+   * - chaque jambe en courbe au large (`courbeAuLarge`) ; si la courbe
+   *   toucherait une terre dessinée, la ligne brisée de la route en mer.
+   *
+   * `points` : `[{ x, y, mode, etat, via }]`, déjà projetés. `terres` : les
+   * anneaux projetés de la carte.
+   */
+  function trajetEnCourbes(points, terres) {
+    let trajet = "";
+    let icones = "";
+    const r = (v) => Math.round(v * 10) / 10;
+    for (let i = 1; i < points.length; i += 1) {
+      const a = [points[i - 1].x, points[i - 1].y];
+      const b = [points[i].x, points[i].y];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.5) continue;
+      const { mode, etat = "passe" } = points[i];
+      const ligne = [a, ...(points[i].via || []), b];
+      const courbe = courbeAuLarge(ligne, terres) || { d: `M${r(a[0])} ${r(a[1])}` + ligne.slice(1).map((p) => `L${r(p[0])} ${r(p[1])}`).join(""), echantillons: ligne };
+      const avenir = etat === "avenir";
+      const tirets = avenir ? "1.2 2" : TIRETS_DU_MODE[mode];
+      // `data-jambe` et `data-etat` : de quoi suivre chaque jambe dans le dessin rendu.
+      trajet +=
+        `<path data-jambe="${i}" data-etat="${etat}" d="${courbe.d}" fill="none" stroke="${avenir ? OUTLINE : PIN}" stroke-width="${avenir ? 0.7 : etat === "courant" ? 1.3 : 0.9}"` +
+        `${avenir ? ` stroke-opacity="${OPACITE_AVENIR}"` : ""}${tirets ? ` stroke-dasharray="${tirets}"` : ""} stroke-linecap="round" stroke-linejoin="round"/>`;
+      const dessin = GLYPHE_DU_MODE[mode];
+      if (etat === "courant" && dessin) {
+        const { p, total } = milieuDe(courbe.echantillons);
+        // À l'échelle d'une croisière, une jambe courte poserait son bateau
+        // sur le nom de l'escale, écrit sous l'épingle : il lui faut 18 pt.
+        if (total >= JAMBE_MIN_ICONE && Math.hypot(p[0] - b[0], p[1] - b[1]) >= 18) {
+          const e = TAILLE_ICONE / 16;
+          icones +=
+            `<circle cx="${r(p[0])}" cy="${r(p[1])}" r="${(TAILLE_ICONE * 0.62).toFixed(2)}" fill="${PAPIER}" stroke="${PIN}" stroke-width="0.7"/>` +
+            `<g transform="translate(${(p[0] - TAILLE_ICONE / 2).toFixed(2)} ${(p[1] - TAILLE_ICONE / 2).toFixed(2)}) scale(${e.toFixed(4)})">` +
+            `<path d="${dessin}" fill="${PIN}" fill-rule="evenodd"/></g>`;
+        }
+      }
+    }
+    return { trajet, icones };
+  }
+
+  /** Ce qui reste à faire, en retrait : le vert des côtes, à cette opacité. */
+  const OPACITE_AVENIR = 0.45;
+
   /** Le trajet en SVG : un `<path>` par segment, au style de son moyen de transport. */
   function trajetSvg(segments, couleur, epaisseur = 0.9) {
     // **Une jambe, un chemin.** Un `<path>` par sous-segment faisait
@@ -623,6 +811,9 @@
    */
   function renderCarteCadree(detail, request) {
     const { cadre, points = [], widthPt = 200, heightPt = 260, ville = false, titre = "", rues = null } = request;
+    const courbes = Boolean(request.courbes) && !ville;
+    // Les terres telles que dessinées, pour garder les courbes au large.
+    const terresDessinees = [];
     const principal = String(request.regions?.[0] || "").toUpperCase();
     const limites = request.limites || null;
     const padding = 10;
@@ -661,6 +852,7 @@
         // Un îlot de moins de deux points de large ne se lit pas : un trait
         // pointillé y ferait une tache.
         const [o, s, e, n] = boiteDe(pts);
+        if (courbes && pts.length >= 3) terresDessinees.push({ anneau: pts, boite: [o, s, e, n] });
         if (pts.length < 3 || (e - o < 2 && n - s < 2)) continue;
         paths +=
           `<path d="${smoothPath(pts)}" fill="${voisin ? "none" : FILL}" stroke="${OUTLINE}" ` +
@@ -701,7 +893,7 @@
     // Les segments servent deux fois : le trait, et le dessin du moyen de
     // transport posé à mi-chemin.
     const jambes =
-      ville || points.some((p) => p.secondaire || p.mode)
+      !courbes && (ville || points.some((p) => p.secondaire || p.mode))
         ? segmentsDuTrajet(
             points.map((p) => {
               const [x, y] = project(frame, p.lon, p.lat);
@@ -710,8 +902,17 @@
             ville ? "terre" : null,
           )
         : null;
-    const trajet = jambes ? trajetSvg(jambes, PIN) : "";
-    const icones = jambes ? iconesDuTrajet(jambes, PIN, PAPIER) : "";
+    const enCourbes = courbes
+      ? trajetEnCourbes(
+          points.map((p) => {
+            const [x, y] = project(frame, p.lon, p.lat);
+            return { x, y, mode: p.mode, etat: p.etat, via: (p.via || []).map(([lon, lat]) => project(frame, lon, lat)) };
+          }),
+          terresDessinees,
+        )
+      : null;
+    const trajet = enCourbes ? enCourbes.trajet : jambes ? trajetSvg(jambes, PIN) : "";
+    const icones = enCourbes ? enCourbes.icones : jambes ? iconesDuTrajet(jambes, PIN, PAPIER) : "";
     // Sur une carte de ville, les lieux déjà passés gardent leur nom, en
     // petit : à droite du point, à gauche s'il y chevauche un autre nom, sinon
     // tu.
@@ -729,7 +930,14 @@
       .map((point) => {
         const [x, y] = project(frame, point.lon, point.lat);
         if (point.secondaire) {
-          const rond = `<circle cx="${x}" cy="${y}" r="2.2" fill="#fff" stroke="${PIN}" stroke-width="1.1"/>`;
+          // Sur une croisière : les escales passées pleines, celles à venir en
+          // retrait, comme leur chemin.
+          const rond =
+            point.etat === "avenir"
+              ? `<circle cx="${x}" cy="${y}" r="1.9" fill="${PAPIER}" stroke="${OUTLINE}" stroke-opacity="${OPACITE_AVENIR}" stroke-width="0.9"/>`
+              : point.etat === "passe"
+                ? `<circle cx="${x}" cy="${y}" r="2" fill="${PIN}" stroke="${PAPIER}" stroke-width="0.6"/>`
+                : `<circle cx="${x}" cy="${y}" r="2.2" fill="#fff" stroke="${PIN}" stroke-width="1.1"/>`;
           if (!ville) return rond;
           const l = String(point.label).length * 2.9;
           const droite = [x + 4, y - 4, x + 4 + l, y + 3];

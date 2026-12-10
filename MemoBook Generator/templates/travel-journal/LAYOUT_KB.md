@@ -347,6 +347,35 @@ quatrième de couverture) :
 > côtes. Il suffit qu'un seul trajet par la route soit raconté pour que rien ne
 > soit déduit.
 
+### Une croisière : une seule carte, en courbes
+
+**Une croisière se lit sur une seule carte** (Hugo, 10/12/2026 — retour de
+Gaëlle : « s'agissant d'une croisière elle pourrait être super claire et
+simple, avec des courbes allant de ville en ville, de manière cohérente tout
+au long du voyage »). Un voyage est une croisière quand il a au moins trois
+séjours et que, d'un séjour à l'autre, tout se fait en bateau — raconté, ou
+gardé pour les traversées tues (`Voyage.estUneCroisiere`).
+
+- **Le même cadre sur chaque carte de chapitre** : toute la croisière, routes
+  en mer comprises. Les cartes se cadraient sur l'escale et les deux d'avant
+  (décision du 08/12/2026, qui vaut toujours pour les autres voyages) : sur
+  la croisière de Gaëlle, de 4,4° à 25,1° de large d'une page à l'autre.
+- **Où l'on en est** : l'escale du chapitre en épingle, son nom dessous, son
+  pays en plein ; le chemin fait en orange, au trait du bateau, la jambe qui
+  arrive à l'escale plus appuyée et son dessin de bateau à mi-chemin (s'il
+  reste à 18 pt de l'escale, pour ne pas couvrir son nom) ; les escales
+  passées en points pleins ; ce qui reste à faire en vert pâle, fin.
+- **Des courbes au large** (`courbeAuLarge`, `carte.js`) : chaque jambe est
+  sa route en mer simplifiée — le plus franchement qui tienne, de 10 pt à
+  rien — puis lissée en spline de Catmull-Rom ; une jambe qui passe déjà au
+  large devient un arc. Chaque courbe est testée point par point contre les
+  terres **telles que la carte les dessine**, hors de l'approche des ports
+  (7 pt) : à 1,5 pt des côtes quand elle le peut, jamais dessus. Sinon, la
+  ligne brisée de la route. Tenu par `test/visual/croisiereEnCourbes.test.ts`.
+- **Pas de séjour en un seul lieu** : le port de départ, où la croisière
+  revient, se lit sur la carte de la croisière, pas sur une carte du pays
+  puis de la ville.
+
 ### Séjour en un seul lieu : le pays, puis la ville
 
 Quand **tous les points du carnet dans un pays tiennent dans ~30 km** (0,3° de

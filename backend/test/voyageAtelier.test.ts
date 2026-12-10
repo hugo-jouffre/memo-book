@@ -16,6 +16,7 @@ const V = require("../../MemoBook Generator/public/voyage.js") as {
   itineraire: (etapes: unknown[]) => (Lieu & { mode: string | null; revisite: boolean })[];
   lieuxDeSejour: (etapes: unknown[]) => (Lieu & { mode: string | null; raconte: boolean; deduit?: boolean; etape: number })[];
   chiffresDuVoyage: (etapes: unknown[]) => { km: number | null; pays: string[]; villes: string[]; jambesTues: number };
+  estUneCroisiere: (sejours: unknown[]) => boolean;
   nombreCourt: (n: number | null) => string;
 };
 
@@ -206,6 +207,16 @@ describe("le voyage raconté", () => {
       expect(c.km).toBe(Math.round(racontes + local + tues));
       // 1 217 km avec les seuls trajets racontés : la croisière en fait plus de 4 000.
       expect(c.km).toBeGreaterThan(4000);
+    });
+
+    it("reconnaît une croisière : au moins trois séjours, et rien que le bateau d'un séjour à l'autre", () => {
+      expect(V.estUneCroisiere(V.lieuxDeSejour(croisiere))).toBe(true);
+      // Une voiture louée entre deux escales : ce n'est plus une croisière.
+      const parLaRoute = [...croisiere.slice(0, 3), etapeA(cadix, [trajetDe(barcelone, cadix, "voiture")]), ...croisiere.slice(6)];
+      expect(V.estUneCroisiere(V.lieuxDeSejour(parLaRoute))).toBe(false);
+      // Deux séjours ne font pas une croisière, un aller-retour en ferry non plus.
+      expect(V.estUneCroisiere(V.lieuxDeSejour(croisiere.slice(0, 2)))).toBe(false);
+      expect(V.estUneCroisiere([])).toBe(false);
     });
 
     it("compte la distance entre deux séjours même quand le récit ne raconte aucun trajet", () => {
