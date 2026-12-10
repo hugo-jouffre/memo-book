@@ -321,6 +321,108 @@ Réponds uniquement par un objet JSON, sans texte autour et sans balises de code
   }
 
   /**
+   * Les sections des règles d'écriture qui valent pour toute prose du carnet,
+   * page d'étape ou intro : la fidélité (§ 2), la cohérence (§ 3), la voix du
+   * voyageur (§ 4) et le français (§ 8). Le reste — lire un vocal, l'encart,
+   * le relevé, le format de réponse — ne parle que des pages d'étape, et son
+   * format de réponse contredirait celui de l'intro.
+   */
+  const SECTIONS_INTRO = ["## 2.", "## 3.", "## 4.", "## 8."];
+  function reglesPourIntro(regles) {
+    const lignes = String(regles || "").split("\n");
+    const garde = [];
+    let dedans = false;
+    for (const ligne of lignes) {
+      if (/^## /.test(ligne)) dedans = SECTIONS_INTRO.some((s) => ligne.startsWith(s));
+      if (dedans) garde.push(ligne);
+    }
+    return garde.join("\n").trim();
+  }
+
+  /**
+   * Consigne de la page d'intro du carnet (Hugo, 10/12/2026 : « l'outil devrait
+   * le faire systématiquement »). Elle s'écrit une fois les pages écrites, et
+   * d'après elles : c'est le carnet entier qu'elle annonce.
+   *
+   * Le modèle : celui des pages d'étape. La voix : celle de la fiche de
+   * cohérence. La longueur : `signes`, la place que la page tient
+   * (`MiseEnPage.LIGNES_INTRO`) — `MiseEnPage.ajusterIntro` rabote ensuite ce
+   * qui dépasserait encore.
+   *
+   * `pages` : `[{ titre, lieu, texte }]`, dans l'ordre du voyage. `sejours` :
+   * les noms des lieux de séjour, dans l'ordre (`Voyage.lieuxDeSejour`).
+   * Renvoie `{ systeme, message }` ; réponse attendue `{"paragraphes": [...]}`.
+   */
+  function consigneIntro({ regles, carnet, sejours, pages, fiche, signes = 750 }) {
+    const systeme = [
+      "Tu es l'écrivain de MemoBook. Les pages du carnet sont écrites : tu en écris maintenant",
+      "l'introduction, la page qu'on lit en ouvrant le livre, avant la première étape.",
+      "",
+      "Les règles ci-dessous sont celles de tout le carnet : ne rien inventer, une seule voix,",
+      "celle du voyageur, un français impeccable. Elles font autorité ici aussi. Elles parlent",
+      "parfois du vocal ou de l'étape : pour toi, la source, ce sont les pages déjà écrites.",
+      "",
+      "Tu réponds uniquement par l'objet JSON demandé.",
+      "",
+      "---",
+      "",
+      reglesPourIntro(regles),
+    ].join("\n");
+
+    const lignes = ["## Le carnet"];
+    if (carnet?.titre) lignes.push(`Titre : ${carnet.titre}`);
+    if (carnet?.destination) lignes.push(`Destination : ${carnet.destination}`);
+    const sejour = [carnet?.dateDebut, carnet?.dateFin].filter(Boolean);
+    if (sejour.length) lignes.push(`Dates du voyage : ${sejour.join(" → ")}`);
+    if (carnet?.jours) lignes.push(`Durée : ${carnet.jours} jour${carnet.jours > 1 ? "s" : ""}`);
+    if (carnet?.voyageurs?.length) lignes.push(`Voyageurs : ${carnet.voyageurs.join(", ")}`);
+    if (carnet?.rencontres?.length) lignes.push(`Rencontres : ${carnet.rencontres.join(", ")}`);
+    if (sejours?.length) lignes.push(`Itinéraire : ${sejours.join(" → ")}`);
+
+    lignes.push(
+      "",
+      "## Qui raconte",
+      carnet?.voyageurs?.length
+        ? `Le narrateur des pages — le plus souvent ${carnet.voyageurs[0]}. L'intro garde sa voix : sa personne, son temps.`
+        : "Le narrateur des pages : prénom inconnu. N'en invente pas.",
+      "",
+      "## Fiche de cohérence",
+      "Les graphies, la personne et le temps qu'elle fixe valent pour l'intro.",
+      "```json",
+      JSON.stringify(fiche || FICHE_COHERENCE_VIDE, null, 2),
+      "```",
+      "",
+      "## Les pages du carnet, dans l'ordre",
+    );
+    for (const [i, page] of (pages || []).entries()) {
+      lignes.push("", `### ${i + 1}. ${page.titre || "(sans titre)"}${page.lieu ? ` — ${page.lieu}` : ""}`, String(page.texte || "").trim());
+    }
+
+    const min = Math.round(signes * 0.75);
+    lignes.push(
+      "",
+      "## L'intro à écrire",
+      `- **${min} à ${signes} signes en tout**, espaces compris, en deux ou trois paragraphes. C'est`,
+      "  la place que la page tient sous ses deux photos : au-delà, le texte est coupé.",
+      "- Elle pose le voyage : qui part, avec qui, combien de temps, où, et comment il commence.",
+      "- Puis elle donne envie de tourner la page : quelques images concrètes prises dans les",
+      "  pages — un lieu, un moment, une galère, un plat, une rencontre —, en survol, égrenées",
+      "  comme une liste. Sans raconter la fin, sans redire une page.",
+      "- Une phrase d'envoi pour finir, courte, qui ouvre sur la première étape.",
+      "- Chaque fait vient des pages ou du carnet ci-dessus (§ 2) : pas de sentiment prêté à",
+      "  quelqu'un qui ne l'exprime pas, pas de météo, pas de chiffre qu'aucune page ne donne.",
+      "- Pas de bon mot ni de formule de brochure (« inoubliable », « un voyage de rêve »,",
+      "  « des souvenirs plein la tête ») : la voix du voyageur, pas celle d'un dépliant.",
+      "- Texte nu : ni titre (la page s'appelle déjà « Intro »), ni HTML, ni Markdown, ni emoji.",
+      "",
+      "Réponds uniquement par un objet JSON, sans texte autour et sans balises de code :",
+      '{"paragraphes":["",""]}',
+    );
+
+    return { systeme, message: lignes.join("\n") };
+  }
+
+  /**
    * Consigne de l'analyse d'une étape, pour la mise en page du carnet.
    *
    * Le modèle reçoit le récit de l'étape découpé en paragraphes numérotés et
@@ -479,6 +581,8 @@ Réponds uniquement par un objet JSON, sans texte autour :
     extraireJson,
     consigneDecoupage,
     consigneRedactionEtape,
+    consigneIntro,
+    reglesPourIntro,
     consigneAnalyseEtape,
     FICHE_COHERENCE_VIDE,
     messagesAnalyse,

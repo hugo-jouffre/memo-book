@@ -185,6 +185,13 @@ properties:
         type: array
         maxItems: 2
         items: { type: string, format: uri }
+      intro_disposition:
+        type: string
+        enum: [paysage-portrait, portraits]
+        description: >-
+          La place des photos de l'intro. « paysage-portrait » (défaut) : une
+          photo en largeur puis une en hauteur. « portraits » : deux photos en
+          hauteur, de même taille, côte à côte.
       global_stats:
         type: object
         properties:

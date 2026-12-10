@@ -68,6 +68,7 @@ Base de connaissance de l'agent qui produit le JSON envoyé au moteur PDF.
 | `ai_illustrations` | optionnel, booléen | Ajoute « Illustrations par IA » au colophon. **Seulement si le carnet contient des illustrations générées** ; absent, la mention n'est pas imprimée |
 | `intro_title`, `intro_text` | optionnels | Page d'introduction (`intro_text` en HTML) |
 | `intro_photos[]` | 0 à 2 | Photos scotchées en haut de l'introduction |
+| `intro_disposition` | optionnel : `paysage-portrait` (défaut) \| `portraits` | La place de ces photos — voir § « La page d'intro » |
 | `days[]` | requis | **Une entrée = un bloc de récit, pas une page** — voir ci-dessous |
 | `cover` | optionnel | **Les deux plats choisis dans la personnalisation** (T259). Écrit par le serveur après la mise en page (`backend/src/services/bookCovers.ts`) : le gabarit de chaque plat (`family`, l'un des sept), sa photo, ses mots, ses chiffres, et de combien réduire un texte trop long. Présent, il **remplace** la couverture générique (`book_title` sur `cover_photo`) et ajoute le plat de dos en toute dernière page. Absent — un carnet composé avant le 17/11/2026 —, rien ne change. ⚠️ Ce n'est pas la couverture **imprimée** d'un relié, que l'atelier compose à part (§ « Couverture imprimée (Pumbo) ») |
 | `back_cover` | optionnel | Quatrième de couverture. **Sans `image`, la page « Le voyage continue en dehors du livre »** (15/10/2026) : invitation à suivre le compte Instagram, QR code, tampon, compte et logo — la même pour tous les carnets, ses champs de texte n'y sont plus lus. Avec `image`, la variante photo, inchangée |
@@ -77,6 +78,49 @@ introduction (si `intro_text`) → étapes → quatrième de couverture**, et, a
 `cover`, **le plat de dos en dernier** — on referme le carnet dessus. La page
 « Le voyage continue » le précède et ne bouge pas : elle est la dernière page
 qu'on lit, le plat est le dos qu'on regarde.
+
+## La page d'intro
+
+**Chaque carnet a sa page d'intro** (Hugo, 10/12/2026 — retour de Gaëlle :
+« On lui ferait pas une intro ? L'outil devrait le faire systématiquement »).
+C'est la page 4 du carnet de Maÿlis : deux photos en tête, une vingtaine de
+lignes, avant la première étape.
+
+**Le texte.** L'atelier l'écrit une fois les pages écrites, d'après elles,
+avec le modèle des pages (`redigerIntro`, consigne `consigneIntro` dans
+`partage.js`). Il pose le voyage — qui part, avec qui, combien de temps, où,
+comment il commence —, égrène quelques images prises dans les pages sans en
+raconter la fin, et finit sur une phrase d'envoi. Les règles d'écriture des
+pages valent ici : fidélité, une seule voix, français (§ 2, 3, 4 et 8 de
+`agents/agent-transcription.md`). Rien ne s'invente. Il se réécrit quand les
+pages changent, voyage avec le carnet dans le fichier d'avancement, et ne
+s'écrit pas sans clé de modèle ni quand la rédaction est coupée dans les
+réglages.
+
+**Sa longueur.** Sous ses photos, la page tient **18 lignes**, blancs entre
+paragraphes compris : mesuré sur le gabarit rendu, au-delà la colonne
+poussait le titre « Intro » sur les photos (à 1 100 signes, il les
+chevauchait). Le modèle reçoit donc 576 à 768 signes, en deux ou trois
+paragraphes, et `MiseEnPage.ajusterIntro` rabote ce qui dépasse encore —
+phrase par phrase, dans le paragraphe le plus long, en comptant 48 signes par
+ligne pour 53 en moyenne. Trois paragraphes au plus, 700 signes chacun (le
+barème, § « Les autres champs »).
+
+**Ses photos** (`MiseEnPage.choisirPhotosIntro`, sans modèle) : les deux
+meilleures à la note de couverture (6 au moins), **de deux étapes
+différentes**, jamais celle de la couverture. Une photo où l'on voit les
+voyageurs vaut un demi-point de plus, et la seconde un point de plus si elle
+n'est pas du même genre que la première — des voyageurs d'un côté, un paysage
+de l'autre, les deux regards de Maÿlis. Deux dispositions, la mieux notée
+l'emporte :
+
+| `intro_disposition` | Les photos |
+|---|---|
+| `paysage-portrait` (défaut) | une en largeur (209 × 118 pt), une en hauteur (114 × 153 pt) |
+| `portraits` | deux en hauteur, 144 × 192 pt chacune — 34 % de la largeur et 32 % de la hauteur de la page —, à −3° et +4°, les coins qui se touchent ; les voyageurs à gauche. Le titre se glisse sous le coin de la première et la première ligne de réglure passe sous elles. Mesuré chez Maÿlis : 35 % × 33 %, coins qui se touchent |
+
+Faute de couple, une photo seule, dans la case qui lui va ; faute de photo
+notée 6, la page n'a que le récit. Le bloc des photos ne se comprime jamais.
 
 ## Étapes, chapitres et sauts de page
 

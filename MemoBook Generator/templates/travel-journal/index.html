@@ -465,8 +465,12 @@
   {% if intro_text %}
     <div class="page page--intro page--gauche">
       <div class="page__content">
+        {# Deux dispositions. Par défaut, une photo en largeur et une en hauteur.
+           `intro_disposition: portraits` : deux photos en hauteur, de même
+           taille, côte à côte, les coins qui se touchent — la page d'intro du
+           carnet de Maÿlis (p.4). #}
         {% if intro_photos and intro_photos | length >= 1 %}
-          <div class="mb-intro__photos">
+          <div class="mb-intro__photos{% if intro_disposition == 'portraits' %} mb-intro__photos--portraits{% endif %}">
             {{ mb_photo(intro_photos[0], 'tilt-slight') }}
             {% if intro_photos | length >= 2 %}{{ mb_photo(intro_photos[1], 'tilt-right') }}{% endif %}
           </div>
