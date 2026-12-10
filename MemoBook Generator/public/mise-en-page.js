@@ -3753,8 +3753,139 @@
     return inclinerPhotos(jours, pagesAvant, (photo) => GRAINES.get(photo));
   }
 
+  /* --------------------------------------------------------- l'intro --- */
+
+  /*
+   * La page d'intro, écrite à chaque carnet (Hugo, 10/12/2026 : « l'outil
+   * devrait le faire systématiquement »). L'atelier n'en écrivait aucune ; le
+   * gabarit, lui, sait la rendre depuis toujours (`intro_text`,
+   * `intro_photos`). Le texte vient du modèle (`Partage.consigneIntro`) ; sa
+   * longueur et ses photos se décident ici, sans modèle.
+   *
+   * Ce que la page tient, mesuré sur le gabarit rendu (texte manuscrit de
+   * 11,5 pt, deux photos en tête) : **18 lignes** sous le titre, les lignes
+   * blanches entre paragraphes comprises. Au-delà, la colonne pousse le titre
+   * sur les photos. Une ligne porte 53 signes en moyenne ; on en compte 48
+   * pour qu'une coupure de mot malheureuse ne fasse pas déborder.
+   */
+  const LIGNES_INTRO = 18;
+  const SIGNES_PAR_LIGNE_INTRO = 48;
+  /** La borne de `payloadValidator.ts` (`introTextCharsPerParagraph`), et le nombre de paragraphes de LAYOUT_KB. */
+  const SIGNES_PAR_PARAGRAPHE_INTRO = 700;
+  const MAX_PARAGRAPHES_INTRO = 3;
+
+  /** Les lignes qu'une intro occupe sous son titre, blancs entre paragraphes compris. */
+  function lignesIntro(paragraphes) {
+    return paragraphes.reduce((n, p) => n + Math.max(1, Math.ceil(p.length / SIGNES_PAR_LIGNE_INTRO)), 0) + Math.max(0, paragraphes.length - 1);
+  }
+
+  /** Les phrases d'un texte, ponctuation et espace de fin comprises. */
+  const phrasesDe = (texte) => texte.match(/[^.!?…]+(?:[.!?…]+["»”)]*|$)\s*/g) || [texte];
+
+  /**
+   * L'intro telle qu'elle tiendra sur sa page : espaces normalisés, trois
+   * paragraphes au plus, 700 signes au plus chacun, 18 lignes au plus en tout.
+   * Ce qui dépasse s'enlève **phrase par phrase**, dans le paragraphe le plus
+   * long — jamais au milieu d'une phrase, sauf une phrase qui ne tiendrait pas
+   * seule. Le modèle compte mal les signes : sans ce garde-fou, une intro de
+   * 1 100 signes poussait son titre sur les photos.
+   */
+  function ajusterIntro(paragraphes) {
+    let p = (Array.isArray(paragraphes) ? paragraphes : [])
+      .map((t) => String(t ?? "").replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .slice(0, MAX_PARAGRAPHES_INTRO);
+    const raccourcir = (t, max) => {
+      const phrases = phrasesDe(t);
+      if (phrases.length > 1) return phrases.slice(0, -1).join("").trim();
+      if (t.length <= max) return "";
+      const coupe = t.slice(0, max - 1);
+      return `${coupe.slice(0, Math.max(coupe.lastIndexOf(" "), 1)).trimEnd()}…`;
+    };
+    p = p.map((t) => {
+      let u = t;
+      while (u.length > SIGNES_PAR_PARAGRAPHE_INTRO) u = raccourcir(u, SIGNES_PAR_PARAGRAPHE_INTRO);
+      return u;
+    }).filter(Boolean);
+    while (p.length && lignesIntro(p) > LIGNES_INTRO) {
+      const i = p.reduce((k, t, j) => (t.length > p[k].length ? j : k), 0);
+      const court = raccourcir(p[i], SIGNES_PAR_LIGNE_INTRO * (LIGNES_INTRO - lignesIntro(p) + Math.ceil(p[i].length / SIGNES_PAR_LIGNE_INTRO)));
+      if (court) p[i] = court;
+      else p.splice(i, 1);
+    }
+    return p;
+  }
+
+  /** Une photo vaut l'intro à partir de cette note de couverture (`analyse.couverture`, de 0 à 10). */
+  const NOTE_INTRO = 6;
+
+  /**
+   * Les photos de l'intro, et leur disposition. Deux dispositions, celles du
+   * gabarit : une photo en largeur puis une en hauteur (`paysage-portrait`),
+   * ou deux en hauteur côte à côte (`portraits`) — la page d'intro du carnet
+   * de Maÿlis. Le meilleur des deux couples l'emporte, à la note de
+   * couverture ; à égalité, le premier.
+   *
+   * - Une photo de chaque étape au plus : deux vues du même endroit ne disent
+   *   pas le voyage.
+   * - Une photo où l'on voit les voyageurs vaut un demi-point de plus, et la
+   *   seconde un point de plus si elle ne ressemble pas à la première (des
+   *   voyageurs d'un côté, un paysage de l'autre) — les deux regards de
+   *   Maÿlis.
+   * - `exclure` : la photo de la couverture, que le lecteur vient de voir.
+   * - Faute de couple, une photo seule, dans la case qui lui va.
+   *
+   * `photos` : `[{ id, largeur, hauteur, etape, analyse: { couverture, personnes } }]`.
+   * Renvoie `{ photos, disposition }` ; `photos` vide quand aucune n'atteint
+   * la note.
+   */
+  function choisirPhotosIntro(photos, { exclure = [] } = {}) {
+    const exclues = new Set(exclure.filter((x) => x != null).map(String));
+    const sens = (p) => {
+      const l = Number(p.largeur);
+      const h = Number(p.hauteur);
+      if (!(l > 0 && h > 0)) return null;
+      return l >= h * 1.15 ? "paysage" : "portrait";
+    };
+    const avecGens = (p) => Number(p.analyse?.personnes) > 0;
+    const note = (p) => Number(p.analyse?.couverture) + (avecGens(p) ? 0.5 : 0);
+    const candidates = (photos || [])
+      .map((p, rang) => ({ p, rang }))
+      .filter(({ p }) => p && !exclues.has(String(p.id)) && Number(p.analyse?.couverture) >= NOTE_INTRO && sens(p))
+      .sort((a, b) => note(b.p) - note(a.p) || a.rang - b.rang)
+      .map(({ p }) => p);
+    const ailleurs = (a, b) => a !== b && (a.etape == null || b.etape == null || a.etape !== b.etape);
+    const second = (premiere, liste) =>
+      liste
+        .filter((p) => ailleurs(p, premiere))
+        .map((p, rang) => ({ p, rang, n: note(p) + (avecGens(p) !== avecGens(premiere) ? 1 : 0) }))
+        .sort((a, b) => b.n - a.n || a.rang - b.rang)[0]?.p || null;
+    const paysages = candidates.filter((p) => sens(p) === "paysage");
+    const portraits = candidates.filter((p) => sens(p) === "portrait");
+    const couples = [];
+    if (paysages[0]) {
+      const q = second(paysages[0], portraits);
+      if (q) couples.push({ photos: [paysages[0], q], disposition: "paysage-portrait" });
+    }
+    if (portraits[0]) {
+      const q = second(portraits[0], portraits);
+      // Les voyageurs à gauche, comme chez Maÿlis.
+      if (q) couples.push({ photos: avecGens(q) && !avecGens(portraits[0]) ? [q, portraits[0]] : [portraits[0], q], disposition: "portraits" });
+    }
+    const total = (c) => c.photos.reduce((n, p) => n + note(p), 0);
+    if (couples.length) return couples.reduce((a, b) => (total(b) > total(a) ? b : a));
+    if (paysages[0]) return { photos: [paysages[0]], disposition: "paysage-portrait" };
+    if (portraits[0]) return { photos: [portraits[0]], disposition: "portraits" };
+    return { photos: [], disposition: null };
+  }
+
   const api = {
     SIGNES_PAR_PARAGRAPHE,
+    LIGNES_INTRO,
+    SIGNES_PAR_LIGNE_INTRO,
+    lignesIntro,
+    ajusterIntro,
+    choisirPhotosIntro,
     MAX_ROGNAGE,
     enParagraphes,
     pagesDeRecit,

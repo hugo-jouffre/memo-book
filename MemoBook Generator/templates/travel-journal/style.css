@@ -1906,6 +1906,11 @@ li { margin: 0; }
 /* --- Introduction ------------------------------------------------------------ */
 .mb-intro__photos {
   position: relative;
+  /* Jamais comprimé : un texte trop long serait coupé en bas de page plutôt
+     que de pousser son titre sur les photos (mesuré : au-delà de 18 lignes, la
+     colonne écrasait le bloc et le titre remontait sous les photos). Le
+     composeur ne lui en donne pas plus (`MiseEnPage.ajusterIntro`). */
+  flex-shrink: 0;
   height: 178pt;
   margin-bottom: 6pt;
 }
@@ -1913,6 +1918,22 @@ li { margin: 0; }
 .mb-intro__photos .mb-photo { position: absolute; }
 .mb-intro__photos .mb-photo:nth-child(1) { top: 12pt; left: 20pt; width: 209pt; height: 118pt; }
 .mb-intro__photos .mb-photo:nth-child(2) { top: 0; right: 4pt; width: 114pt; height: 153pt; }
+
+/* Deux photos en hauteur (`intro_disposition: portraits`), d'après la page
+   d'intro du carnet de Maÿlis (p.4, mesurée : chacune 35 % de la largeur et
+   33 % de la hauteur de la page, −3° et +4°, les coins qui se touchent). Le
+   bloc est moins haut que les photos : leur pied descend à côté du titre, qui
+   se glisse sous le coin de la première, et la première ligne de réglure
+   passe sous elles. */
+.mb-intro__photos--portraits {
+  z-index: 2;
+  height: 184pt;
+  margin-bottom: 0;
+}
+/* 58 pt à gauche : à −3°, le coin bas de la première photo recule de 5 pt, et
+   le titre « Intro » doit rester libre à côté de lui. */
+.mb-intro__photos--portraits .mb-photo:nth-child(1) { top: 6pt; left: 58pt; width: 144pt; height: 192pt; transform: rotate(-3deg); }
+.mb-intro__photos--portraits .mb-photo:nth-child(2) { top: 0; left: 198pt; right: auto; width: 144pt; height: 192pt; transform: rotate(4deg); }
 
 /* --- Page de journée : bloc texte + éléments flottants ----------------------- */
 .mb-day__body { margin-top: 12pt; }

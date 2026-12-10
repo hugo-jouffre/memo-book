@@ -1757,16 +1757,22 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
   const reglages = reglagesDuCarnet();
   // Ratio à 0 % : les photos sortent avant la composition, le récit prend leur place.
   const etapes = etapesPourMiseEnPage(photoDe).map((e) => (reglages.photoTextRatio > 0 ? e : { ...e, photos: [] }));
-  // Le colophon, puis l'introduction s'il y en a une (l'atelier n'en écrit pas).
-  const intro = "";
+  // La même photo que sur la couverture imprimée : le carnet s'ouvre sur ce
+  // qu'on a vu en le prenant en main.
+  const couverture = photoDeCouverture();
+  // Le colophon, puis l'introduction (`redigerIntro`) — et ses deux photos,
+  // jamais celle de la couverture. Ratio à 0 % : pas de photo là non plus.
+  const paragraphesIntro = introDuCarnet();
+  const intro = paragraphesIntro ? MiseEnPage.paragraphesEnHtml(paragraphesIntro) : "";
+  const photosIntro =
+    intro && reglages.photoTextRatio > 0
+      ? MiseEnPage.choisirPhotosIntro(photosPourCouverture(), { exclure: [couverture?.id] })
+      : { photos: [], disposition: null };
   const avant = 1 + (intro ? 1 : 0);
   const libresAvant = avant % 2 === 0 ? 1 : 0;
   // Le bilan de ratio de chaque étape, rempli par `appliquerRatio` et lu par
   // l'inspecteur de mise en page.
   const plansDeRatio = [];
-  // La même photo que sur la couverture imprimée : le carnet s'ouvre sur ce
-  // qu'on a vu en le prenant en main.
-  const couverture = photoDeCouverture();
 
   const payload = {
     render_profile: "preview",
@@ -1790,6 +1796,9 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
     year: String(new Date().getFullYear()),
     footer_tagline: "Racontez. Revivez. Partagez.",
     intro_text: intro,
+    ...(photosIntro.photos.length
+      ? { intro_photos: photosIntro.photos.map((p) => photoDe(p.data)), intro_disposition: photosIntro.disposition }
+      : {}),
     // Une étape commence toujours sur une page de gauche : le colophon (page 1,
     // à droite) et l'introduction doivent faire un nombre impair de pages.
     pages_libres_avant: libresAvant,
@@ -2044,7 +2053,7 @@ const DRAPEAU_PLAT = { recto: "couverture", verso: "couvertureVerso" };
 
 /** Les photos du carnet telles que les note `Couverture.evaluerPhoto` : format, mesure, analyse. */
 function photosPourCouverture() {
-  return etat.etapes.flatMap((etape) => {
+  return etat.etapes.flatMap((etape, rang) => {
     const analyse = etape.analyse?.cle === cleAnalyse(etape) ? etape.analyse.resultat : null;
     const parId = new Map((analyse?.photos || []).map((p) => [String(p.id), p]));
     return etape.photos
@@ -2057,6 +2066,7 @@ function photosPourCouverture() {
         groupe: Boolean(p.groupe),
         mesure: p.mesure || null,
         analyse: parId.get(String(p.id)) || null,
+        etape: rang,
       }));
   });
 }
@@ -3246,6 +3256,19 @@ const cleDisponible = (fournisseur) =>
 
 const autreFournisseur = (fournisseur) => (fournisseur === "anthropic" ? "openai" : "anthropic");
 
+/**
+ * Qui écrit : Anthropic par défaut, pour écrire comme l'app. Mais une clé
+ * manquante ne doit pas faire retomber tout le carnet sur la transcription
+ * brute : si l'autre fournisseur a une clé, la rédaction se fait avec lui.
+ * `null` sans aucune clé.
+ */
+function choixRedaction() {
+  const voulu = etat.reglages.fournisseurRedaction;
+  const fournisseur = cleDisponible(voulu) ? voulu : cleDisponible(autreFournisseur(voulu)) ? autreFournisseur(voulu) : null;
+  if (!fournisseur) return null;
+  return { voulu, fournisseur, modele: fournisseur === voulu ? etat.reglages.modeleRedaction : MODELE_PAR_FOURNISSEUR[fournisseur] };
+}
+
 /** Le serveur relaie en local ; en ligne la page appelle l'API elle-même. */
 async function appelRedaction(corps) {
   if (etat.mode === "navigateur") return MoteurNavigateur.rediger(corps);
@@ -3319,22 +3342,13 @@ async function redigerEtapes(statut = () => {}, { demandee = false } = {}) {
   const aFaire = etat.etapes.filter((e) => brutDe(e) && !pageEcrite(e));
   if (!aFaire.length) return { faites: 0, echecs: 0 };
 
-  // Anthropic par défaut, pour écrire comme l'app. Mais une clé manquante ne
-  // doit pas faire retomber tout le carnet sur la transcription brute : si
-  // l'autre fournisseur a une clé, la rédaction se fait avec lui, et on le dit.
-  const voulu = etat.reglages.fournisseurRedaction;
-  const fournisseur = cleDisponible(voulu)
-    ? voulu
-    : cleDisponible(autreFournisseur(voulu))
-      ? autreFournisseur(voulu)
-      : null;
-  if (!fournisseur) {
+  const choix = choixRedaction();
+  if (!choix) {
     statut("Pas de clé de modèle : le carnet garde la transcription brute des vocaux.");
     noter("Pas de clé de modèle : aucune page rédigée, le carnet imprime la transcription brute.", "err");
     return { faites: 0, echecs: aFaire.length };
   }
-  const modele =
-    fournisseur === voulu ? etat.reglages.modeleRedaction : MODELE_PAR_FOURNISSEUR[fournisseur];
+  const { voulu, fournisseur, modele } = choix;
   if (fournisseur !== voulu) {
     noter(
       `Pas de clé ${voulu === "anthropic" ? "Anthropic" : "OpenAI"} : les pages sont écrites par ${modele}. ` +
@@ -3781,12 +3795,107 @@ function dessinerCarteChapitre(requete) {
 }
 
 /** Ce qui précède la mise en page : la rédaction, l'analyse des étapes et les contours de carte. */
+/* ------------------------------------------------------------ l'intro --- */
+
+/** À changer quand `consigneIntro` demande autre chose : l'intro se réécrit. */
+const VERSION_INTRO = "1";
+
+/** Les pages telles qu'elles s'impriment, dans l'ordre : ce que l'intro annonce. */
+const pagesPourIntro = () =>
+  etat.etapes
+    .map((e) => ({ titre: e.titre || "", lieu: e.lieu || "", texte: recitDe(e) }))
+    .filter((p) => p.texte.trim());
+
+/**
+ * Ce dont dépend l'intro : les pages imprimées, les voyageurs, la destination.
+ * Tant que la clé ne bouge pas, elle est gardée — d'une génération à l'autre
+ * et dans le fichier d'avancement, puisqu'elle voyage avec le carnet.
+ */
+function cleIntro() {
+  const contenu = [
+    VERSION_INTRO,
+    etat.carnet.destination || "",
+    listeVoyageurs().join(","),
+    ...pagesPourIntro().map((p) => `${p.titre}|${p.lieu}|${p.texte}`),
+  ].join("\n");
+  let h = 0;
+  for (let i = 0; i < contenu.length; i += 1) h = (Math.imul(31, h) + contenu.charCodeAt(i)) | 0;
+  return `${contenu.length}-${(h >>> 0).toString(36)}`;
+}
+
+/** Les paragraphes de l'intro, s'ils répondent encore aux pages du carnet. */
+const introDuCarnet = () =>
+  etat.carnet.intro?.cle === cleIntro() && etat.carnet.intro.paragraphes?.length ? etat.carnet.intro.paragraphes : null;
+
+/** Les lieux de séjour tels que le voyageur les a nommés, sans répéter deux étapes au même endroit. */
+const itineraireNomme = () =>
+  etat.etapes.map((e) => (e.lieu || "").trim()).filter((l, i, t) => l && l !== t[i - 1]);
+
+/**
+ * Écrit l'intro du carnet (Hugo, 10/12/2026 — retour de Gaëlle : « On lui
+ * ferait pas une intro ? L'outil devrait le faire systématiquement »). Une
+ * fois les pages écrites, d'après elles, par le modèle des pages : la
+ * consigne est `consigneIntro`, la longueur et les photos se règlent dans
+ * `MiseEnPage` (`ajusterIntro`, `choisirPhotosIntro`).
+ *
+ * Comme les pages : le réglage « rédaction » gouverne la passe automatique ;
+ * sans clé ou en cas d'échec, le carnet s'imprime sans intro, et on le dit.
+ */
+async function redigerIntro(statut = () => {}) {
+  if (!etat.reglages.redaction) return false;
+  const pages = pagesPourIntro();
+  if (!pages.length) return false;
+  if (introDuCarnet()) return true;
+  const choix = choixRedaction();
+  // Sans clé, `redigerEtapes` l'a déjà dit.
+  if (!choix) return false;
+  const cle = cleIntro();
+  try {
+    const regles = await chargerReglesRedaction();
+    statut("Rédaction de l'intro…");
+    const { systeme, message } = consigneIntro({
+      regles,
+      carnet: {
+        titre: etat.carnet.titre,
+        destination: etat.carnet.destination,
+        dateDebut: etat.carnet.dateDebut,
+        dateFin: etat.carnet.dateFin,
+        jours: statistiquesVoyage().jours || null,
+        voyageurs: listeVoyageurs(),
+        rencontres: etat.rencontres,
+      },
+      sejours: itineraireNomme(),
+      pages,
+      fiche: etat.ficheCoherence || FICHE_COHERENCE_VIDE,
+      signes: (MiseEnPage.LIGNES_INTRO - 2) * MiseEnPage.SIGNES_PAR_LIGNE_INTRO,
+    });
+    const resultat = await appelRedaction({
+      fournisseur: choix.fournisseur,
+      modele: choix.modele,
+      cleOpenai: etat.reglages.cleOpenai,
+      cleAnthropic: etat.reglages.cleAnthropic,
+      systeme,
+      message,
+    });
+    const paragraphes = MiseEnPage.ajusterIntro(resultat?.paragraphes);
+    if (!paragraphes.length) throw new Error("le modèle n'a renvoyé aucun paragraphe");
+    etat.carnet.intro = { cle, paragraphes };
+    statut("Intro écrite.");
+    return true;
+  } catch (erreur) {
+    noter(`Intro impossible : ${erreur.message}. Le carnet s'imprime sans elle.`, "err");
+    debugCarnet("rédaction de l'intro impossible", erreur);
+    return false;
+  }
+}
+
 async function preparerMiseEnPage(statut) {
   // La rédaction d'abord, seule : l'analyse lit le récit (`recitDe`) pour
   // rattacher chaque photo à son paragraphe — elle doit lire le texte imprimé,
   // pas la transcription brute.
   await redigerEtapes(statut);
-  await Promise.all([analyserEtapes(statut), chargerContoursCarte(), chargerStickers()]);
+  // L'intro ne lit que les pages écrites : elle s'écrit pendant l'analyse.
+  await Promise.all([analyserEtapes(statut), redigerIntro(statut), chargerContoursCarte(), chargerStickers()]);
   await Promise.all([chargerContoursDetail(), chargerRuesDesVilles(), chargerRegions()]);
   // La netteté et l'exposition de chaque photo : quand une étape en a trop,
   // les floues et les sombres sont écartées les premières.
