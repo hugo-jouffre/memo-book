@@ -550,7 +550,10 @@
           {# Une ou deux photos seulement, en fin d'étape : une page d'album, les
              tirages inclinés et le tracé pointillé entre eux, les stickers dans
              le blanc qu'ils laissent. #}
-          <div class="mb-photowall mb-photowall--libre mb-photowall--{{ cases }}{% if day.album_paysage %} mb-photowall--paysage{% endif %}">
+          {# Une photo et le fun fact (`case_fun_fact`) : la photo prend la page,
+             le post-it se colle sur un de ses coins — `encart-1` en bas,
+             `encart-0` en haut. #}
+          <div class="mb-photowall mb-photowall--libre mb-photowall--{{ cases }}{% if day.album_paysage %} mb-photowall--paysage{% endif %}{% if cases == 2 and day.case_fun_fact is defined %} mb-photowall--encart-{{ day.case_fun_fact }}{% endif %}">
             {{ mb_trace(trace) }}
             {{ mb_case(day, 0, 'libre-a') }}
             {% if cases == 2 %}{{ mb_case(day, 1, 'libre-b') }}{% endif %}
