@@ -23,7 +23,7 @@ const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   angleSticker: (famille: string | undefined, fichier: string, place: string, tour?: number) => number | null;
 };
 const V = require("../../MemoBook Generator/public/voyage.js") as {
-  lieuxDeSejour: (etapes: unknown[]) => { nom: string; lat: number; lon: number }[];
+  lieuxDeSejour: (etapes: unknown[]) => { nom: string; lat: number; lon: number; pays: string }[];
   distanceKm: (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => number;
 };
 const carte = require("../../MemoBook Generator/public/carte.js") as {
@@ -969,19 +969,21 @@ describe("mise en page de l'atelier", () => {
    * droite par-dessus l'Espagne — l'une au pointillé de la marche.
    */
   describe("une croisière qui ne raconte pas chaque traversée", () => {
-    type Point = { label: string; mode: string | null; via?: [number, number][] };
+    type Point = { label: string; mode: string | null; via?: [number, number][]; secondaire?: boolean; etat?: string; lat: number; lon: number };
+    type Requete = { points: Point[]; cadre: number[]; courbes?: boolean; regions: string[] };
     const cartesDe = (etapes: typeof croisiere) => {
-      const requetes: { points: Point[] }[] = [];
+      const requetes: Requete[] = [];
       M.composerJours(
         etapes.map((e) => etape(paragrapheDe("le port", 1), [], { ...e.analyse, photos: [] }, e.analyse.lieu.nom)),
-        { contours, dessinerCarte: (r: { points: Point[] }) => (requetes.push(r), "data:image/svg+xml;base64,") },
+        { contours, dessinerCarte: (r: Requete) => (requetes.push(r), "data:image/svg+xml;base64,") },
       );
       return requetes;
     };
 
     it("trace en bateau, par la mer, les traversées que le récit tait", () => {
       const cartes = cartesDe(croisiere);
-      const arrivee = (nom: string) => cartes.map((c) => c.points[c.points.length - 1]!).find((p) => p.label === nom)!;
+      // L'escale de chaque carte : la seule qui ne soit pas en retrait.
+      const arrivee = (nom: string) => cartes.map((c) => c.points.find((p) => !p.secondaire)!).find((p) => p.label === nom)!;
       // (Gibraltar n'a pas de carte ici : les contours du monde ne le situent pas.)
       for (const nom of ["Lisbonne", "Malaga", "Ibiza"]) {
         expect(arrivee(nom).mode, nom).toBe("bateau");
@@ -998,9 +1000,51 @@ describe("mise en page de l'atelier", () => {
         etapeA(cadix, [trajetDe(barcelone, cadix, "voiture")]),
         ...croisiere.slice(6),
       ]);
-      const malaga = cartes.map((c) => c.points[c.points.length - 1]!).find((p) => p.label === "Malaga")!;
+      const malaga = cartes.map((c) => c.points.find((p) => !p.secondaire) ?? c.points[c.points.length - 1]!).find((p) => p.label === "Malaga")!;
       expect(malaga.mode).toBeNull();
       expect(malaga.via).toBeUndefined();
+    });
+
+    /**
+     * **Une croisière, une seule carte** (Hugo, 10/12/2026 — retour de
+     * Gaëlle : « des courbes allant de ville en ville, de manière cohérente
+     * tout au long du voyage »). Les cartes se cadraient sur l'escale et les
+     * deux d'avant : de 4,4° à 25,1° de large d'une page à l'autre, et le
+     * port de départ, revenu en fin de voyage, avait une carte de la France.
+     */
+    it("montre toute la croisière, dans le même cadre, sur chaque carte de chapitre", () => {
+      const cartes = cartesDe(croisiere);
+      const escales = V.lieuxDeSejour(croisiere).map((l) => l.nom);
+      expect(cartes.length).toBeGreaterThanOrEqual(5);
+      for (const carte of cartes) {
+        expect(carte.cadre).toEqual(cartes[0]!.cadre);
+        expect(carte.courbes).toBe(true);
+        expect(carte.points.map((p) => p.lat)).toEqual(V.lieuxDeSejour(croisiere).map((l) => l.lat));
+        // Une seule escale mise en avant, celle du chapitre ; avant elle le chemin fait, après lui le reste.
+        const k = carte.points.findIndex((p) => !p.secondaire);
+        expect(carte.points.filter((p) => !p.secondaire)).toHaveLength(1);
+        expect(carte.points.map((p) => p.etat)).toEqual(carte.points.map((_, i) => (i < k ? "passe" : i === k ? "courant" : "avenir")));
+        expect(carte.regions).toEqual([V.lieuxDeSejour(croisiere)[k]!.pays]);
+      }
+      // Le chapitre avance d'une escale à l'autre, du départ au retour.
+      expect(cartes.map((c) => c.points.find((p) => !p.secondaire)!.label)).toEqual(
+        escales.filter((nom) => nom !== "Gibraltar"),
+      );
+      // Le cadre contient toute la croisière, détours en mer compris.
+      const [o, s, e, n] = cartes[0]!.cadre as [number, number, number, number];
+      for (const p of cartes[0]!.points.flatMap((x) => [[x.lon, x.lat], ...(x.via || [])])) {
+        expect(p[0]).toBeGreaterThanOrEqual(o);
+        expect(p[0]).toBeLessThanOrEqual(e);
+        expect(p[1]).toBeGreaterThanOrEqual(s);
+        expect(p[1]).toBeLessThanOrEqual(n);
+      }
+    });
+
+    it("garde les cartes d'avant pour un voyage qui n'est pas une croisière", () => {
+      const { barcelone, cadix } = villes;
+      const cartes = cartesDe([...croisiere.slice(0, 3), etapeA(cadix, [trajetDe(barcelone, cadix, "voiture")]), ...croisiere.slice(6)]);
+      expect(cartes.some((c) => c.courbes)).toBe(false);
+      expect(new Set(cartes.map((c) => JSON.stringify(c.cadre))).size).toBeGreaterThan(1);
     });
 
     /**

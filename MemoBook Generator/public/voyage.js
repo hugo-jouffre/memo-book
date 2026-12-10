@@ -266,6 +266,16 @@
   }
 
   /**
+   * **Une croisière** : au moins trois séjours, et d'un séjour à l'autre rien
+   * que le bateau — raconté, ou gardé pour les traversées tues
+   * (`resterABord`). La première arrivée ne compte pas : on vient de la
+   * maison. `sejours` : ce que rend `lieuxDeSejour`.
+   */
+  function estUneCroisiere(sejours) {
+    return (sejours || []).length >= 3 && sejours.slice(1).every((l) => l.mode === "bateau");
+  }
+
+  /**
    * Les chiffres du voyage tirés des récits :
    *
    * - `km` : la somme des trajets racontés — à vol d'oiseau pour l'avion et le
@@ -319,6 +329,7 @@
     trajetsDuVoyage,
     itineraire,
     lieuxDeSejour,
+    estUneCroisiere,
     chiffresDuVoyage,
     nombreCourt,
     normaliser,
