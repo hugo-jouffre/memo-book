@@ -571,6 +571,8 @@
   }
 
   const arrondi2 = (v) => Math.round(v * 100) / 100;
+  /** Les points d'un millimètre. */
+  const PT_PAR_MM = 72 / 25.4;
 
   /** Le segment [p, q] traverse-t-il le rectangle `b` = [gauche, haut, droite, bas] ? (Liang–Barsky) */
   function segmentCroise(p, q, b) {
@@ -629,6 +631,10 @@
     const rect = [zone.x, zone.y, zone.x + zone.l, zone.y + zone.h];
     // Les côtes tracées, pour que les noms les évitent quand ils le peuvent.
     const segmentsDesCotes = [];
+    // Les terres entières, en points et fermées, pour garder les courbes au
+    // large (`Carte.outils.courbeAuLarge` raisonne en points, comme les cartes
+    // de chapitre).
+    const terresEnPoints = [];
 
     for (const pays of Object.values(detail || {})) {
       if (!pays?.rings || (pays.bbox && !Carte.outils.seCroisent(pays.bbox, vue))) continue;
@@ -636,7 +642,12 @@
         if (!Carte.outils.seCroisent(Carte.outils.boiteDe(ring), vue)) continue;
         const pts = ring.map(([lon, lat]) => dans(projeter(lon, lat)));
         pts.push(pts[0]);
-        for (const morceau of couperPolyligne(Carte.outils.simplifier(pts, 0.12), rect)) {
+        const simplifie = Carte.outils.simplifier(pts, 0.12);
+        if (simplifie.length >= 3) {
+          const anneau = simplifie.map(([x, y]) => [x * PT_PAR_MM, y * PT_PAR_MM]);
+          terresEnPoints.push({ anneau, boite: Carte.outils.boiteDe(anneau) });
+        }
+        for (const morceau of couperPolyligne(simplifie, rect)) {
           const [o, s, e, n] = Carte.outils.boiteDe(morceau);
           if (e - o < 0.6 && n - s < 0.6) continue;
           for (let k = 1; k < morceau.length; k += 1) segmentsDesCotes.push([morceau[k - 1], morceau[k]]);
@@ -684,6 +695,27 @@
       const derniere = jambes[jambes.length - 1];
       if (derniere && derniere.jambe === s.jambe && !s.c) derniere.points.push(s.b);
       else jambes.push({ jambe: s.jambe, mode: s.mode, points: [s.a, s.b], courbe: s.c });
+    }
+    // **Les traversées en courbes** (Hugo, 11/12/2026), comme sur les cartes
+    // de chapitre d'une croisière : la route en mer simplifiée puis lissée,
+    // un arc quand elle passe déjà au large, gardée si la courbe toucherait
+    // une terre. La courbe s'écrit en ligne serrée — un point par
+    // demi-millimètre environ —, que le PDF et InDesign tracent tels quels.
+    for (const j of jambes) {
+      if (j.mode !== "bateau" || j.courbe) continue;
+      const courbe = Carte.outils.courbeAuLarge(
+        j.points.map(([x, y]) => [x * PT_PAR_MM, y * PT_PAR_MM]),
+        terresEnPoints,
+      );
+      if (!courbe) continue;
+      const enMm = courbe.echantillons.map(([x, y]) => [x / PT_PAR_MM, y / PT_PAR_MM]);
+      const serre = [enMm[0]];
+      for (const p of enMm.slice(1, -1)) {
+        const q = serre[serre.length - 1];
+        if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 0.5) serre.push(p);
+      }
+      serre.push(enMm[enMm.length - 1]);
+      j.points = serre;
     }
     // Ce que le trajet occupe, pour que les noms ne se posent pas dessus : ses
     // segments, l'arc d'un vol ramené à huit cordes.

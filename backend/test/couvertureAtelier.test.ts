@@ -369,6 +369,46 @@ describe("couverture : la carte de la quatrième", () => {
     for (const j of jambes) expect(j.points.length).toBeGreaterThan(2);
   });
 
+  /**
+   * **Les traversées en courbes** (Hugo, 11/12/2026), comme les cartes de
+   * chapitre d'une croisière. La route en mer brute faisait des coudes à
+   * angle droit (88° au plus sec) et croisait deux fois une côte dessinée ;
+   * lissée et gardée au large, elle ne fait plus que des courbes et ne touche
+   * aucune côte hors de l'approche des ports.
+   */
+  it("trace les traversées en courbes, sans croiser une côte hors de l'approche des ports", () => {
+    const m = C.maquette({
+      textes: { titre: "Méditerranée", voyageurs: "Gaëlle et Séb", dates: "novembre 2026" },
+      carte: { lieux: C.lieuxDeQuatrieme(V.lieuxDeSejour(croisiere), contours), detail: contours },
+    });
+    type P = [number, number];
+    const chemins = m.elements.filter((e) => e.type === "chemin") as unknown as { points: P[]; trait: { epaisseur: number } }[];
+    const jambes = chemins.filter((e) => e.trait.epaisseur === 0.7).map((e) => e.points);
+    const cotes = chemins.filter((e) => e.trait.epaisseur === 0.45).map((e) => e.points);
+    const ports = m.elements.filter((e) => e.type === "cercle").map((e) => [e["cx"], e["cy"]] as P);
+    // L'approche d'un port : 7 pt, comme `courbeAuLarge`.
+    const aQuai = (p: P) => ports.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < (7 * 25.4) / 72);
+    const cote = (p: P, q: P, r: P) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+    const croise = (a: P, b: P, c: P, d: P) => cote(a, b, c) !== cote(a, b, d) && cote(c, d, a) !== cote(c, d, b);
+    let croisements = 0;
+    let coudeMax = 0;
+    for (const j of jambes) {
+      for (let i = 1; i < j.length; i += 1) {
+        const [a, b] = [j[i - 1]!, j[i]!];
+        if (aQuai([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])) continue;
+        for (const c of cotes) for (let k = 1; k < c.length; k += 1) if (croise(a, b, c[k - 1]!, c[k]!)) croisements += 1;
+        if (i > 1 && !aQuai(a)) {
+          const u = [a[0] - j[i - 2]![0], a[1] - j[i - 2]![1]];
+          const v = [b[0] - a[0], b[1] - a[1]];
+          coudeMax = Math.max(coudeMax, (Math.abs(Math.atan2(u[0]! * v[1]! - u[1]! * v[0]!, u[0]! * v[0]! + u[1]! * v[1]!)) * 180) / Math.PI);
+        }
+      }
+    }
+    expect(croisements).toBe(0);
+    // Des courbes : aucun coude de plus de 30° hors des ports.
+    expect(coudeMax).toBeLessThan(30);
+  });
+
   it("ne pose aucun nom sur le trajet", () => {
     const { jambes, noms } = carteDe(V.lieuxDeSejour(croisiere));
     expect(noms.map((n) => n.texte)).toEqual(["Marseille", "Savone", "Barcelone", "Gibraltar", "Lisbonne", "Cadix", "Malaga", "Ibiza"]);

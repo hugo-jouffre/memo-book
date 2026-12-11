@@ -1721,8 +1721,12 @@ les textes, ni les chiffres, ni la carte.
     le lieu principal de chaque étape (`Voyage.lieuxDeSejour`) : ni les sites
     visités en chemin (une plage, un musée, un village d'excursion), ni les
     escales de transit, ni la maison. Chaque trajet au trait de son moyen de
-    transport (§ « Les cartes »), **une jambe en bateau par la mer** — une
-    croisière ne coupe pas l'Espagne ; les côtes en trait fin, les villes en
+    transport (§ « Les cartes »), **une jambe en bateau par la mer, en
+    courbe** — une croisière ne coupe pas l'Espagne, et ne fait pas de coude
+    à angle droit (11/12/2026 : la route lissée et gardée au large comme sur
+    les cartes de chapitre, § « Une croisière : une seule carte, en
+    courbes » ; mesuré sur la croisière de Gaëlle, plus aucun croisement avec
+    une côte, deux avant) ; les côtes en trait fin, les villes en
     anneaux verts. **Les noms ne se posent ni sur un autre nom, ni sur un
     point, ni sur le trajet** ; au plus près du point d'abord — et là, de
     préférence à la place qui ne touche pas une côte —, puis au bout d'un
