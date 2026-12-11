@@ -1056,7 +1056,9 @@
     return { frame, vue, projeter };
   }
 
-  const outils = { cadrer, simplifier, boiteDe, seCroisent, segmentsDuTrajet };
+  // `courbeAuLarge` : la quatrième de couverture trace ses jambes en bateau
+  // comme les cartes de chapitre d'une croisière.
+  const outils = { cadrer, simplifier, boiteDe, seCroisent, segmentsDuTrajet, courbeAuLarge };
 
   const api = {
     renderMapSvg,
