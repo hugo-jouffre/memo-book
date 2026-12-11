@@ -3618,6 +3618,11 @@ async function analyserEtapes(statut = () => {}) {
   // Trois à la fois : assez pour aller vite, pas assez pour se faire limiter.
   statut(`Analyse des étapes et des photos… 0 / ${aFaire.length}`);
   for (let i = 0; i < aFaire.length; i += 3) await Promise.all(aFaire.slice(i, i + 3).map(unePasse));
+  // Les kilomètres, les pays et les villes du bandeau viennent de l'analyse :
+  // ils se recalculent dès qu'elle finit. Sans quoi le bandeau gardait ses
+  // « — » jusqu'au prochain changement, alors que la couverture affichait
+  // déjà les chiffres (Hugo, 11/12/2026).
+  if (faites) rendreStats();
   // Sans analyse, pas de lieux situés (cartes, kilomètres), pas de fun facts,
   // et les photos suivent l'ordre du voyage : ça doit se voir.
   if (echecs) {
