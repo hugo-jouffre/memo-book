@@ -488,6 +488,8 @@
 
   /** La graine de chaque photo habillée, hors du payload : son identifiant. */
   const GRAINES = new WeakMap();
+  /** Le nombre de visages de chaque photo habillée, quand l'analyse l'a dit. */
+  const VISAGES = new WeakMap();
 
   function habillerPhotos(plan, rendues, rangPage) {
     const etiquetee = plan.photos.find((p) => p.id === plan.etiquette);
@@ -495,6 +497,7 @@
       const objet = typeof item === "string" ? { url: item } : { ...item };
       const source = plan.photos.find((p) => p.src === objet.url);
       if (source?.id != null) GRAINES.set(objet, graineDe(source.id));
+      if (typeof source?.personnes === "number") VISAGES.set(objet, source.personnes);
       if (objet.fit !== "contain" && !plan.pleinePage) {
         objet.tape_corner = (k === 0 && COIN_IMPOSE[plan.layout]) || COINS_SCOTCH[(rangPage + k) % COINS_SCOTCH.length];
       }
@@ -3243,6 +3246,105 @@
     return jours;
   }
 
+  /*
+   * Deux photos côte à côte ne sont pas posées à la règle (Paul, 13/12/2026 —
+   * retour de Gaëlle : « on manque un peu de folie […] des photos qui se
+   * chevauchent entre elles, qui se désalignent légèrement parfois »).
+   *
+   * Mesuré sur la V6 de son carnet (géométrie des images du PDF) : dans les
+   * 11 paires de photos côte à côte, les centres sont à la même hauteur au
+   * point près 10 fois, et aucune paire ne se chevauche. Dans le carnet de
+   * Maÿlis, la moitié des paires côte à côte ont leurs centres décalés de 5 à
+   * 19 pt, et 3 paires sur 16 se chevauchent, de 4 % en médiane (2 à 6 %).
+   */
+  /**
+   * L'écart de hauteur entre les deux photos d'une bande décalée, en points.
+   * Pas plus de 12 : chaque photo bouge de 6 pt au plus, et c'est la place
+   * qu'elle a, mesurée sur des pages rendues aux angles extrêmes (6°) — au
+   * bas d'une bande ajustée, 7 pt avant la marge de sécurité de 6 mm ; sous
+   * le récit, les 22 pt du haut de la bande moins le coin que lève
+   * l'inclinaison.
+   */
+  const DECALAGES_BANDE = [6, 8, 10, 12];
+  /** La part de la photo de dessous que l'autre couvre. */
+  const RECOUVREMENT_BANDE = 0.04;
+  /** La bande telle que `style.css` la dessine : sa hauteur. Son écart et sa colonne : « la bande ajustée ». */
+  const HAUTEUR_BANDE = 206;
+
+  /** La page pose-t-elle deux photos, et deux seulement, dans une bande (`.mb-gallery`) ? */
+  function aUneBandeDeDeux(jour) {
+    const n = (jour.photos || []).length;
+    if (n < 2) return false;
+    // Le gabarit ne rend que les deux premières photos de ces deux-là.
+    if (jour.layout_chapter_map || jour.layout_split_left) return true;
+    return Boolean(jour.layout_collage) && n === 2 && jour.case_fun_fact === undefined;
+  }
+
+  /**
+   * Le jeu des bandes de deux photos, une fois leurs angles donnés :
+   *
+   * - **une bande sur deux se décale** : ses deux photos s'écartent en
+   *   hauteur de 6 à 12 pt, l'une descendant de la moitié et l'autre montant
+   *   d'autant (`decalage`, en points, positif vers le bas) ;
+   * - **une sur trois se chevauche**, quand l'analyse dit qu'une des deux
+   *   photos n'a pas de visage : celle-là passe dessous, l'autre dessus
+   *   (`devant`). La seconde photo glisse vers la première de
+   *   `bande_chevauche` points, calculés d'après les deux angles pour que la
+   *   photo de dessous soit couverte de 4 % — par le bas de son bord
+   *   intérieur, là où l'éventail rapproche les deux photos. Sans analyse,
+   *   rien ne se chevauche : on ne couvre pas un visage (S4).
+   *
+   * Le tirage vient des deux photos (`graines`) : il ne bouge pas quand on
+   * retouche une autre page. `visages(photo)` : le nombre de visages, ou
+   * `null` quand on ne le sait pas.
+   */
+  function desalignerBandes(jours, graines = () => null, visages = () => null) {
+    jours.forEach((jour, i) => {
+      if (!aUneBandeDeDeux(jour)) return;
+      const [a, b] = jour.photos;
+      if (typeof a !== "object" || typeof b !== "object") return;
+      // Le couple, haché : le bit de parité d'une graine seule ne dit rien.
+      const graine = graineDe(`${graines(a) ?? `${i}-0`}:${graines(b) ?? `${i}-1`}`);
+      if (graine % 2 === 0) {
+        // L'une descend de la moitié, l'autre monte d'autant : descendue de
+        // tout l'écart, une photo au bas de la page passait sous les 6 mm de
+        // la marge de sécurité.
+        const moitie = DECALAGES_BANDE[(graine >>> 2) % DECALAGES_BANDE.length] / 2;
+        const sens = (graine >>> 1) % 2 ? 1 : -1;
+        a.decalage = sens * moitie;
+        b.decalage = -sens * moitie;
+      }
+      if ((graine >>> 5) % 3 !== 0) return;
+      const sans = [visages(a), visages(b)].map((n) => n === 0);
+      if (!sans[0] && !sans[1]) return;
+      const dessous = sans[0] && sans[1] ? (graine >>> 7) % 2 : sans[0] ? 0 : 1;
+      const glisse = glissementDeBande(a.angle, b.angle, jour.band_scale);
+      if (!glisse) return;
+      jour.bande_chevauche = glisse;
+      (dessous === 0 ? b : a).devant = true;
+    });
+    return jours;
+  }
+
+  /**
+   * De combien la seconde photo d'une bande glisse vers la première pour que
+   * celle de dessous soit couverte de `RECOUVREMENT_BANDE`, en points. Les
+   * bords intérieurs s'écartent en montant : le recouvrement est un
+   * triangle, de profondeur `p` au bas des photos et d'aire p² / (2 Σ tan) ;
+   * l'éventail rapproche déjà les deux coins du bas. 0 sans éventail.
+   */
+  function glissementDeBande(angleA, angleB, echelle = 1) {
+    const rad = (angle) => (Math.abs(Number(angle) || 0) * Math.PI) / 180;
+    const [ta, tb] = [rad(angleA), rad(angleB)];
+    const tan = Math.tan(ta) + Math.tan(tb);
+    if (tan <= 0) return 0;
+    const h = HAUTEUR_BANDE * (Number(echelle) || 1) - HAUT_BANDE;
+    const w = (LARGEUR_COLONNE - ECART_BANDE) / 2;
+    const p = Math.sqrt(2 * RECOUVREMENT_BANDE * w * h * tan);
+    const rapproche = (h / 2) * (Math.sin(ta) + Math.sin(tb)) - (w / 2) * (2 - Math.cos(ta) - Math.cos(tb));
+    return Math.max(0, Math.round(p - rapproche + ECART_BANDE));
+  }
+
   /* ------------------------------------------------------------ le carnet --- */
 
   const drapeaux = (actif) => ({
@@ -3467,6 +3569,9 @@
           note: typeof lu.couverture === "number" && Number.isFinite(lu.couverture) ? lu.couverture : null,
           // Trois visages ou plus : une photo de groupe, qui ne se rogne pas.
           groupe: Boolean(photo.groupe) || Number(lu.personnes) >= 3,
+          // Le nombre de visages, quand l'analyse l'a dit : une photo sans
+          // visage peut passer sous une autre (`desalignerBandes`).
+          personnes: typeof lu.personnes === "number" && Number.isFinite(lu.personnes) ? lu.personnes : null,
         };
       });
 
@@ -3878,8 +3983,11 @@
       };
     });
     // L'inclinaison de chaque photo, une fois chaque page à sa place : elle
-    // dépend du gabarit, du côté de la page et de la page d'en face.
-    return inclinerPhotos(jours, pagesAvant, (photo) => GRAINES.get(photo));
+    // dépend du gabarit, du côté de la page et de la page d'en face. Puis le
+    // jeu des bandes de deux photos, qui dépend de ces angles.
+    const graines = (photo) => GRAINES.get(photo);
+    inclinerPhotos(jours, pagesAvant, graines);
+    return desalignerBandes(jours, graines, (photo) => (VISAGES.has(photo) ? VISAGES.get(photo) : null));
   }
 
   /* --------------------------------------------------------- l'intro --- */
@@ -4048,6 +4156,10 @@
     lieuxDuVoyage,
     composition,
     inclinerPhotos,
+    desalignerBandes,
+    glissementDeBande,
+    DECALAGES_BANDE,
+    RECOUVREMENT_BANDE,
     angleSticker,
     composerJours,
     recalerSurLaCible,

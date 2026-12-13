@@ -567,6 +567,16 @@ $defs:
       poids_fun_fact:
         type: number
         description: Le poids du post-it posé dans une bande ajustée, à la place d'une photo.
+      bande_chevauche:
+        type: number
+        minimum: 0
+        maximum: 30
+        description: >
+          Dans une bande de deux photos (carte de chapitre, `layout_split_left`,
+          `layout_collage` à deux photos) : de combien la seconde photo glisse vers
+          la première, en points, pour la chevaucher. Calculé par le composeur
+          (`desalignerBandes`, `glissementDeBande`) pour couvrir 4 % de la photo de
+          dessous ; celle de dessus porte `devant`.
       layout_story_opener:
         type: boolean
         description: "Layout #5bis : pleine page d'ouverture de jour avec 1-3 photos (kicker + récit)."
@@ -673,6 +683,20 @@ $defs:
                     Calculée par le composeur (`inclinerPhotos`) : de 2° à 7°, jamais
                     deux fois la même sur une double page, deux photos d'une page en
                     sens opposés. Absente : l'angle fixe de l'emplacement.
+                decalage:
+                  type: number
+                  minimum: -6
+                  maximum: 6
+                  description: >
+                    Dans une bande de deux photos : de combien la photo descend (positif)
+                    ou monte (négatif), en points. Calculé par le composeur
+                    (`desalignerBandes`) : une bande sur deux, l'une descend de la
+                    moitié de l'écart, l'autre monte d'autant. Ignoré sans `angle`.
+                devant:
+                  type: boolean
+                  description: >
+                    Dans une bande qui se chevauche (`bande_chevauche`) : la photo de
+                    dessus. Celle de dessous n'a pas de visage, d'après l'analyse.
       photo_captions:
         type: array
         description: Légendes alignées avec l'ordre des photos
