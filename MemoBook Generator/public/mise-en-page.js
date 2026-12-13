@@ -3918,27 +3918,34 @@
    * long — jamais au milieu d'une phrase, sauf une phrase qui ne tiendrait pas
    * seule. Le modèle compte mal les signes : sans ce garde-fou, une intro de
    * 1 100 signes poussait son titre sur les photos.
+   *
+   * La dernière phrase du dernier paragraphe, l'envoi (`consigneIntro`), ne
+   * s'enlève pas : dans ce paragraphe, c'est l'avant-dernière qui part.
    */
   function ajusterIntro(paragraphes) {
     let p = (Array.isArray(paragraphes) ? paragraphes : [])
       .map((t) => String(t ?? "").replace(/\s+/g, " ").trim())
       .filter(Boolean)
       .slice(0, MAX_PARAGRAPHES_INTRO);
-    const raccourcir = (t, max) => {
+    const raccourcir = (t, max, garderLaFin = false) => {
       const phrases = phrasesDe(t);
-      if (phrases.length > 1) return phrases.slice(0, -1).join("").trim();
+      if (phrases.length > 1) return (garderLaFin ? [...phrases.slice(0, -2), phrases.at(-1)] : phrases.slice(0, -1)).join("").trim();
       if (t.length <= max) return "";
       const coupe = t.slice(0, max - 1);
       return `${coupe.slice(0, Math.max(coupe.lastIndexOf(" "), 1)).trimEnd()}…`;
     };
-    p = p.map((t) => {
+    p = p.map((t, j) => {
       let u = t;
-      while (u.length > SIGNES_PAR_PARAGRAPHE_INTRO) u = raccourcir(u, SIGNES_PAR_PARAGRAPHE_INTRO);
+      while (u.length > SIGNES_PAR_PARAGRAPHE_INTRO) u = raccourcir(u, SIGNES_PAR_PARAGRAPHE_INTRO, j === p.length - 1);
       return u;
     }).filter(Boolean);
     while (p.length && lignesIntro(p) > LIGNES_INTRO) {
       const i = p.reduce((k, t, j) => (t.length > p[k].length ? j : k), 0);
-      const court = raccourcir(p[i], SIGNES_PAR_LIGNE_INTRO * (LIGNES_INTRO - lignesIntro(p) + Math.ceil(p[i].length / SIGNES_PAR_LIGNE_INTRO)));
+      const court = raccourcir(
+        p[i],
+        SIGNES_PAR_LIGNE_INTRO * (LIGNES_INTRO - lignesIntro(p) + Math.ceil(p[i].length / SIGNES_PAR_LIGNE_INTRO)),
+        i === p.length - 1,
+      );
       if (court) p[i] = court;
       else p.splice(i, 1);
     }

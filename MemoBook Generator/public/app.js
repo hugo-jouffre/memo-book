@@ -3803,7 +3803,7 @@ function dessinerCarteChapitre(requete) {
 /* ------------------------------------------------------------ l'intro --- */
 
 /** À changer quand `consigneIntro` demande autre chose : l'intro se réécrit. */
-const VERSION_INTRO = "1";
+const VERSION_INTRO = "2";
 
 /** Les pages telles qu'elles s'impriment, dans l'ordre : ce que l'intro annonce. */
 const pagesPourIntro = () =>
