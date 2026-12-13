@@ -1050,6 +1050,37 @@ et ne varie que de sens. La grande photo en tête (−2°), les planches (±1,2�
 la planche en colonnes (droite) gardent l'angle du gabarit, qui reste aussi le
 repli d'un payload sans `angle`.
 
+**Les bandes de deux photos se décalent et se chevauchent** (Paul,
+13/12/2026 — retour de Gaëlle : « on manque un peu de folie […] des photos qui
+se chevauchent entre elles, qui se désalignent légèrement parfois »). Mesuré
+sur la V6 de son carnet : dans les 11 paires de photos côte à côte, les
+centres étaient à la même hauteur au point près 10 fois, et aucune paire ne se
+chevauchait. Dans le carnet de Maÿlis, la moitié des paires côte à côte ont
+leurs centres décalés de 5 à 19 pt, et 3 paires sur 16 se chevauchent, de 4 %
+en médiane. Pour les bandes de deux photos (`.mb-gallery` de la carte de
+chapitre, de `layout_split_left`, et de `layout_collage` à deux photos sans
+post-it), le composeur (`desalignerBandes`) décide, d'après les deux photos :
+
+- **une bande sur deux se décale** : ses photos s'écartent en hauteur de 6 à
+  12 pt, l'une descendant de la moitié, l'autre montant d'autant (`decalage`).
+  Pas plus : chaque photo a 6 pt de place, mesurés aux angles les plus forts —
+  au bas d'une bande ajustée, avant les 6 mm de la marge de sécurité ; sous le
+  récit, dans les 22 pt du haut de la bande. Descendue de tout l'écart, une
+  photo passait sous la marge ;
+- **une bande sur trois se chevauche**, quand l'analyse dit qu'une des deux
+  photos n'a pas de visage : celle-là passe dessous, l'autre dessus (`devant`).
+  La seconde glisse vers la première de `bande_chevauche` points
+  (`glissementDeBande`, 14 à 21 pt), calculés d'après les deux angles pour que
+  la photo de dessous soit couverte de 4 % — le bas de leurs bords intérieurs,
+  que l'éventail rapproche. **Sans analyse, rien ne se chevauche** : on ne
+  couvre pas un visage qu'on ne connaît pas. Les deux photos s'élargissent
+  d'autant : la moitié du glissement chacune, 6 % de largeur.
+
+Mesuré sur des pages rendues (`visual/bandeDesalignee.test.ts`) : la photo de
+dessous est couverte de 3,1 à 4,6 % de 2° à 6°, et de 2,3 et 5,3 % sur les
+deux bandes du carnet de Gaëlle recomposé où une photo sur trois était
+supposée sans visage. Sur ce carnet, 6 bandes sur 13 se décalent.
+
 **Le contour** (13/10/2026, d'après le carnet de Maylis) : pas de passe-partout
 blanc, la photo remplit son emplacement ; un trait noir tracé à la main (trois
 tracés, `#mb-cadre-a|b|c`, choisis d'après l'URL) l'entoure à 3,5 pt, tourné de
@@ -1668,6 +1699,8 @@ tableau.
 | `focus` | deux pourcentages, ex. `17% 50%` | Point que le recadrage préserve. Absent = recadrage centré |
 | `fit` | `cover` (défaut), `contain` | `contain` : photo réduite, jamais rognée, cadre ajusté à l'image — photo de groupe, ou rognage au-delà d'un tiers. Pas de scotch sur une photo `contain` |
 | `angle` | un entier de −7 à 7, hors 0 et ±1 | L'inclinaison de la photo, en degrés, négative vers la gauche. Posée par le composeur (`inclinerPhotos`). **Absent = l'angle fixe de l'emplacement** |
+| `decalage` | de −6 à 6 | Dans une bande de deux photos : de combien la photo descend (positif) ou monte, en points. Posé par le composeur (`desalignerBandes`). Ignoré sans `angle` |
+| `devant` | booléen | Dans une bande qui se chevauche (`bande_chevauche`, au niveau de la page) : la photo de dessus |
 
 **L'agent ne remplit pas ces champs à la main.** Ils sortent de
 `backend/src/services/photoAnalysis.ts`, qui mesure la photo : coin le plus

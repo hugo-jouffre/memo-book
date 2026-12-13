@@ -2089,6 +2089,16 @@ li { margin: 0; }
 
 .mb-gallery .mb-photo { flex: 1 1 0; height: 100%; }
 
+/* Deux photos qui se chevauchent (Paul, 13/12/2026 — « des photos qui se
+   chevauchent entre elles, qui se désalignent légèrement parfois ») : la
+   seconde glisse vers la première de `bande_chevauche` points, calculés par
+   le composeur (`desalignerBandes`) pour que la photo de dessous soit couverte
+   de 4 %, par le bas de son bord intérieur. Celle de dessus est la
+   `mb-photo--devant` ; celle de dessous n'a pas de visage. Le décalage d'une
+   photo (`decalage`) passe, lui, par son `transform`. */
+.mb-gallery--chevauche > .mb-photo + .mb-photo { margin-left: calc(-1 * var(--mb-chevauche, 0pt)); }
+.mb-gallery > .mb-photo--devant { z-index: 2; }
+
 /* Trio (maquettes du 15/10/2026, « Philippines ») : en haut, le récit en
    colonne à côté d'une grande photo en hauteur ; en bas, deux photos — deux
    portraits (`--portrait`), ou un portrait et une photo en largeur
