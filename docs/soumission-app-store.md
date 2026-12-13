@@ -1,21 +1,24 @@
 # Soumettre l'app à App Review
 
-Mis à jour le 05/11/2026 pour la version **0.2.0 (build 30)**.
+Mis à jour le 13/12/2026 pour la version **0.2.0 (build 33)**.
 
 La **0.1.0 est approuvée** : le rejet 5.1.2(i) du 15/09 a été levé en
 décochant « Used for Tracking » (voir plus bas), et l'app est publiée. Le
-dernier build reçu par Apple est le **25**, du 28/10. Les builds 28, 29 et un
-premier 30 ont été archivés sans jamais être envoyés — l'Organizer les montre
-à « – ».
+dernier build envoyé à Apple est le **33**, du 13/12/2026 — le premier à
+embarquer les widgets (T323, T324). Les builds 28, 29, un premier 30 et un
+second 31 ont été archivés sans jamais être envoyés — l'Organizer les montre
+à « – », et le 0.1.0 (30) du 05/11 y est en *Upload failed*.
 
 ## Ce qui est prêt dans le binaire
 
 | Point | État |
 |---|---|
 | Adresse de l'API embarquée | ✅ `https://api-production-9f35a.up.railway.app` |
-| Compile en **Release** pour iPhone | ✅ vérifié le 05/11 par `xcodebuild archive` (la CI ne compile qu'en Debug) |
+| Compile en **Release** pour iPhone | ✅ vérifié le 13/12/2026 par `xcodebuild archive`, extension widgets comprise (la CI ne compile qu'en Debug) |
 | Numéro de version | ✅ `CFBundleShortVersionString` 0.2.0, dans `ios/project.yml` |
-| Numéro de build | ✅ `CFBundleVersion` 30, dans `ios/project.yml` |
+| Numéro de build | ✅ `CFBundleVersion` 34, dans `ios/project.yml` — le 33 est parti le 13/12/2026 |
+| Extension widgets | ✅ `MemoBookWidgets.appex` embarquée, au même couple de numéros que l'app |
+| App Groups sur les deux App ID | ✅ `group.com.memobook.app` lu dans les entitlements des deux binaires, le 13/12 |
 | Manifeste de confidentialité | ✅ `ios/App/PrivacyInfo.xcprivacy` (nouveau) : aucun suivi, données liées au compte pour le fonctionnement de l'app, UserDefaults (CA92.1) |
 | Chiffrement | ✅ `ITSAppUsesNonExemptEncryption: false` |
 | Textes des autorisations | ✅ micro, photothèque, appareil photo, dictée |
@@ -154,14 +157,14 @@ Les deux vivent dans `ios/project.yml`, et nulle part ailleurs : les régler
 dans Xcode les perdrait au prochain `make project`.
 
 - `CFBundleVersion` — **à monter avant chaque envoi**. App Store Connect
-  refuse deux fois le même numéro. Prochain envoi : **build 33**.
-  Le 31 est parti le 12/11/2026 et le 32 le 14/11/2026 — relevés dans
-  l'Organizer, alors que ce document les annonçait encore comme prochains,
-  l'un après l'autre. **Le numéro à écrire ici se lit dans l'Organizer, pas
-  dans ce fichier** : une archive envoyée ne laisse aucune trace dans le
-  dépôt, donc ce fichier a toujours un envoi de retard. Le vérifier avant
-  d'archiver coûte dix secondes ; le découvrir au rejet en coûte vingt
-  minutes.
+  refuse deux fois le même numéro. Prochain envoi : **build 34**.
+  Le 31 est parti le 12/11/2026, le 32 le 14/11/2026 et le 33 le 13/12/2026 —
+  tous relevés dans l'Organizer, qui est la seule source : ce document
+  annonçait encore les deux premiers comme prochains, l'un après l'autre.
+  **Le numéro à écrire ici se lit dans l'Organizer, pas dans ce fichier** :
+  une archive envoyée ne laisse aucune trace dans le dépôt, donc ce fichier a
+  toujours un envoi de retard. Le vérifier avant d'archiver coûte dix
+  secondes ; le découvrir au rejet en coûte vingt minutes.
 - `CFBundleShortVersionString` — **à monter dès que la version courante est
   approuvée**. Une version publiée ferme son train : tout build qui s'y
   présente est refusé en *« Invalid Pre-Release Train »*, quel que soit son
