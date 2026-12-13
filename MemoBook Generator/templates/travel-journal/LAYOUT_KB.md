@@ -90,12 +90,22 @@ lignes, avant la première étape.
 avec le modèle des pages (`redigerIntro`, consigne `consigneIntro` dans
 `partage.js`). Il pose le voyage — qui part, avec qui, combien de temps, où,
 comment il commence —, égrène quelques images prises dans les pages sans en
-raconter la fin, et finit sur une phrase d'envoi. Les règles d'écriture des
+raconter la fin, et finit sur l'envoi. Les règles d'écriture des
 pages valent ici : fidélité, une seule voix, français (§ 2, 3, 4 et 8 de
 `agents/agent-transcription.md`). Rien ne s'invente. Il se réécrit quand les
 pages changent, voyage avec le carnet dans le fichier d'avancement, et ne
 s'écrit pas sans clé de modèle ni quand la rédaction est coupée dans les
 réglages.
+
+**L'envoi** (Paul, 13/12/2026). Seul dans le dernier paragraphe, une ou deux
+phrases très courtes adressées au lecteur, qui donnent le départ vers la
+destination — comme celui de Maÿlis : « Alors, carnet ouvert. Direction les
+Philippines. » Jamais un détail pratique repris de la première page : la
+consigne disait « qui ouvre sur la première étape », et l'intro du carnet de
+Gaëlle (V6) finissait sur « Le réveil est à sept heures. », pris tel quel à
+la page 1. `ajusterIntro` ne l'enlève jamais : dans le dernier paragraphe,
+c'est l'avant-dernière phrase qui part. Changer la consigne change
+`VERSION_INTRO` (app.js), et l'intro se réécrit à la génération suivante.
 
 **Sa longueur.** Sous ses photos, la page tient **18 lignes**, blancs entre
 paragraphes compris : mesuré sur le gabarit rendu, au-delà la colonne

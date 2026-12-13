@@ -53,6 +53,15 @@ describe("la longueur de l'intro", () => {
     expect(M.ajusterIntro(court)).toEqual(court);
   });
 
+  it("garde l'envoi, la dernière phrase, quand le dernier paragraphe est trop long", () => {
+    const envoi = "Alors, carnet ouvert.";
+    const long = `${phrase.repeat(11).trim()} ${envoi}`;
+    const intro = M.ajusterIntro([texteDe(200), long]);
+    expect(intro.at(-1)!.length).toBeLessThan(long.length);
+    expect(intro.at(-1)!.endsWith(` ${envoi}`)).toBe(true);
+    expect(M.lignesIntro(intro)).toBeLessThanOrEqual(M.LIGNES_INTRO);
+  });
+
   it("coupe au mot, avec des points de suspension, une phrase qui ne tiendrait pas seule", () => {
     const [p] = M.ajusterIntro(["mot ".repeat(400)]);
     expect(p!.length).toBeLessThanOrEqual(700);
@@ -154,6 +163,14 @@ describe("la consigne de l'intro", () => {
     const { message } = consigne();
     expect(message).toContain("576 à 768 signes en tout");
     expect(message.trim().endsWith('{"paragraphes":["",""]}')).toBe(true);
+  });
+
+  it("finit sur un envoi au lecteur, pas sur un détail pratique de la première page", () => {
+    const { message } = consigne();
+    expect(message).toContain("l'envoi, seul dans le dernier paragraphe");
+    expect(message).toContain("adressées au lecteur qui ouvre le carnet");
+    expect(message).toContain("l'heure du réveil");
+    expect(message).not.toContain("qui ouvre sur la première étape");
   });
 
   it("garde des règles d'écriture ce qui vaut pour toute prose, sans le format de réponse des pages", () => {
