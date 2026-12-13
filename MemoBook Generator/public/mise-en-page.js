@@ -2439,8 +2439,8 @@
       //
       // `!plan.encart` comme les cinq branches du dessus, et pour la même
       // raison : quand l'encart prend un emplacement **dans la bande**, ces
-      // deux coins sont les siens. Le sticker `band-right` se pose à 12 pt du
-      // bas et 10 pt du bord, en `z-index: 3` — pile sur la carte. Relevé sur
+      // deux coins sont les siens. Le sticker du coin du bas s'y pose en
+      // `z-index: 3` — pile sur la carte. Relevé sur
       // la page 31 du carnet de Gaëlle : « créant une ambiance festive
       // chaqu… », la fin de la phrase sous un appareil photo.
       //
@@ -2449,7 +2449,14 @@
       // est libre demanderait de suivre le rang de l'emplacement et le sens de
       // la bande, et un décor en moins ne coûte rien — une phrase coupée coûte
       // le fun fact.
-      places.push({ place: `band-${ext}`, album: false, max: 78, maxH: 90 }, { place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
+      //
+      // Le coin du bas est **celui de la bande**, pas celui de la page (Paul,
+      // 13/12/2026 — « des stickers qui chevauchent les photos ») : posé à
+      // 12 pt du bas de la feuille, le sticker restait seul dans le blanc
+      // quand un récit court remontait la bande au milieu de la page — un
+      // bateau à 106 pt sous les photos, sur le carnet de Gaëlle recomposé.
+      // Dans la bande, il mord le coin de la photo où qu'elle soit.
+      places.push({ place: `band-bottom-${ext}`, album: false, max: 78, maxH: 90 }, { place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
     }
     return places.slice(0, 2);
   }
@@ -2630,7 +2637,7 @@
   };
   const ANGLES_STICKER = { plat: [6, 4, 8, 5, 7], vol: [3, 2] };
   /** Les places du côté droit de la page : le sticker y penche à droite, comme avant. */
-  const PLACES_A_DROITE = ["top-right", "bottom-right", "band-right", "band-top-right", "title"];
+  const PLACES_A_DROITE = ["top-right", "bottom-right", "band-right", "band-bottom-right", "band-top-right", "title"];
 
   /**
    * L'angle d'un sticker de la bibliothèque à sa place, en degrés — négatif
