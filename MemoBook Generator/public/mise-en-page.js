@@ -2506,6 +2506,48 @@
   }
 
   /**
+   * **Les familles qu'appelle une page** (Paul, 13/12/2026 — retour de
+   * Gaëlle : « certaines icônes et illustrations […] pas toujours en lien
+   * parfaitement avec le texte à côté »). Le lien se cherchait sur toute
+   * l'étape, puis sur tout le voyage, et six familles de voyage complétaient
+   * quand le récit n'en appelait pas assez : mesuré sur le carnet de Gaëlle
+   * recomposé, 15 stickers sur 24 ne parlaient de rien de ce qui était écrit,
+   * et 4 seulement de leur propre page.
+   *
+   * Un sticker ne va plus qu'avec ce que la double page montre : `force` 2 si
+   * un mot déclencheur est sur sa page (le récit, le post-it, le quiz, les
+   * légendes et les scènes de ses photos, le titre et le lieu sur la page à
+   * bandeau), 1,5 sur la page d'en face, 0 sinon. Un sticker découpé dans une
+   * photo de l'étape garde sa force 3. Les stickers réservés n'y sont pas.
+   */
+  function famillesDeLaPage(texteDeLaPage, texteEnFace, etape, bibliotheque) {
+    const page = enMots(texteDeLaPage);
+    const face = enMots(texteEnFace);
+    const familles = new Map();
+    for (const s of bibliotheque) {
+      if (s.source) {
+        if (!(etape?.photos || []).some((p) => (p && p.src) === s.source)) continue;
+        const sienne = s.famille || s.fichier;
+        familles.set(sienne, { famille: sienne, variantes: [s], force: 3, source: s.source });
+        continue;
+      }
+      if (s.reserve) continue;
+      const famille = s.famille || s.fichier;
+      if (!familles.has(famille)) familles.set(famille, { famille, variantes: [], force: 0 });
+      const f = familles.get(famille);
+      f.variantes.push(s);
+      for (const mot of s.mots || []) {
+        const motCle = enMots(mot).trim();
+        if (!motCle) continue;
+        const motif = new RegExp(` ${motCle}[sx]? `);
+        if (motif.test(page)) f.force = Math.max(f.force, 2);
+        else if (motif.test(face)) f.force = Math.max(f.force, 1.5);
+      }
+    }
+    return familles;
+  }
+
+  /**
    * Les stickers de la bibliothèque qui vont à une étape, un par famille, le
    * plus lié d'abord : ceux dont un mot déclencheur apparaît en mot entier
    * (pluriel en s ou x accepté) dans le titre ou le lieu de l'étape (lien
@@ -2521,14 +2563,6 @@
       .map((f) => f.variantes[rang % f.variantes.length]);
   }
 
-  /**
-   * Les familles qui vont à tout voyage — l'appareil photo, la carte postale,
-   * la boussole, le globe, le repère, la carte —, quand le récit n'appelle pas
-   * assez de stickers pour le réglage choisi. Sans elles, le récit d'un
-   * carnet n'en appelle souvent que trois ou quatre, et « 1 » ou « 4 »
-   * donnaient le même carnet (Hugo, 14/10/2026).
-   */
-  const STICKERS_DE_VOYAGE = ["appareil-photo", "carte-postale", "boussole", "globe", "repere", "carte"];
 
   /**
    * La largeur d'un sticker sur la page, en points : un sticker découpé reste
@@ -2611,16 +2645,25 @@
   }
 
   /**
-   * Le sticker d'une place : la famille la mieux liée à l'étape de la page —
-   * son titre, puis son récit, puis le reste du voyage, puis les familles de
-   * voyage —, moins elle a déjà servi, mieux elle vaut. Jamais deux fois la
-   * même famille dans une étape ni sur une double page, jamais le même
-   * dessin sur deux doubles pages qui se suivent, et de préférence pas la
-   * même famille ; dans une famille, la variante qui a le moins servi.
+   * Le sticker d'une place : la famille que sa page appelle, puis la page
+   * d'en face (`famillesDeLaPage`) ; moins elle a déjà servi, mieux elle
+   * vaut. Aucune autre : pas de famille prise ailleurs dans le voyage, plus de
+   * famille de voyage en bouche-trou (13/12/2026). Jamais deux fois la même
+   * famille dans une étape ni sur une double page, jamais le même dessin sur
+   * deux doubles pages qui se suivent, et de préférence pas la même famille ;
+   * dans une famille, la variante qui a le moins servi.
    */
+  /**
+   * **Pas la même famille deux étapes de suite** (13/12/2026). Sans les
+   * familles de voyage, un récit de croisière n'appelle guère que le bateau,
+   * le cocktail et le phare : recomposé, le carnet de Gaëlle posait le même
+   * bateau sur huit pages. Une étape sur deux au plus, réparti sur tout le
+   * voyage — un plafond global, lui, épuisait tout sur les premières étapes.
+   */
+  const ECART_ETAPES_STICKER = 2;
+
   function choisirSticker(plan, contexte) {
-    const { familles, duVoyage, exclues, poses, derniereDouble, derniereFamille, rangDouble } = contexte;
-    const f = familles[plan.etape];
+    const { familles: f, exclues, poses, derniereDouble, derniereFamille, rangDouble, derniereEtape = new Map() } = contexte;
     if (!f) return null;
     let meilleur = null;
     for (const famille of f.values()) {
@@ -2629,8 +2672,10 @@
       // photo : on y verrait deux fois le même billet, l'un collé sur
       // l'autre.
       if (famille.source && (plan.photos || []).some((p) => (p && p.src) === famille.source)) continue;
-      const force = famille.force || (duVoyage.has(famille.famille) ? 0.5 : STICKERS_DE_VOYAGE.includes(famille.famille) ? 0.25 : 0);
+      const force = famille.force;
       if (!force) continue;
+      // Une famille qui revient à chaque étape devient un tampon.
+      if (plan.etape - (derniereEtape.get(famille.famille) ?? -99) < ECART_ETAPES_STICKER) continue;
       const libres = famille.variantes.filter((v) => !(derniereDouble.get(v.fichier) >= rangDouble - 1));
       if (!libres.length) continue;
       const score =
@@ -2670,11 +2715,12 @@
    *   double page au plus » du 12/10/2026 est rouverte (Hugo, 09/12/2026) : le
    *   carnet de référence a le sien sur 35 pages sur 45, les nôtres sur une
    *   page sur trois ;
-   * - **autant de stickers par étape que le réglage « Décorations »** (1 à 4,
-   *   aucun à 0 ; 2 par défaut), deux par page au plus, à leurs places
+   * - **jusqu'à autant de stickers par étape que le réglage « Décorations »**
+   *   (1 à 4, aucun à 0 ; 2 par défaut), deux par page au plus, à leurs places
    *   (`placesSticker`), répartis sur les pages de l'étape (`ordreDesPlaces`) ;
-   *   tirés de la bibliothèque d'après le récit, complétés par les familles de
-   *   voyage (`choisirSticker`).
+   *   tirés de la bibliothèque d'après ce qu'on lit sur leur double page
+   *   (`famillesDeLaPage`, `choisirSticker`). Le réglage est un plafond depuis
+   *   le 13/12/2026 : une page dont rien n'appelle un sticker n'en a pas.
    */
   function decorerDoublesPages(plans, pagesAvant, etapes, { stickers = [], decorations = 2 } = {}) {
     const gauche = (i) => (pagesAvant + 1 + i) % 2 === 0;
@@ -2709,9 +2755,31 @@
 
     // Les stickers, étape par étape.
     if (!quota || !stickers.length) return;
-    const familles = etapes.map((etape) => famillesDe(etape, stickers));
-    // Les familles que le récit appelle quelque part dans le voyage.
-    const duVoyage = new Set(familles.flatMap((f) => [...f.values()].filter((x) => x.force > 0).map((x) => x.famille)));
+    // Ce qu'on lit sur une page : le récit, le post-it, le quiz, les légendes
+    // et les scènes de ses photos, et le titre et le lieu de l'étape sur sa
+    // page à bandeau.
+    const scenes = etapes.map(
+      (etape) => new Map((etape?.analyse?.photos || []).map((p) => [String(p.id), [p.scene, p.sujet, p.legende].filter(Boolean).join(" ")])),
+    );
+    const texteDe = (plan) =>
+      [
+        ...(plan.bandeau ? [plan.bandeau.titre, plan.bandeau.lieu] : []),
+        ...(plan.texte || []),
+        plan.encart?.texte,
+        plan.quiz?.question,
+        ...(plan.photos || []).flatMap((p) => [p.legende, p.etiquette, scenes[plan.etape]?.get(String(p.id))]),
+      ]
+        .filter(Boolean)
+        .join(" ");
+    const derniereEtape = new Map();
+    const famillesDesPages = new Map();
+    const famillesDe_ = (i) => {
+      if (!famillesDesPages.has(i)) {
+        const face = plans.findIndex((_, k) => k !== i && doubleDe[k] === doubleDe[i]);
+        famillesDesPages.set(i, famillesDeLaPage(texteDe(plans[i]), face >= 0 ? texteDe(plans[face]) : "", etapes[plans[i].etape], stickers));
+      }
+      return famillesDesPages.get(i);
+    };
     const poses = new Map();
     const derniereDouble = new Map();
     const derniereFamille = new Map();
@@ -2720,14 +2788,14 @@
       const pages = plans
         .map((plan, i) => ({ plan, i }))
         .filter(({ plan }) => plan.etape === e)
-        .map(({ plan, i }) => ({ places: placesSticker(plan, gauche(i)).map((p) => ({ ...p, plan, rangDouble: doubleDe[i] })) }));
+        .map(({ plan, i }) => ({ places: placesSticker(plan, gauche(i)).map((p) => ({ ...p, plan, i, rangDouble: doubleDe[i] })) }));
       const surLEtape = new Set();
       let posees = 0;
       for (const place of ordreDesPlaces(pages, quota)) {
         if (posees >= quota) break;
         const deLaDouble = surLaDouble.get(place.rangDouble) ?? new Set();
         const exclues = new Set([...surLEtape, ...deLaDouble]);
-        const choix = choisirSticker(place.plan, { familles, duVoyage, exclues, poses, derniereDouble, derniereFamille, rangDouble: place.rangDouble });
+        const choix = choisirSticker(place.plan, { familles: famillesDe_(place.i), exclues, poses, derniereDouble, derniereFamille, rangDouble: place.rangDouble, derniereEtape });
         if (!choix) continue;
         const famille = choix.famille || choix.fichier;
         surLEtape.add(famille);
@@ -2735,6 +2803,7 @@
         poses.set(famille, (poses.get(famille) || 0) + 1);
         derniereDouble.set(choix.fichier, place.rangDouble);
         derniereFamille.set(famille, place.rangDouble);
+        derniereEtape.set(famille, place.plan.etape);
         const angle = angleSticker(choix.famille, choix.fichier, place.place, place.rangDouble);
         (place.plan.stickers ??= []).push({
           url: choix.url || choix.fichier,
@@ -3959,6 +4028,7 @@
     placerQuiz,
     decorerDoublesPages,
     stickersDe,
+    famillesDeLaPage,
     cadreDuVoyage,
     cadreDuPays,
     cadresDesCartes,

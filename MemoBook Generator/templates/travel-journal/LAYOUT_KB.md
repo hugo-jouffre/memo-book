@@ -489,7 +489,7 @@ faire aujourd'hui.
 | Fun facts | ON | `fun_facts` — voir le dosage plus bas | Rendu |
 | Quiz | ON | `quiz` — environ un toutes les trois étapes, écrit par la rédaction (app) ou l'analyse d'étape (atelier), placé par le composeur (`placerQuiz`) | Rendu et rempli (15/10/2026) |
 | Pointillés | ON | La **réglure** du papier, `.mb-note__rules` — `rules_enabled: false` la retire (`body.sans-reglure`), le rythme vertical ne bouge pas | Rendu |
-| Décorations & stickers | 2 | Les **stickers** de la bibliothèque (autant par étape que le réglage, 2 par défaut) et le **tracé pointillé** — `decoration_quota: 0` retire les deux (`body.sans-decor`). Le scotch n'en dépend plus : l'habillage des photos est toujours complet | Rendu ; bibliothèque de 44 dessins importée de Notion (`assets/stickers/`) |
+| Décorations & stickers | 2 | Les **stickers** de la bibliothèque (au plus autant par étape que le réglage, 2 par défaut, et seulement ceux que leur double page appelle) et le **tracé pointillé** — `decoration_quota: 0` retire les deux (`body.sans-decor`). Le scotch n'en dépend plus : l'habillage des photos est toujours complet | Rendu ; bibliothèque de 44 dessins importée de Notion (`assets/stickers/`) |
 | Typographies (assortiment) | Carnet de voyage | Les quatre tokens ci-dessous d'un bloc | **À construire** — l'app n'expose plus quatre réglages mais **quatre assortiments** (`docs/reglages-utilisateur.md`) : Carnet de voyage, Éditorial, Moderne, Manuscrit. Le payload, lui, reste quatre champs |
 | ↳ titres | Playfair | `--mb-font-display` | **À construire** |
 | ↳ sous-titres | Hansley | `--mb-font-title` | **À construire** — `Hansley.otf` versionné mais pas inliné, repli sur la manuscrite |
@@ -921,7 +921,7 @@ de mise en page, gabarit) :
 | Habillage des photos | **Toujours** contour dessiné, inclinaison et scotch (le cadre blanc est remplacé par un contour noir le 13/10/2026). L'inclinaison n'est plus celle de l'emplacement mais celle de la photo, de 2° à 7° (09/12/2026) — voir § « L'habillage des photos » |
 | Légendes des pages de photos | **Jamais** |
 | Photo en pleine page | **De temps en temps** : une par chapitre au plus |
-| Stickers | **Bibliothèque dessinée**, liés au récit, autant par étape que le réglage « Décorations » (2 par défaut), deux par page au plus |
+| Stickers | **Bibliothèque dessinée**, liés au texte de leur double page, au plus autant par étape que le réglage « Décorations » (2 par défaut), deux par page au plus |
 | Tracé pointillé | ~~Un par double page au plus~~ **Rouvert le 09/12/2026 : sur chaque page qui a une photo ou un post-it pour le porter**, derrière eux — § « Le tracé pointillé du voyage » |
 | Fun fact | **Un post-it partout**, à peu près un toutes les trois pages (13/10/2026), au titre varié et sans mention « rédigé par IA » (15/10/2026) — § « Les fun facts » |
 | Rythme | Jamais deux fois le même design sur une double page |
@@ -1058,21 +1058,33 @@ plus petit et sur deux lignes au-delà de 18 signes.
 
 **Les stickers** viennent d'une **bibliothèque dessinée** : la base Notion
 « Éléments graphiques », copiée et préparée dans `assets/stickers/` (44 dessins,
-19 familles ; format et procédure d'ajout dans `assets/README.md`). Un sticker
-est posé quand un de ses mots apparaît, en **mot entier**, dans le titre ou le
-lieu de l'étape (lien fort), sinon dans son récit ou les scènes de ses photos
-— **autant par étape que le réglage « Décorations »** : 1, 2, 3 ou 4, 2 par
-défaut (Hugo, 14/10/2026 : « 1 » et « 4 » donnaient le même carnet ; le
-réglage compte par étape, pas par paragraphe), deux par page au plus, aucun
-à 0. Ils se répartissent sur les pages de l'étape, la première d'abord
-(`ordreDesPlaces`). Le récit d'un carnet n'appelle souvent que trois ou
-quatre familles : les **familles de voyage** (appareil photo, carte postale,
-boussole, globe, repère, carte) complètent. Le choix (`choisirSticker`) : la
-famille la mieux liée à l'étape de la page — son titre, son récit, le reste du
-voyage, puis les familles de voyage —, moins elle a servi, mieux elle vaut ;
-**jamais deux fois la même famille dans une étape ni sur une double
-page**, jamais le même
-dessin sur deux doubles pages qui se suivent. Le récit se lit en entier : la
+19 familles ; format et procédure d'ajout dans `assets/README.md`).
+
+**Un sticker va avec ce que sa double page montre** (Paul, 13/12/2026 —
+retour de Gaëlle : « certaines icônes et illustrations […] pas toujours en
+lien parfaitement avec le texte à côté »). Il est posé quand un de ses mots
+apparaît, en **mot entier**, sur sa page — le récit, le post-it, le quiz, les
+légendes et les scènes de ses photos, et le titre et le lieu sur la page à
+bandeau (force 2) — ou sur la page d'en face (force 1,5)
+(`famillesDeLaPage`). Rien d'autre : le lien se cherchait sur toute l'étape,
+puis sur tout le voyage, et six **familles de voyage** (appareil photo, carte
+postale, boussole, globe, repère, carte) complétaient quand le récit n'en
+appelait pas assez (décision du 14/10/2026, levée). Recomposé d'après la V6 de
+Gaëlle : avant, 15 stickers sur 24 sans lien avec ce qui était écrit et 4 liés
+à leur page ; après, 12, tous liés à leur page (7) ou à celle d'en face (5).
+
+Le réglage « Décorations » — 1, 2, 3 ou 4 par étape, 2 par défaut, aucun à 0 —
+est donc un **plafond** : une page dont rien n'appelle un sticker n'en a pas.
+Deux par page au plus, répartis sur les pages de l'étape, la première d'abord
+(`ordreDesPlaces`). Le choix (`choisirSticker`) : la famille que la page
+nomme, puis la page d'en face ; moins elle a servi, mieux elle vaut ;
+**jamais deux fois la même famille dans une étape ni sur une double page**,
+jamais le même dessin sur deux doubles pages qui se suivent, et **pas la même
+famille deux étapes de suite** (`ECART_ETAPES_STICKER`) : sans les familles de
+voyage, un récit de croisière n'appelle guère que le bateau, le cocktail et le
+phare, et le même bateau revenait sur huit pages. La variété viendra de la
+bibliothèque : il lui manque ce qu'une croisière ou une ville raconte — un
+plat, une église, un train, une valise, un musée. Le récit se lit en entier : la
 recherche ne s'arrêtait qu'à la première virgule. Trois styles se mêlent —
 sticker découpé, dessin, trait —, qui ne règlent que la taille : 60 à 140 pt
 selon la place, jamais plus que 150 dpi ne le permet.

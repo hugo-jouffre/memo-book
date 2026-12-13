@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url);
 type Jour = Record<string, unknown> & { photos: (string | { url: string })[]; body_html: string };
 const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   composerJours: (etapes: unknown[], options?: Record<string, unknown>) => Jour[];
+  famillesDeLaPage: (page: string, enFace: string, etape: unknown, bibliotheque: unknown[]) => Map<string, { force: number }>;
   passagesEnMer: (de: unknown, vers: unknown, terres: unknown) => [number, number][] | null;
   cadreDuVoyage: (lieux: unknown[], pays: string, contours: unknown) => [number, number, number, number] | null;
   composition: (plan: unknown) => string;
@@ -530,13 +531,13 @@ describe("mise en page de l'atelier", () => {
       expect(jours.flatMap(objets).find((x) => x["label"])?.["label"]).toBe("Nos rizières");
     });
 
-    it("pose autant de stickers par étape que le réglage, de 1 à 4, aucun à 0 (14/10/2026)", () => {
+    it("pose au plus autant de stickers par étape que le réglage, de 1 à 4, aucun à 0 (14/10/2026, 13/12/2026)", () => {
       const bibliotheque = [
         { fichier: "jeep.png", famille: "jeep", url: "https://exemple.test/jeep.png", mots: ["jeep"] },
         { fichier: "ferry.png", famille: "ferry", url: "https://exemple.test/ferry.png", mots: ["ferry"] },
         { fichier: "chameau.png", famille: "chameau", url: "https://exemple.test/chameau.png", mots: ["chameau"] },
-        // Les familles de voyage, qui complètent quand le récit n'en appelle
-        // pas assez, en trois variantes chacune.
+        // Des familles de voyage, en trois variantes chacune : elles ne
+        // complètent plus rien (13/12/2026), il faut que la page les appelle.
         ...["appareil-photo", "carte-postale", "boussole", "globe"].flatMap((famille) =>
           [1, 2, 3].map((v) => ({ fichier: `${famille}-${v}.png`, famille, url: `https://exemple.test/${famille}-${v}.png`, mots: [famille] })),
         ),
@@ -545,7 +546,7 @@ describe("mise en page de l'atelier", () => {
         M.composerJours(
           ["Paros", "Naxos", "Ios", "Mykonos"].map((lieu) =>
             etape(
-              `${paragrapheDe(`la jeep et le ferry de ${lieu}`, 2)} ${paragrapheDe(`le port de ${lieu}`, 3)}`,
+              `${paragrapheDe(`la jeep et le ferry de ${lieu}`, 2)} ${paragrapheDe(`le port de ${lieu}, l'appareil photo, la boussole et le globe`, 3)}`,
               ["a", "b", "c", "d", "e"].map((x) => photo(`${lieu}-${x}`)),
               null,
               lieu,
@@ -559,11 +560,16 @@ describe("mise en page de l'atelier", () => {
       const stickersDe = (j: Jour) => (j["stickers"] as { url: string }[] | undefined) ?? [];
       const parEtape = (jours: Jour[]) => pagesParEtape(jours).map((pages) => pages.flatMap(stickersDe).length);
       const totaux = [0, 1, 2, 3, 4].map((d) => parEtape(voyage(d)).reduce((a, b) => a + b, 0));
-      // Chaque cran en pose davantage : « 1 » et « 4 » ne donnent plus le même carnet.
+      // Chaque cran en pose autant ou davantage, et « 1 » et « 4 » ne donnent
+      // pas le même carnet. Pas forcément davantage à chaque cran : une
+      // famille ne revient pas deux étapes de suite (13/12/2026), et le récit
+      // n'en appelle que cinq.
       expect(totaux[0]).toBe(0);
-      for (let d = 1; d <= 4; d += 1) expect(totaux[d]!, `réglage ${d} : ${totaux.join(", ")}`).toBeGreaterThan(totaux[d - 1]!);
-      // Chaque étape a son compte : les places ne manquent pas.
-      for (let d = 1; d <= 4; d += 1) expect(parEtape(voyage(d)), `réglage ${d}`).toEqual([d, d, d, d]);
+      expect(totaux[1]).toBeGreaterThan(0);
+      for (let d = 2; d <= 4; d += 1) expect(totaux[d]!, `réglage ${d} : ${totaux.join(", ")}`).toBeGreaterThanOrEqual(totaux[d - 1]!);
+      expect(totaux[4]!).toBeGreaterThan(totaux[1]!);
+      // Le réglage est un plafond : jamais plus de stickers qu'il n'en demande.
+      for (let d = 1; d <= 4; d += 1) for (const n of parEtape(voyage(d))) expect(n, `réglage ${d}`).toBeLessThanOrEqual(d);
       // Deux stickers sur une étape de plusieurs pages ne se serrent pas sur la même.
       for (const [e, pages] of pagesParEtape(voyage(2)).entries()) {
         expect(pages.filter((j) => stickersDe(j).length).length, `étape ${e}`).toBe(Math.min(2, pages.length));
@@ -748,12 +754,11 @@ describe("mise en page de l'atelier", () => {
         expect(posesDe(jours).map((s) => familleDe(s.url))).toContain("scooter");
       });
 
-      it("complète par les familles de voyage quand aucun mot entier du récit n'appelle un sticker", () => {
-        // « vanille » ne déclenche pas « van », « visage » pas « visa » : le
-        // carnet a ses stickers quand même, mais seulement des familles de voyage.
-        const familles = posesDe(voyage([paragrapheDe("un visage, une glace à la vanille", 2)])).map((s) => familleDe(s.url));
-        expect(familles.length).toBeGreaterThan(0);
-        for (const f of familles) expect(["appareil-photo", "carte-postale", "boussole", "globe", "repere", "carte"]).toContain(f);
+      it("ne pose aucun sticker quand aucun mot entier de la double page n'en appelle un (13/12/2026)", () => {
+        // « vanille » ne déclenche pas « van », « visage » pas « visa ». Les
+        // familles de voyage complétaient ici avant le 13/12/2026 : un appareil
+        // photo ou un globe sans rapport avec la page.
+        expect(posesDe(voyage([paragrapheDe("un visage, une glace à la vanille", 2)]))).toEqual([]);
       });
 
       it("ne dépasse jamais la définition du dessin", () => {
@@ -1712,7 +1717,8 @@ describe("un sticker ne couvre pas un encart", () => {
     M.composerJours(
       ["Paros", "Naxos", "Ios", "Milos"].map((lieu, n) =>
         etape(
-          paragrapheDe(`le port de ${lieu}`, 4),
+          // Le récit nomme les stickers : depuis le 13/12/2026, une page n'a que ceux qu'elle appelle.
+          paragrapheDe(`le port de ${lieu}, l'appareil photo, la boussole, le globe et la carte postale`, 4),
           ["a", "b", "c", "d"].map((x) => photo(`${lieu}-${x}`)),
           {
             photos: [],
@@ -1978,6 +1984,84 @@ describe("l'inclinaison des stickers", () => {
  * la hauteur d'une ligne de récit. Notre place — derrière la bande — était
  * donc la bonne ; il manquait des pages.
  */
+/**
+ * **Les stickers suivent le texte d'à côté** (Paul, 13/12/2026 — retour de
+ * Gaëlle : « certaines icônes et illustrations […] pas toujours en lien
+ * parfaitement avec le texte à côté »).
+ *
+ * Le lien se cherchait sur toute l'étape, puis sur tout le voyage, et six
+ * familles de voyage complétaient. Recomposé d'après la V6 de Gaëlle : 15
+ * stickers sur 24 sans lien avec ce qui était écrit, 4 seulement liés à leur
+ * page. Un sticker ne va plus qu'avec ce que sa double page montre.
+ */
+describe("les stickers suivent le texte d'à côté", () => {
+  const bibliotheque = ["ferry", "jeep", "chameau", "appareil-photo", "globe"].map((famille) => ({
+    fichier: `${famille}.png`,
+    famille,
+    url: `https://exemple.test/${famille}.png`,
+    mots: [famille.replace("-", " ")],
+  }));
+  const familleDe = (url: string) => url.replace(/^.*\//, "").replace(/\.png$/, "");
+  const doubles = (jours: Jour[], pagesAvant: number) => {
+    const liste: Jour[][] = [];
+    jours.forEach((j, i) => {
+      if ((pagesAvant + 1 + i) % 2 === 0 || !liste.length) liste.push([j]);
+      else liste[liste.length - 1]!.push(j);
+    });
+    return liste;
+  };
+  const texteDe = (j: Jour) =>
+    [j["title"], (j["day_intro"] as { location?: string } | undefined)?.location, j.body_html, j["body_html_apres"], ...((j["fun_facts"] as string[]) ?? [])]
+      .join(" ")
+      .toLowerCase();
+
+  it("ne pose un sticker que si sa page ou celle d'en face le nomme", () => {
+    // Une étape longue : le ferry au début, la jeep à la fin, entre les deux
+    // trois doubles pages qui n'en parlent pas — et l'appareil photo nulle part.
+    const recit = [paragrapheDe("le ferry du matin", 2), paragrapheDe("la plage et le marché", 16), paragrapheDe("la jeep dans les collines", 2)].join(" ");
+    const jours = M.composerJours(
+      [etape(recit, ["a", "b", "c", "d", "e", "f", "g", "h"].map((x) => photo(x)), null, "Paros")],
+      { stickers: bibliotheque, decorations: 4, pagesAvant: 2 },
+    );
+    const poses = doubles(jours, 2).flatMap((d) =>
+      d.flatMap((j) => ((j["stickers"] as { url: string }[] | undefined) ?? []).map((s) => ({ famille: familleDe(s.url), double: d }))),
+    );
+    expect(poses.length).toBeGreaterThan(0);
+    for (const { famille, double } of poses) {
+      expect(double.map(texteDe).join(" "), famille).toContain(famille.replace("-", " "));
+    }
+    // Ni l'appareil photo, ni le globe, que rien n'appelle : plus de familles de voyage en bouche-trou.
+    expect(poses.map((p) => p.famille)).not.toContain("appareil-photo");
+    expect(poses.map((p) => p.famille)).not.toContain("globe");
+  });
+
+  it("ne pose pas la même famille deux étapes de suite", () => {
+    const jours = M.composerJours(
+      // Des étapes de plusieurs doubles pages : deux étapes qui se suivent ne
+      // sont pas deux doubles pages voisines, la règle des dessins n'y suffit pas.
+      ["Paros", "Naxos", "Ios", "Milos", "Sifnos"].map((lieu) =>
+        etape(paragrapheDe(`le ferry de ${lieu}`, 10), ["a", "b", "c", "d", "e", "f"].map((x) => photo(`${lieu}-${x}`)), null, lieu),
+      ),
+      { stickers: bibliotheque, decorations: 2 },
+    );
+    const etapes = jours.reduce<Jour[][]>((t, j) => (j["day_intro"] ? [...t, [j]] : [...t.slice(0, -1), [...(t.at(-1) ?? []), j]]), []);
+    const avecFerry = etapes.map((pages) => pages.some((j) => ((j["stickers"] as { url: string }[] | undefined) ?? []).some((s) => familleDe(s.url) === "ferry")));
+    expect(avecFerry.filter(Boolean).length).toBeGreaterThanOrEqual(2);
+    for (let e = 1; e < avecFerry.length; e += 1) expect(avecFerry[e] && avecFerry[e - 1], `étapes ${e} et ${e + 1}`).toBe(false);
+  });
+
+  it("donne la force 2 à ce que la page nomme, 1,5 à la page d'en face, rien au reste", () => {
+    const familles = M.famillesDeLaPage("On a pris le ferry.", "La jeep nous attendait.", { photos: [] }, bibliotheque);
+    expect(familles.get("ferry")?.force).toBe(2);
+    expect(familles.get("jeep")?.force).toBe(1.5);
+    expect(familles.get("chameau")?.force).toBe(0);
+    // Un sticker découpé dans une photo de l'étape garde la priorité.
+    const decoupe = { fichier: "billet.png", famille: "billet", url: "x", source: "photo-1", mots: [] };
+    const avecPhoto = M.famillesDeLaPage("", "", { photos: [{ src: "photo-1" }] }, [...bibliotheque, decoupe]);
+    expect(avecPhoto.get("billet")?.force).toBe(3);
+  });
+});
+
 describe("le fil pointillé", () => {
   const long = (n: number) => Array.from({ length: n }, (_, i) => paragrapheDe(`le marché ${i}`, 2)).join(" ");
   const FORMATS = [0.75, 0.75, 1.33, 0.75, 0.56, 1, 0.75, 1.5];
