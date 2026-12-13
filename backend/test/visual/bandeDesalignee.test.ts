@@ -118,7 +118,7 @@ describe.runIf(disponible)("une bande de deux photos, décalée ou chevauchée",
   const rendre = async (bandes: Bande[]): Promise<Mesure[]> => {
     await page.setContent(renderTemplateToHtml({ payload: { book_title: "Essai", sans_couvertures: true, days: bandes.map(jour) }, profile: "print" }), { waitUntil: "load" });
     await settle(page);
-    return ((await page.evaluate(SONDE)) as Mesure[]).filter((m) => m.coins.length === 2);
+    return (await page.evaluate<Mesure[]>(SONDE)).filter((m) => m.coins.length === 2);
   };
 
   beforeAll(async () => {
