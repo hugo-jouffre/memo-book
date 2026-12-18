@@ -996,6 +996,16 @@ li { margin: 0; }
 .mb-sticker--band-top-left { top: 4pt; left: -12pt; width: 70pt; }
 .mb-sticker--band-top-right { top: 4pt; right: -12pt; width: 70pt; }
 .mb-sticker--band-top-right img { transform: rotate(6deg); }
+/* En bas de la bande, dans la bande (Paul, 13/12/2026) : à cheval sur le coin
+   extérieur de la photo, où que la bande soit sur la page. Il en sort d'un
+   cinquième de sa taille, quelle qu'elle soit : les deux tiers du sticker
+   restent sur la photo, et le plus grand (78 × 90 pt) garde 12 pt jusqu'à la
+   coupe, au bas d'une bande posée sur la marge de 30 pt comme sur le bord
+   extérieur de 28 pt. Un décalage fixe (16 pt) sortait un sticker de 36 pt
+   aux trois quarts de la photo. */
+.mb-sticker--band-bottom-left { bottom: 0; left: 0; width: 78pt; transform: translate(-20%, 20%); }
+.mb-sticker--band-bottom-right { bottom: 0; right: 0; width: 78pt; transform: translate(20%, 20%); }
+.mb-sticker--band-bottom-right img { transform: rotate(5deg); }
 /* À droite du titre de l'étape, à cheval sur le haut du bloc de récit : il
    n'y couvre que la ligne du titre et la ligne vide qui la suit — le
    composeur ne l'y pose que sous un titre court. */

@@ -1159,7 +1159,7 @@ Les places (`placesSticker`), jamais par-dessus le récit ni dans le pli :
 | Récit, première page d'étape | à droite du titre s'il fait 28 signes au plus (`title`, dans le bloc de récit, 50 pt de haut au plus) |
 | Récit avec zone flottante | en bas à gauche, à la place de l'encart |
 | Récit court (60 % de la capacité au plus) | en bas, côté extérieur |
-| Récit avec bande de photos | les coins extérieurs de la bande, en bas (`band-*`) et en haut (`band-top-*`, dans la bande) |
+| Récit avec bande de photos | les coins extérieurs de la bande, en bas (`band-bottom-*`) et en haut (`band-top-*`), tous deux dans la bande : à cheval sur le coin de la photo, où que la bande soit sur la page (13/12/2026). Une planche garde ses coins de page (`band-*`) |
 
 Les **personnages de dos** sont réservés : ils se
 choisiront d'après l'apparence des voyageurs, pas d'après le récit.
