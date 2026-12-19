@@ -1106,6 +1106,31 @@ Rien ne change côté prompt, fiche de cohérence ou fournisseur : la passe du
 23/10 est la même, elle est seulement déclenchable et visible.
 
 
+### 19/12/2026 — L'atelier n'imprime plus de texte brut
+
+**Le constat** (Paul). Trois étapes du carnet de Gaëlle (V7), les jours 8, 9 et
+12, sont sorties telles que transcrites : « Samedi 21 novembre 2026 On arrive à
+Cadix ce matin. 10h00, sur le balcon ». Le 11/12, c'étaient les jours 8, 9, 11
+et 12 : l'échec bouge, il ne tient pas au texte.
+
+**La cause.** La transcription réessayait les refus du modèle, pas la rédaction :
+au premier, la page était abandonnée, l'échec se disait dans le journal et le
+PDF partait. La cause du refus lui-même n'a pas été vue — le message n'a pas été
+gardé. Le plus probable est le débit : une page demandée pèse environ 14 000
+jetons, règles comprises, et l'atelier en enchaîne douze.
+
+**Ce qui a été fait.** `demander` (`moteur-navigateur.js`), pour la rédaction,
+l'intro et l'analyse : cinq nouveaux essais sur un refus passager, étalés sur un
+peu plus de deux minutes — le quota se compte à la minute —, en suivant le délai
+que le modèle annonce ; trois sur une coupure du réseau ; deux sur une réponse
+illisible ou coupée ; aucun sur un compte sans crédit ou une clé refusée. Puis
+`redigerEtapes` repasse une fois sur les étapes restées sans page. S'il en manque
+encore une, `exigerPagesEcrites` arrête tout avant l'analyse et avant l'envoi, et
+dit laquelle et pourquoi ; relancer ne refait que celle-là. Rédaction décochée,
+ou sans clé de modèle, le texte brut reste un choix et le carnet se fait.
+`backend/test/visual/redactionAtelier.test.ts` fait tourner l'atelier entier
+devant un faux modèle qui refuse.
+
 ### 23/10/2026 — L'atelier écrit, lui aussi
 
 **Le constat** (Hugo). Les PDF générés depuis l'atelier en ligne

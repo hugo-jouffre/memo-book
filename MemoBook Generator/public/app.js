@@ -2797,10 +2797,14 @@ async function ouvrirCouverture() {
   rendreCouverture();
   $("carte-couverture")?.scrollIntoView({ behavior: "smooth", block: "start" });
   try {
-    await preparerMiseEnPage((texte) => {
-      etat.couverture.statut = texte;
-      rendreCouverture();
-    });
+    // La couverture n'imprime pas le récit : une page manquante ne la bloque pas.
+    await preparerMiseEnPage(
+      (texte) => {
+        etat.couverture.statut = texte;
+        rendreCouverture();
+      },
+      { pagesEcrites: false },
+    );
     const photos = photosDesEtapes().filter((p) => p.data && !p.mesure);
     for (const [i, p] of photos.entries()) {
       etat.couverture.statut = `Mesure des photos… ${i + 1} / ${photos.length}`;
@@ -3330,8 +3334,9 @@ const pageEcrite = (etape) =>
  * quoi le carnet changerait de voix, de temps et de graphie d'une étape à la
  * suivante (§ 3).
  *
- * Sans clé, ou si le modèle échoue, le carnet se fait quand même : l'étape
- * garde sa transcription brute. On le dit, sans bloquer.
+ * Sans clé, le carnet se fait quand même : l'étape garde sa transcription
+ * brute, et on le dit. Si le modèle échoue, la passe y revient une fois à la
+ * fin, et ce qui manque encore arrête l'impression (`exigerPagesEcrites`).
  */
 async function redigerEtapes(statut = () => {}, { demandee = false } = {}) {
   // Le réglage gouverne la passe automatique de la génération. Un clic sur
@@ -3376,11 +3381,23 @@ async function redigerEtapes(statut = () => {}, { demandee = false } = {}) {
   // La fiche de cohérence passe d'une étape à la suivante : c'est la mémoire
   // longue du carnet (prénoms, graphies, personne, temps, voix du narrateur).
   let fiche = etat.ficheCoherence || FICHE_COHERENCE_VIDE;
-  const precedentes = [];
-  const titresEmployes = [];
+  let precedentes = [];
+  let titresEmployes = [];
+  let seconde = false;
 
   statut(`Rédaction des pages… 0 / ${aFaire.length}`);
-  for (const etape of etat.etapes) {
+  // Deux passes au plus sur tout le carnet : la seconde ne reprend que les
+  // étapes restées sans page, avec les pages d'avant elles pour donner le ton.
+  for (let rang = 0; rang < etat.etapes.length || (echecs && !seconde); rang += 1) {
+    if (rang === etat.etapes.length) {
+      seconde = true;
+      echecs = 0;
+      premiereErreur = null;
+      precedentes = [];
+      titresEmployes = [];
+      rang = 0;
+    }
+    const etape = etat.etapes[rang];
     const index = etat.etapes.indexOf(etape);
     const deja = pageEcrite(etape);
     // Une étape déjà écrite ne se refait pas, mais elle donne quand même le ton
@@ -3420,6 +3437,10 @@ async function redigerEtapes(statut = () => {}, { demandee = false } = {}) {
         cleAnthropic: etat.reglages.cleAnthropic,
         systeme,
         message,
+        surAttente: (secondes, raison) => {
+          statut(`Rédaction des pages… ${faites} / ${aFaire.length}. Le modèle fait patienter ${secondes} s.`);
+          debugCarnet(`rédaction : nouvel essai dans ${secondes} s`, raison);
+        },
       });
 
       const texte = String(resultat?.text || "").trim();
@@ -3456,9 +3477,10 @@ async function redigerEtapes(statut = () => {}, { demandee = false } = {}) {
     statut(`Rédaction des pages… ${faites + echecs} / ${aFaire.length}`);
   }
 
+  etat.erreurRedaction = echecs ? premiereErreur?.message || String(premiereErreur) : "";
   if (echecs) {
     noter(
-      `Rédaction impossible pour ${echecs} étape(s) sur ${aFaire.length} — elles gardent leur transcription brute : ${premiereErreur?.message || premiereErreur}`,
+      `Rédaction impossible pour ${echecs} étape(s) sur ${aFaire.length} — elles gardent leur transcription brute : ${etat.erreurRedaction}`,
       "err",
     );
   }
@@ -3604,6 +3626,10 @@ async function analyserEtapes(statut = () => {}) {
         cleAnthropic: etat.reglages.cleAnthropic,
         consigne,
         images,
+        surAttente: (secondes, raison) => {
+          statut(`Analyse des étapes et des photos… ${faites + echecs} / ${aFaire.length}. Le modèle fait patienter ${secondes} s.`);
+          debugCarnet(`analyse : nouvel essai dans ${secondes} s`, raison);
+        },
       });
       etape.analyse = { cle: cleAnalyse(etape), resultat };
       faites += 1;
@@ -3894,11 +3920,36 @@ async function redigerIntro(statut = () => {}) {
   }
 }
 
-async function preparerMiseEnPage(statut) {
+/**
+ * Pas de carnet avec du texte brut (Paul, 19/12/2026 : « Samedi 21 novembre
+ * 2026 On arrive à Cadix ce matin. 10h00, sur le balcon », imprimé tel quel au
+ * jour 9). Un échec du modèle se disait dans le journal, et le PDF partait
+ * quand même : on ne le voyait qu'à la lecture.
+ *
+ * Quand la rédaction est allumée et qu'une clé permet d'écrire, une étape sans
+ * page arrête tout, avant l'analyse et avant l'envoi. Rien n'est perdu : les
+ * pages écrites sont gardées, relancer ne refait que les autres. Rédaction
+ * coupée, ou sans clé : le texte brut est un choix, le carnet se fait.
+ */
+function exigerPagesEcrites() {
+  if (!etat.reglages.redaction || !choixRedaction()) return;
+  const jours = etat.etapes.flatMap((e, i) => (brutDe(e) && !pageEcrite(e) ? [i + 1] : []));
+  if (!jours.length) return;
+  const liste = jours.length > 1 ? `${jours.slice(0, -1).join(", ")} et ${jours.at(-1)}` : String(jours[0]);
+  throw new Error(
+    `${jours.length > 1 ? `les étapes ${liste} ne sont pas écrites` : `l'étape ${liste} n'est pas écrite`}, rien n'a été envoyé — ` +
+      `le modèle a répondu : « ${etat.erreurRedaction || "aucune réponse"} ». ` +
+      "Attends une minute et relance : les pages déjà écrites sont gardées. " +
+      "Pour imprimer quand même les messages bruts, décoche « Écrire les pages avant la mise en page » dans « Clés et réglages »",
+  );
+}
+
+async function preparerMiseEnPage(statut, { pagesEcrites = true } = {}) {
   // La rédaction d'abord, seule : l'analyse lit le récit (`recitDe`) pour
   // rattacher chaque photo à son paragraphe — elle doit lire le texte imprimé,
   // pas la transcription brute.
   await redigerEtapes(statut);
+  if (pagesEcrites) exigerPagesEcrites();
   // L'intro ne lit que les pages écrites : elle s'écrit pendant l'analyse.
   await Promise.all([analyserEtapes(statut), redigerIntro(statut), chargerContoursCarte(), chargerStickers()]);
   await Promise.all([chargerContoursDetail(), chargerRuesDesVilles(), chargerRegions()]);
