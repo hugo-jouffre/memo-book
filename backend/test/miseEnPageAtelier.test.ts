@@ -20,7 +20,7 @@ const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   layoutAvecEncart: (plan: unknown) => string | null;
   bandeAjustee: (
     photos: unknown[],
-    avecEncart: boolean,
+    hauteurMax?: number,
   ) => { poids: number[]; bandeMax: number; entieres: ({ format: number; hauteur: number } | null)[] } | null;
   typographie: (texte: string) => string;
   couperEnDeux: (texte: string[]) => [string[], string[]];
@@ -1321,31 +1321,16 @@ describe("mise en page de l'atelier", () => {
       expect(jours.flatMap((j) => j.photos)).toHaveLength(54);
     });
 
-    it("prend le troisième emplacement d'un collage quand la bande de deux photos n'a plus de place dans la page", () => {
-      // Un récit trop long pour la carte à côté des deux photos (plus de 230
-      // signes) : le fun fact entre dans la bande, si les photos tiennent dans
-      // les colonnes du collage.
+    it("ne prend plus la place d'une photo dans une bande : à trois, elles ne font que 7 % de la page", () => {
+      // Jusqu'au 19/12/2026, le fun fact entrait dans la bande en troisième
+      // case, et ses deux voisines tombaient à 103 pt de large (Paul).
       const recit = Array.from({ length: 4 }, (_, i) => paragrapheDe(`la ville ${i}`, 2)).join(" ");
-      // Cinq photos, et non neuf : au-delà, le récit en porte assez pour que
-      // les pages passent en trios (Hugo, 08/12/2026 — `COUT_PHOTO_EN_FIN`).
-      // Le collage reste bien le gabarit de ce cas, et il porte toujours
-      // l'encart dans sa troisième case.
       const jours = M.composerJours(
         [etape(recit, Array.from({ length: 5 }, (_, k) => photo(`p${k}`)), encart("Un fait.", 9))],
         { funFacts: true },
       );
-      const hote = jours.find((j) => (j["fun_facts"] as string[]).length)!;
-      expect(hote["layout_collage"]).toBe(true);
-      expect(hote["layout_split_left"]).toBe(false);
-      expect(hote.photos).toHaveLength(2);
-      // À coût égal, le dernier emplacement : le fun fact ferme la bande.
-      expect(hote["case_fun_fact"]).toBe(2);
-      // Jamais sur une bande de photos paysage, qui s'y rogneraient au-delà du plafond.
-      const paysages = M.composerJours(
-        [etape(recit, Array.from({ length: 9 }, (_, k) => photo(`p${k}`, 1.5)), encart("Un fait.", 9))],
-        { funFacts: true },
-      );
-      expect(paysages.some((j) => j["layout_collage"] && j["case_fun_fact"] !== undefined)).toBe(false);
+      expect(jours.some((x) => x["layout_collage"] || x["layout_split_left"])).toBe(true);
+      for (const j of jours.filter((x) => x["layout_collage"] || x["layout_split_left"])) expect(j["case_fun_fact"]).toBeUndefined();
     });
 
     it("pose l'encart à côté de la photo flottante plutôt que sous une grande photo en tête", () => {
@@ -1591,18 +1576,20 @@ describe("mise en page de l'atelier", () => {
     });
 
     it("ajuste la bande de photos au format de chacune, sans timbre-poste", () => {
-      const bande = M.bandeAjustee([photo("a"), photo("b", 1.5), photo("c")], false)!;
-      expect(bande.poids).toEqual([0.75, 1.5, 0.75]);
+      const bande = M.bandeAjustee([photo("a"), photo("b", 1.5), photo("c")])!;
+      // Deux fois plus large que ses voisines, comme son format.
+      expect(bande.poids[1]! / bande.poids[0]!).toBeCloseTo(2, 1);
+      expect(bande.poids[2]).toBe(bande.poids[0]);
       // Elle ne grandit pas au point de rogner ses photos de plus d'un quart.
       expect(bande.bandeMax).toBeLessThanOrEqual(322);
       expect(bande.bandeMax).toBeGreaterThanOrEqual(160);
       // Une photo de groupe s'y imprime entière : à la largeur de son poids, sa
       // hauteur est celle où rien ne se rogne (Paul, 19/12/2026).
-      const groupe = M.bandeAjustee([{ ...photo("a", 4 / 3), groupe: true }, photo("b")], false)!;
+      const groupe = M.bandeAjustee([{ ...photo("a", 4 / 3), groupe: true }, photo("b")])!;
       expect(groupe.entieres[1]).toBeNull();
       expect(groupe.entieres[0]!.format).toBeCloseTo(4 / 3, 2);
       expect(groupe.entieres[0]!.format * groupe.entieres[0]!.hauteur).toBeGreaterThan(200);
-      expect(groupe.bandeMax).toBeLessThan(M.bandeAjustee([photo("a", 4 / 3), photo("b")], false)!.bandeMax);
+      expect(groupe.bandeMax).toBeLessThan(M.bandeAjustee([photo("a", 4 / 3), photo("b")])!.bandeMax);
 
       const jours = M.composerJours(
         [etape(`${paragrapheDe("le port", 3)} ${paragrapheDe("la plage", 2)}`, [photo("a"), photo("b", 1.5), photo("c"), photo("d")])],

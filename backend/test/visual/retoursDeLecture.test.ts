@@ -16,7 +16,7 @@ import { installOfflineRouting, renderTemplateToHtml, settle } from "../../src/s
 const require = createRequire(import.meta.url);
 const M = require("../../../MemoBook Generator/public/mise-en-page.js") as {
   paragraphesEnHtml: (p: string[]) => string;
-  bandeAjustee: (p: unknown[], encart: boolean) => { poids: number[]; bandeMax: number; entieres: ({ format: number; hauteur: number } | null)[] } | null;
+  bandeAjustee: (p: unknown[]) => { poids: number[]; bandeMax: number; entieres: ({ format: number; hauteur: number } | null)[] } | null;
 };
 
 async function lancer(): Promise<Browser | null> {
@@ -102,7 +102,7 @@ describe.runIf(disponible)("les défauts relevés à la lecture", () => {
     const cas = [4 / 3, 0.75, 1.78].flatMap((f) => [4, 14].map((phrases) => ({ f, phrases })));
     await rendre(
       cas.map(({ f, phrases }) => {
-        const bande = M.bandeAjustee([{ format: f, groupe: true }, { format: 0.75 }], false)!;
+        const bande = M.bandeAjustee([{ format: f, groupe: true }, { format: 0.75 }])!;
         return {
           title: "Essai",
           body_html: `<p>${"On embarque à seize heures. ".repeat(phrases)}</p>`,
@@ -127,9 +127,10 @@ describe.runIf(disponible)("les défauts relevés à la lecture", () => {
       expect(Math.abs(m.l / m.h - cas[k]!.f) / cas[k]!.f, nom).toBeLessThan(0.02);
       // En grand : 107 × 76 pt, soit 8 100 pt², au jour 2 du carnet.
       expect(m.l * m.h, nom).toBeGreaterThan(2.5 * 8100);
-      // Sa voisine garde une largeur lisible, et ne la dépasse guère.
+      // Sa voisine garde une largeur lisible, et ne la dépasse guère : 15 %,
+      // ou les 138 pt de la bande la plus basse à côté d'un panorama.
       expect(m.vl, nom).toBeGreaterThan(75);
-      expect(m.vhaut / m.h, nom).toBeLessThan(1.2);
+      expect(m.vhaut / m.h, nom).toBeLessThan(1.25);
     });
   });
 });

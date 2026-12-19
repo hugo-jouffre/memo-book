@@ -1986,7 +1986,7 @@ li { margin: 0; }
    `carteContreLaPhoto.test.ts` le tient). Sa largeur suit celle de la photo
    (`--mb-band`). */
 .mb-day__floats .mb-card--contre {
-  width: calc(100% - 165pt * var(--mb-band, 1) + 4pt);
+  width: calc(100% - var(--mb-flottante, 165pt) * var(--mb-band, 1) + 4pt);
   min-width: 140pt;
   max-width: 236pt;
   padding-right: 20pt;
@@ -2363,6 +2363,12 @@ li { margin: 0; }
   gap: 11pt;
 }
 
+/* Planche en rangées (19/12/2026) : chaque photo a sa case à sa forme, les
+   rangées se centrent dans la page. */
+.mb-photowall--rangs { justify-content: space-evenly; align-items: center; gap: 0; }
+.mb-photowall__rang { display: flex; flex: 0 0 auto; justify-content: center; align-items: center; gap: 13pt; }
+.mb-photowall__rang .mb-photo { flex: 0 0 auto; }
+
 /* Planche en deux colonnes décalées (maquette du 13/10/2026) : deux portraits
    à gauche, trois tirages plus petits à droite, qui commencent plus haut et
    finissent plus bas. Pas d'inclinaison : c'est le décalage des colonnes qui
@@ -2577,6 +2583,8 @@ li { margin: 0; }
   margin: 6pt 0 0 22pt;
   transform: rotate(3deg);
 }
+/* À la forme de la photo (`cadre`, 19/12/2026) : au milieu de la colonne. */
+.mb-chapter__aside > .mb-photo--chapitre.mb-photo--sur-mesure { align-self: center; margin-left: 0; }
 .mb-chapter__map { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; }
 .mb-chapter__map img { width: 100%; height: auto; max-height: 100%; object-fit: contain; }
 
@@ -2707,8 +2715,8 @@ li { margin: 0; }
   float: left;
   position: relative;
   z-index: 2;
-  width: 108pt;
-  height: 176pt;
+  width: 114pt;                /* 8 % de la page (19/12/2026) ; 108 avant */
+  height: 178pt;
   margin: 6pt 22pt 12pt 4pt;
   transform: rotate(-3deg);
 }

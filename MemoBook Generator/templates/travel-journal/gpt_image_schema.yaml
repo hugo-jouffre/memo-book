@@ -577,6 +577,15 @@ $defs:
           la première, en points, pour la chevaucher. Calculé par le composeur
           (`desalignerBandes`, `glissementDeBande`) pour couvrir 4 % de la photo de
           dessous ; celle de dessus porte `devant`.
+      rangees:
+        type: array
+        description: >
+          Une page de trois à cinq photos en rangées : les rangs des photos
+          (`photos[]`) de chaque rangée, de haut en bas. Chaque photo porte son
+          `cadre`. Calculé par le composeur (`plancheSurMesure`).
+        items:
+          type: array
+          items: { type: integer }
       layout_story_opener:
         type: boolean
         description: "Layout #5bis : pleine page d'ouverture de jour avec 1-3 photos (kicker + récit)."
@@ -674,6 +683,16 @@ $defs:
                   description: >
                     Dans une bande ajustée (`bande_max`) : la part de largeur de la
                     photo, son format borné à [0,5 ; 2]. Calculé par le composeur.
+                cadre:
+                  type: object
+                  required: [l, h]
+                  description: >
+                    La case de la photo, en points, à sa forme : seule à côté du récit ou
+                    de la carte, ou sur une page de trois à cinq photos (`rangees`).
+                    Calculée par le composeur (`cadreSurMesure`, `plancheSurMesure`).
+                  properties:
+                    l: { type: number }
+                    h: { type: number }
                 entiere:
                   type: object
                   required: [format, hauteur]
