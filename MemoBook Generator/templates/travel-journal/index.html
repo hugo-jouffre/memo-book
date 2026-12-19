@@ -83,6 +83,51 @@
               stroke-linecap="round" stroke-dasharray="9 13" />
       </symbol>
 
+      <!-- Gribouillis (Paul, 19/12/2026 — retour de Gaëlle : « mini gribouillis
+           à même le fond pour renforcer le côté papier ») : ce que fait un
+           stylo en marge d'un récit. Même encre que lui, jamais seuls : un
+           titre souligné, une flèche du récit vers sa photo, un paraphe au
+           bout de l'étape. Le composeur choisit lequel (`griffonner`). Le trait
+           sous le titre s'étire à la largeur des mots, sans s'épaissir
+           (`vector-effect`) ; les autres gardent leur format. -->
+      <symbol id="mb-g-titre-a" viewBox="0 0 100 10" preserveAspectRatio="none">
+        <path d="M0.8 4.6 C17 2.4 39 5.9 61 3.8 C77 2.3 89 4.1 99.2 2.2"
+              fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"
+              vector-effect="non-scaling-stroke" />
+      </symbol>
+      <symbol id="mb-g-titre-b" viewBox="0 0 100 10" preserveAspectRatio="none">
+        <path d="M0.6 3.2 C21 1.6 47 4.1 71 2.4 C84 1.5 93 2.3 98.8 1.4 C99.8 1.3 99.4 2.6 98 3.1 C76 5.6 47 5.4 17 8.2"
+              fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"
+              vector-effect="non-scaling-stroke" />
+      </symbol>
+      <symbol id="mb-g-titre-c" viewBox="0 0 100 10" preserveAspectRatio="none">
+        <path d="M0.6 5.6 C3 1.6 6 1.4 8.6 5 C11 8.6 14 8.4 16.6 4.8 C19 1.6 22 1.8 24.8 5.2 C27.4 8.4 30.4 8.2 33 4.8 C35.6 1.8 38.4 1.8 41.2 5 C43.8 8 46.8 8 49.6 4.8 C52.2 2 55 2 57.8 5 C60.4 7.8 63.4 7.8 66.2 4.8 C68.8 2.2 71.6 2.2 74.4 4.8 C77 7.4 80 7.4 82.8 4.8 C85.4 2.6 88.4 2.6 91 4.6 C93.6 6.4 96.4 6 99.2 4"
+              fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"
+              vector-effect="non-scaling-stroke" />
+      </symbol>
+      <symbol id="mb-g-photo-a" viewBox="0 0 34 24">
+        <path d="M2.4 2.2 C12.6 0.8 23.4 5 25.2 20.6 M19.4 15.4 C21.8 16.9 23.8 18.9 25.3 21.4 C26.4 18.6 28.2 16 30.6 14.2"
+              fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="mb-g-photo-b" viewBox="0 0 34 24">
+        <path d="M1.6 5.8 C7.4 1.4 17.2 0.6 18.2 6.2 C19 11.2 11.4 12.6 11.2 8.2 C11 3.6 24.6 2.8 25.8 20.4 M20 15.2 C22.4 16.6 24.4 18.6 25.9 21.2 C26.8 18.3 28.6 15.8 31 14"
+              fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="mb-g-fin-a" viewBox="0 0 65 14">
+        <path d="M7.0 12.2 C6.6 12.0 4.9 11.9 4.6 11.0 C4.2 10.2 4.5 8.4 5.0 7.2 C5.5 6.0 6.5 4.9 7.6 4.1 C8.7 3.2 10.4 2.1 11.8 2.1 C13.2 2.0 15.2 2.9 16.3 3.8 C17.3 4.6 17.8 6.1 18.2 7.2 C18.5 8.3 18.7 9.6 18.5 10.5 C18.2 11.3 17.2 12.2 16.6 12.1 C16.0 12.1 15.2 11.0 15.0 10.2 C14.7 9.4 14.8 8.2 15.1 7.2 C15.5 6.2 16.0 4.6 17.1 3.9 C18.1 3.2 20.1 2.7 21.4 2.8 C22.7 2.9 24.1 3.8 25.1 4.5 C26.2 5.3 27.3 6.2 27.8 7.2 C28.3 8.2 28.2 9.7 28.0 10.3 C27.7 11.0 26.7 11.1 26.2 11.0 C25.7 10.9 25.2 10.4 24.9 9.8 C24.7 9.2 24.2 8.1 24.6 7.2 C25.0 6.3 26.1 5.0 27.2 4.4 C28.2 3.9 29.7 3.8 31.0 3.8 C32.3 3.8 33.7 4.0 34.7 4.5 C35.8 5.1 36.8 6.4 37.2 7.2 C37.5 8.0 37.1 9.0 36.8 9.6 C36.6 10.1 36.2 10.4 35.8 10.5 C35.4 10.5 34.6 10.4 34.5 9.9 C34.3 9.3 34.5 8.0 34.9 7.2 C35.4 6.4 36.5 5.6 37.4 5.1 C38.3 4.5 39.5 3.9 40.6 3.8 C41.7 3.8 43.3 4.2 44.1 4.8 C45.0 5.3 45.4 6.5 45.8 7.2 C46.1 7.9 46.2 8.7 46.1 9.3 C46.1 9.8 45.7 10.5 45.4 10.5 C45.1 10.5 44.6 9.8 44.6 9.3 C44.6 8.7 44.9 7.9 45.3 7.2 C45.7 6.5 46.2 5.6 47.0 5.1 C47.8 4.6 48.7 4.0 50.2 4.2 C51.7 4.4 54.2 5.9 56.2 6.4 C58.2 6.9 61.2 7.2 62.2 7.4"
+              fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="mb-g-fin-b" viewBox="0 0 38 14">
+        <path d="M3.4 12.8 C4.6 8.9 6 5 7.6 1.2 C8.7 5 10 8.9 11.9 12.6 C8.6 10.4 5 8 1.4 5.8 C5.6 5.5 9.9 5.2 14.2 5.3 C10.4 7.6 6.8 10.1 3.2 13.1
+                 M21.6 11.6 C22.3 9.3 23.2 7 24.2 4.8 C24.9 7.1 25.8 9.4 27 11.5 C24.9 10.2 22.7 8.8 20.4 7.6 C23.1 7.3 25.7 7.2 28.4 7.3 C26 8.6 23.7 10.1 21.4 11.9
+                 M33.6 9.2 C34.6 9 35.6 8.9 36.6 9"
+              fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="mb-g-fin-c" viewBox="0 0 38 14">
+        <path d="M7.7 6.6 C7.7 6.5 7.5 6.1 7.6 5.9 C7.7 5.6 8.0 5.3 8.4 5.2 C8.8 5.1 9.4 5.1 9.7 5.3 C10.1 5.6 10.6 6.1 10.7 6.6 C10.8 7.1 10.7 7.9 10.3 8.4 C9.9 8.9 9.1 9.4 8.4 9.5 C7.7 9.6 6.6 9.4 5.9 8.9 C5.3 8.4 4.6 7.5 4.5 6.6 C4.4 5.7 4.7 4.5 5.4 3.7 C6.0 3.0 7.3 2.3 8.4 2.2 C9.5 2.1 11.1 2.5 12.0 3.2 C12.9 3.9 13.8 5.4 13.9 6.6 C14.0 7.8 13.5 9.5 12.6 10.5 C11.7 11.5 7.6 12.2 8.4 12.5 C9.2 12.8 14.8 12.6 17.6 12.2 C20.4 11.8 22.8 10.4 25.0 10.4 C27.2 10.4 29.0 11.8 31.0 11.9 C33.0 12.0 36.0 11.0 37.0 10.8"
+              fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+
       <!-- Cadre des photos : un contour noir tracé à la main, qui flotte autour
            du tirage, légèrement tourné par rapport à lui — pas de passe-partout
            blanc (Hugo, 13/10/2026). Trois tracés, pour qu'aucune page ne
@@ -191,6 +236,13 @@
   {# Le tracé pointillé, dessiné derrière les photos d'une bande. `slot` vient
      de la page : 0 à 3 choisit une variante, 4 n'en met pas. #}
   {% macro mb_trace(trace) %}{% if trace in ['a', 'b', 'c'] %}<div class="mb-path mb-path--{{ trace }}" aria-hidden="true"><svg viewBox="0 0 500 60" preserveAspectRatio="none"><use href="#mb-path-{{ {'a': 1, 'b': 2, 'c': 3}[trace] }}" /></svg></div>{% endif %}{% endmacro %}
+
+  {# Le gribouillis de la page (`day.gribouillis`, posé par le composeur) à
+     l'endroit `ou` : « titre », « photo » (la flèche, dans la bande) ou
+     « fin » (sous la dernière ligne du récit). #}
+  {% macro mb_gribouillis(day, ou) %}{% if day.gribouillis and day.gribouillis.ou == ou %}{% set d = day.gribouillis.dessin | default('a') %}<svg class="mb-gribouillis mb-gribouillis--{{ ou }}{% if day.gribouillis.cote == 'droite' %} mb-gribouillis--droite{% endif %}" viewBox="{% if ou == 'titre' %}0 0 100 10{% elif ou == 'photo' %}0 0 34 24{% elif d == 'a' %}0 0 65 14{% else %}0 0 38 14{% endif %}"{% if ou == 'titre' %} preserveAspectRatio="none"{% endif %} aria-hidden="true"><use href="#mb-g-{{ ou }}-{{ d }}" /></svg>{% endif %}{% endmacro %}
+  {# Le titre manuscrit d'une étape, souligné au stylo quand le composeur le dit. #}
+  {% macro mb_titre(day) %}{% if day.title %}<span class="mb-note__title{% if day.gribouillis and day.gribouillis.ou == 'titre' %} mb-note__title--souligne{% endif %}">{{ day.title }}{{ mb_gribouillis(day, 'titre') }}</span>{% endif %}{% endmacro %}
 
   {# Les stickers de la bibliothèque posés sur la page. `largeur` (pt) vient du
      composeur, qui ne dépasse jamais la définition du dessin ; sans elle, la
@@ -749,8 +801,9 @@
           <div class="mb-chapter">
             <div class="mb-chapter__side">
               <div class="mb-note mb-note--ink-title"><div class="mb-note__texte">{{ mb_rules(40) }}
-                {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{% endif %}
+                {{ mb_titre(day) }}
                 {{ day.body_html | safe }}
+                {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
               </div></div>
               {% if a_encart %}{{ mb_encart(day, 'mb-card--left', 'scotch') }}{% endif %}
             </div>
@@ -771,7 +824,7 @@
             {% endif %}
           </div>
           {% if day.photos and day.photos | length >= 2 %}
-            <div class="mb-gallery{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}
+            <div class="mb-gallery{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}{{ mb_gribouillis(day, 'photo') }}
               {{ mb_photo(day.photos[0], 'tilt-left') }}
               {{ mb_photo(day.photos[1], 'tilt-right') }}
             </div>
@@ -782,8 +835,9 @@
             {{ mb_photo(day.photos[0], 'tilt-slight mb-hero') }}
           {% endif %}
           <div class="mb-note"><div class="mb-note__texte">{{ mb_rules(40) }}
-            {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{% endif %}
+            {{ mb_titre(day) }}
             {{ day.body_html | safe }}
+            {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
           </div></div>
 
         {% elif day.layout_split_left %}
@@ -793,13 +847,14 @@
             {% endif %}
             <div class="mb-split__main">
               <div class="mb-note"><div class="mb-note__texte">{{ mb_rules(40) }}
-                {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{{ mb_stickers(day, 'note') }}{% endif %}
+                {{ mb_titre(day) }}{% if day.title %}{{ mb_stickers(day, 'note') }}{% endif %}
                 {{ day.body_html | safe }}
+                {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
               </div></div>
             </div>
           </div>
           {% if day.photos and day.photos | length >= 2 %}
-            <div class="mb-gallery{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}
+            <div class="mb-gallery{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}{{ mb_gribouillis(day, 'photo') }}
               {{ mb_photo(day.photos[0], 'tilt-left') }}
               {{ mb_photo(day.photos[1], 'tilt-right') }}
             </div>
@@ -812,12 +867,13 @@
              cale, un flottant sans largeur, la fait commencer plus bas. Le
              fun fact, s'il y en a un, est un post-it posé en bas à gauche. #}
           <div class="mb-note mb-note--contourne"><div class="mb-note__texte">{{ mb_rules(40) }}
-            {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{{ mb_stickers(day, 'note') }}{% endif %}
+            {{ mb_titre(day) }}{% if day.title %}{{ mb_stickers(day, 'note') }}{% endif %}
             {% if day.photos and day.photos | length >= 1 %}
               <span class="mb-contourne__cale" aria-hidden="true"></span>
               {{ mb_photo(day.photos[0], 'contourne') }}
             {% endif %}
             {{ day.body_html | safe }}
+            {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
           </div></div>
           {% if a_encart %}{{ mb_encart(day, 'mb-card--postit', 'scotch') }}{% endif %}
 
@@ -828,8 +884,9 @@
              du fun fact à gauche et la seconde photo à droite. #}
           <div class="mb-note mb-note--ink-title mb-note--entoure"><div class="mb-note__texte">{{ mb_rules(40) }}
             {% if day.photos and day.photos | length >= 1 %}{{ mb_photo(day.photos[0], 'entoure') }}{% endif %}
-            {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{% endif %}
+            {{ mb_titre(day) }}
             {{ day.body_html | safe }}
+            {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
           </div></div>
           <div class="mb-bas">{{ mb_trace(trace) }}
             {% if a_encart %}{{ mb_encart(day, 'mb-card--bas', 'scotch') }}{% endif %}
@@ -846,8 +903,9 @@
             {% if day.photos | length >= 2 %}{{ mb_photo(day.photos[1], 'tete-b') }}{% endif %}
           </div>
           <div class="mb-note"><div class="mb-note__texte">{{ mb_rules(40) }}
-            {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{% endif %}
+            {{ mb_titre(day) }}
             {{ day.body_html | safe }}
+            {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
           </div></div>
           {% if a_encart %}
             <div class="mb-bas mb-bas--encart-seul">{{ mb_trace(trace) }}{{ mb_encart(day, 'mb-card--bas', 'pince') }}</div>
@@ -861,6 +919,7 @@
              `body_html_apres`). #}
           <div class="mb-note"><div class="mb-note__texte">{{ mb_rules(40) }}
             {{ day.body_html | safe }}
+            {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
           </div></div>
           <div class="mb-milieu">{{ mb_trace(trace) }}
             {% if day.photos and day.photos | length >= 1 %}{{ mb_photo(day.photos[0], 'milieu') }}{% endif %}
@@ -869,6 +928,7 @@
           {% if day.body_html_apres %}
             <div class="mb-note"><div class="mb-note__texte">{{ mb_rules(40) }}
               {{ day.body_html_apres | safe }}
+              {{ mb_gribouillis(day, 'fin') }}
             </div></div>
           {% endif %}
 
@@ -883,8 +943,9 @@
           <div class="mb-trio {% if day.layout_trio_landscape %}mb-trio--landscape{% else %}mb-trio--portrait{% endif %} mb-trio--texte-{{ day.trio_cote | default('gauche') }}">
             <div class="mb-trio__haut">
               <div class="mb-note mb-trio__recit"><div class="mb-note__texte">{{ mb_rules(40) }}
-                {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{% endif %}
+                {{ mb_titre(day) }}
                 {{ day.body_html | safe }}
+                {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
               </div></div>
               {% if day.photos and day.photos | length >= 1 %}{{ mb_photo(day.photos[0], 'trio-haut') }}{% endif %}
             </div>
@@ -898,11 +959,12 @@
 
         {% elif day.layout_collage %}
           <div class="mb-note"><div class="mb-note__texte">{{ mb_rules(40) }}
-            {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{{ mb_stickers(day, 'note') }}{% endif %}
+            {{ mb_titre(day) }}{% if day.title %}{{ mb_stickers(day, 'note') }}{% endif %}
             {{ day.body_html | safe }}
+            {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
           </div></div>
           {% if day.photos and day.photos | length >= 2 %}
-            <div class="mb-gallery{% if cases >= 3 %} mb-gallery--three{% endif %}{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche and cases == 2 %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche and cases == 2 %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}
+            <div class="mb-gallery{% if cases >= 3 %} mb-gallery--three{% endif %}{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche and cases == 2 %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche and cases == 2 %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}{{ mb_gribouillis(day, 'photo') }}
               {{ mb_case(day, 0, 'tilt-left') }}
               {{ mb_case(day, 1, 'tilt-right') }}
               {% if cases >= 3 %}
@@ -918,8 +980,9 @@
              reste possible : elle n'est pas une photo, et c'est elle qui
              tient le bas de page. #}
           <div class="mb-note mb-note--ink-title"><div class="mb-note__texte">{{ mb_rules(48) }}
-            {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{{ mb_stickers(day, 'note') }}{% endif %}
+            {{ mb_titre(day) }}{% if day.title %}{{ mb_stickers(day, 'note') }}{% endif %}
             {{ day.body_html | safe }}
+            {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
           </div></div>
           {% if a_encart %}
             <div class="mb-day__floats mb-day__floats--sans-photo">{{ mb_trace(trace) }}{{ mb_encart(day, '', 'pince') }}</div>
@@ -928,8 +991,9 @@
         {% else %}
           {# story_opener / story_facts : récit puis carte info et photo flottantes #}
           <div class="mb-note mb-day__body mb-note--ink-title"><div class="mb-note__texte">{{ mb_rules(40) }}
-            {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{{ mb_stickers(day, 'note') }}{% endif %}
+            {{ mb_titre(day) }}{% if day.title %}{{ mb_stickers(day, 'note') }}{% endif %}
             {{ day.body_html | safe }}
+            {% if not day.body_html_apres %}{{ mb_gribouillis(day, 'fin') }}{% endif %}
           </div></div>
 
           {# Blocs à remplir : ils occupent le blanc restant au lieu de le

@@ -496,6 +496,49 @@ li { margin: 0; }
   top: calc((var(--mb-body-size) - var(--mb-note-title-size)) * 0.415);
 }
 
+/* --- Gribouillis -----------------------------------------------------------
+   Un trait de stylo, dans l'encre du récit (Paul, 19/12/2026). Chacun tient
+   dans un blanc que le gabarit garantit, et n'en prend aucun : tous sont hors
+   du flux.
+   - `titre` : la ligne vide sous le titre de l'étape ;
+   - `fin` : la ligne vide après le dernier paragraphe, sur la réglure courte
+     (`.mb-note__texte::after`) ;
+   - `photo` : la flèche, entre le récit et la première photo de la bande —
+     cette ligne vide et les 22 pt du haut de `.mb-gallery`. La photo de
+     gauche penche à gauche : à cet endroit, son bord descend. En miroir
+     (`--droite`), même chose sur la dernière photo, qui penche à droite. */
+.mb-gribouillis {
+  display: block;
+  overflow: visible;
+  color: var(--mb-ink);
+  pointer-events: none;
+}
+.mb-note__title--souligne { width: fit-content; max-width: 100%; }
+.mb-note__title > .mb-gribouillis--titre {
+  position: absolute;
+  left: 0;
+  top: calc(100% + var(--mb-line) * 0.14);
+  width: 100%;
+  height: calc(var(--mb-line) * 0.5);
+}
+/* `.mb-note__texte > *` remet ses enfants dans le flux : le paraphe en sort. */
+.mb-note__texte > .mb-gribouillis--fin:not(.mb-note__rules) {
+  position: absolute;
+  left: 2pt;
+  top: calc(100% + var(--mb-line) * 0.06);
+  height: calc(var(--mb-line) * 0.84);
+  width: auto;
+}
+.mb-gallery > .mb-gribouillis--photo {
+  position: absolute;
+  z-index: 2;
+  left: 34pt;
+  top: -12pt;
+  width: 34pt;
+  height: 24pt;
+}
+.mb-gallery > .mb-gribouillis--photo.mb-gribouillis--droite { left: auto; right: 34pt; transform: scaleX(-1); }
+
 .mb-note--ink-title .mb-note__title { color: var(--mb-ink); }
 .mb-note--black-title .mb-note__title { color: var(--mb-black); }
 
