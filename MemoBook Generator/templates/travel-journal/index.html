@@ -780,7 +780,7 @@
             {% endif %}
           </div>
           {% if day.photos and day.photos | length >= 2 %}
-            <div class="mb-gallery{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}
+            <div class="mb-gallery{% if day.photos_empilees %} mb-gallery--empilee{% endif %}{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}
               {{ mb_photo(day.photos[0], 'tilt-left') }}
               {{ mb_photo(day.photos[1], 'tilt-right') }}
             </div>
@@ -808,7 +808,7 @@
             </div>
           </div>
           {% if day.photos and day.photos | length >= 2 %}
-            <div class="mb-gallery{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}
+            <div class="mb-gallery{% if day.photos_empilees %} mb-gallery--empilee{% endif %}{% if day.bande_max %} mb-gallery--ajustee{% endif %}{% if day.bande_chevauche %} mb-gallery--chevauche{% endif %}"{% if day.bande_chevauche %} style="--mb-chevauche: {{ day.bande_chevauche }}pt"{% endif %}>{{ mb_trace(trace) }}{{ mb_stickers(day, 'bande') }}
               {{ mb_photo(day.photos[0], 'tilt-left') }}
               {{ mb_photo(day.photos[1], 'tilt-right') }}
             </div>
@@ -823,12 +823,16 @@
           <div class="mb-note mb-note--contourne"><div class="mb-note__texte">{{ mb_rules(40) }}
             {% if day.title %}<span class="mb-note__title">{{ day.title }}</span>{{ mb_stickers(day, 'note') }}{% endif %}
             {% if day.photos and day.photos | length >= 1 %}
-              <span class="mb-contourne__cale" aria-hidden="true"></span>
+              <span class="mb-contourne__cale" aria-hidden="true"{% if day.contourne_cale is number %} style="height: {{ day.contourne_cale }}pt"{% endif %}></span>
               {{ mb_photo(day.photos[0], 'contourne') }}
             {% endif %}
             {{ day.body_html | safe }}
           </div></div>
-          {% if a_encart %}{{ mb_encart(day, 'mb-card--postit', 'scotch') }}{% endif %}
+          {# La seconde photo, en bas à gauche, en diagonale de la première : le
+             bas de la page ne reste pas blanc (19/12/2026). #}
+          {% if day.photos and day.photos | length >= 2 %}
+            <div class="mb-bas mb-bas--seconde">{{ mb_photo(day.photos[1], 'bas') }}</div>
+          {% elif a_encart %}{{ mb_encart(day, 'mb-card--postit', 'scotch') }}{% endif %}
 
         {% elif day.layout_recit_deux_photos %}
           {# Ouverture d'étape à deux photos (maquette du 15/10/2026, « Trek
@@ -974,7 +978,7 @@
               </div>
             {% endif %}
           {% elif a_encart or (day.photos and day.photos | length >= 1) %}
-            <div class="mb-day__floats"{% if day.photos and day.photos | length >= 1 and day.photos[0].cadre %} style="--mb-flottante: {{ day.photos[0].cadre.l }}pt"{% endif %}>{{ mb_trace(trace) }}
+            <div class="mb-day__floats{% if day.photos and day.photos | length >= 1 and day.photos[0].cadre and day.photos[0].cadre.l >= 220 and not a_encart %} mb-day__floats--grande{% endif %}{% if day.flottante_empilee %} mb-day__floats--empilee{% endif %}"{% if day.photos and day.photos | length >= 1 and day.photos[0].cadre %} style="--mb-flottante: {{ day.photos[0].cadre.l }}pt; --mb-flottante-h: {{ day.photos[0].cadre.h }}pt"{% endif %}>{{ mb_trace(trace) }}
               {% if a_encart %}{{ mb_encart(day, ('mb-card--contre' if day.photos and day.photos | length >= 1 else ''), 'scotch') }}{% endif %}
               {% if day.photos and day.photos | length >= 1 %}
                 {{ mb_photo(day.photos[0], 'tilt-left') }}

@@ -494,6 +494,130 @@
   }
 
   /**
+   * Le récit posé ligne à ligne : où finit-il, en points depuis le haut de la
+   * colonne ? Une estimation au signe moyen de l'écriture (6,6 pt au corps de
+   * 12), à une ligne près. `contourne` (`{ haut, bas, largeur }`) : la photo
+   * qu'il longe, et la largeur qu'elle lui laisse à sa hauteur.
+   */
+  const LIGNE = 15.6;
+  /** Le blanc qu'une page de récit peut garder en bas, en points : 12 % de la feuille, le plus grand de la référence. */
+  const VIDE_TOLERE = 72;
+  function finDuRecit(texte, { titre = false, taille = "", contourne = null } = {}) {
+    const corps = CORPS_PT[taille] ?? 12;
+    const ligne = (LIGNE * corps) / 12;
+    const signe = (6.6 * corps) / 12;
+    let y = titre ? 2 * ligne : 0;
+    for (const p of texte) {
+      let reste = p.length;
+      while (reste > 0) {
+        const etroite = contourne && y + ligne > contourne.haut && y < contourne.bas;
+        // Le mot qui ne tient pas passe à la ligne : deux signes en moyenne.
+        reste -= Math.max(6, Math.floor((etroite ? contourne.largeur : LARGEUR_COLONNE) / signe) - 2);
+        y += ligne;
+      }
+      y += ligne;
+    }
+    return y;
+  }
+  const CORPS_PT = { serre: 11, ample: 13 };
+  /** La hauteur de la colonne d'une page, sous son bandeau quand elle en a un. */
+  const hauteurDeColonne = (sorte) => 535 - (sorte === "bandeau" ? 82 : 0);
+
+  /**
+   * **Le récit qui contourne une photo en a toujours une seconde** (Paul,
+   * 19/12/2026 : « trop de vide ici, dans ce cas de figure je veux toujours
+   * deux photos »). Seule, la photo contournée finissait aux deux tiers de la
+   * page et le bas restait blanc : 26 à 28 % de la feuille, sur les six pages
+   * du carnet de Gaëlle qui avaient ce gabarit.
+   *
+   * La première, en hauteur, en haut à droite ; la seconde en bas à gauche, en
+   * diagonale. Leur taille se cherche ensemble, d'après la longueur du récit :
+   * `{ cale, cadres }` — de combien la première descend sous le titre, et la case de
+   * chacune —, ou `null` quand le récit est trop long pour deux, ou que la
+   * première n'est pas une photo en hauteur.
+   */
+  function contourneADeux(texte, photos, { sorte = "suite", taille = "" } = {}) {
+    if (photos.length !== 2 || photos.some((p) => !p.format)) return null;
+    const colonne = hauteurDeColonne(sorte);
+    let choix = null;
+    for (const [a, b] of [[0, 1], [1, 0]]) {
+      const haute = photos[a];
+      if (haute.groupe || haute.format > 0.9) continue;
+      for (const l of [138, 150, 162]) {
+        for (const h of [220, 240, 260, 280]) {
+          if (rognage(haute.format, l / h) > MAX_ROGNAGE) continue;
+          for (const lignes of [2, 3]) {
+            const cale = lignes * LIGNE + (sorte === "bandeau" ? 2 * LIGNE : 0);
+            const bas = cale + h + 28;
+            const fin = finDuRecit(texte, { titre: sorte === "bandeau", taille, contourne: { haut: cale, bas, largeur: LARGEUR_COLONNE - l - 25 } });
+            const place = colonne - Math.max(fin, bas) - 26;
+            if (place < 100) continue;
+            const seconde = cadreDansBoites(photos[b], [[190, Math.min(place, 215)], [290, Math.min(place, 215)]]);
+            const A = (l * h) / SURFACE_PAGE;
+            const B = (seconde.l * seconde.h) / SURFACE_PAGE;
+            if (Math.min(A, B) < TAILLE_MIN || Math.max(A, B) / Math.min(A, B) > RAPPORT_MAX) continue;
+            const vide = (place - seconde.h) / 595;
+            const note = A + B - vide - rognage(haute.format, l / h) * 0.1;
+            if (!choix || note > choix.note) choix = { note, ordre: [a, b], cale: Math.round(lignes * LIGNE), cadres: [{ l, h }, { l: seconde.l, h: seconde.h }] };
+          }
+        }
+      }
+    }
+    return choix;
+  }
+
+  /** La place qu'un récit laisse sous lui, en points : la ligne vide, le fil et le coin que l'inclinaison lève déduits. */
+  const placeSousLeRecit = (texte, sorte, taille = "") => hauteurDeColonne(sorte) - finDuRecit(texte, { titre: sorte === "bandeau", taille }) - 64;
+
+  /**
+   * Deux photos l'une sous l'autre, décalées, au lieu d'une rangée : sous un
+   * récit court, deux vues en largeur côte à côte ne font que 122 pt de haut,
+   * et la moitié de la page reste blanche (Paul, 19/12/2026 : « trop de
+   * vide »). `{ cadres }`, ou `null` quand la rangée remplit aussi bien.
+   */
+  function pileDePhotos(texte, photos, sorte, taille, hauteurDeRangee) {
+    if (photos.length !== 2 || photos.some((p) => !p.format)) return null;
+    const place = placeSousLeRecit(texte, sorte, taille) + 10;
+    if (place - hauteurDeRangee < 80) return null;
+    const chacune = (place - 18) / 2;
+    if (chacune < 118) return null;
+    const cadres = photos.map((p) => cadreDansBoites(p, [[280, Math.min(chacune, 215)]]));
+    const aires = cadres.map(({ l, h }) => (l * h) / SURFACE_PAGE);
+    if (Math.min(...aires) < TAILLE_MIN || Math.max(...aires) / Math.min(...aires) > RAPPORT_MAX) return null;
+    return cadres.reduce((a, c) => a + c.h, 18) > hauteurDeRangee + 60 ? { cadres } : null;
+  }
+
+  /**
+   * La photo contournée, seule, quand le récit est trop long pour une seconde :
+   * plus large, plus haute ou plus bas dans la page, pour que le récit et elle
+   * finissent ensemble, en bas. `{ cale, cadre, vide }` — `vide`, ce qui reste
+   * blanc dessous, en points —, ou `null`.
+   */
+  function contourneSeule(texte, photo, { sorte = "suite", taille = "", encart = null } = {}) {
+    if (!photo?.format || photo.groupe) return null;
+    const colonne = hauteurDeColonne(sorte);
+    // Le post-it tient le bas de la page : la photo garde la place qu'il lui
+    // laisse (`CAPACITE_PAGE.layout_recit_photo.postit`).
+    if (encart) return null;
+    let choix = null;
+    for (const l of [147, 160, 175, 190]) {
+      for (const h of [260, 290, 320, 350, 380]) {
+        if (rognage(photo.format, l / h) > MAX_ROGNAGE) continue;
+        for (const lignes of [2, 3, 4, 6, 8, 10]) {
+          const cale = lignes * LIGNE + (sorte === "bandeau" ? 2 * LIGNE : 0);
+          const bas = cale + h + 28;
+          const fin = finDuRecit(texte, { titre: sorte === "bandeau", taille, contourne: { haut: cale, bas, largeur: LARGEUR_COLONNE - l - 25 } });
+          if (Math.max(fin, bas) > colonne - 12) continue;
+          const vide = colonne - Math.max(fin, bas);
+          const note = -vide - Math.abs(fin - bas) * 0.35 - rognage(photo.format, l / h) * 60;
+          if (!choix || note > choix.note) choix = { note, cale: Math.round(lignes * LIGNE), cadre: { l, h }, vide: vide + Math.max(0, bas - fin) * 0.4 };
+        }
+      }
+    }
+    return choix;
+  }
+
+  /**
    * La hauteur qu'un récit laisse aux photos d'une bande, en points : la page
    * moins son bandeau, son titre, ses lignes et le haut de la bande. Une
    * estimation, à une ligne près : elle ne sert qu'à juger si les photos y
@@ -516,6 +640,7 @@
       return Boolean(cadre) && cadre.l * cadre.h < TAILLE_MIN * SURFACE_PAGE;
     }
     if (photos.length === 3 && trioDe(photos, texte, sorte)) return false;
+    if (photos.length === 2 && !chapitre && sorte === "suite" && contourneADeux(texte, photos, { sorte })) return false;
     const n = photos.length;
     return !rangeeSurMesure(photos, LARGEUR_COLONNE - ECART_BANDE * (n - 1) - JEU_BANDE, hauteurDeBande(texte, sorte, chapitre)).bonne;
   }
@@ -533,8 +658,21 @@
    */
   const BOITES_SUR_MESURE = {
     layout_chapter_map: () => [[136, 196], [168, 140]],
-    layout_story_facts: (encart) => [[165, 162], [130, 172], [encart ? 190 : 230, 162]],
-    layout_story_opener: (encart) => [[165, 162], [130, 172], [encart ? 190 : 230, 162]],
+    layout_story_facts: (encart, place) => boitesFlottantes(encart, place),
+    // La photo au-dessus, le post-it dessous : 115 pt pour lui.
+    flottante_empilee: (encart, place) => [[300, Math.min(place - 115, 270)]],
+    layout_story_opener: (encart, place) => boitesFlottantes(encart, place),
+    // Entre les deux moitiés du récit, à côté du post-it.
+    layout_recit_encart_milieu: (encart, place = 180) => [[134, 180], [178, Math.max(180, Math.min(place, 250))]],
+  };
+  /**
+   * La zone sous le récit : la photo y grandit jusqu'à la remplir (`place`, en
+   * points), au lieu de rester à 162 pt de haut au milieu d'un blanc. À côté
+   * d'un post-it, elle lui laisse sa largeur.
+   */
+  const boitesFlottantes = (encart, place = 172) => {
+    const h = Math.max(172, Math.min(place, encart ? 250 : 330));
+    return [[165, 162], [130, 172], [encart ? 190 : 230, 162], [encart ? 190 : 300, h]];
   };
 
   /**
@@ -543,9 +681,12 @@
    * autres perdent un tiers au plus (`MAX_ROGNAGE`), et ce qu'on rogne compte
    * contre la boîte.
    */
-  function cadreSurMesure(layout, photo, encart = false) {
-    const boites = BOITES_SUR_MESURE[layout]?.(encart);
-    if (!boites || !photo?.format) return null;
+  function cadreSurMesure(layout, photo, encart = false, place = undefined) {
+    const boites = BOITES_SUR_MESURE[layout]?.(encart, place);
+    return boites && photo?.format ? cadreDansBoites(photo, boites) : null;
+  }
+
+  function cadreDansBoites(photo, boites) {
     const f = photo.format;
     const essais = boites.map(([L, H]) => {
       const c = photo.groupe ? f : Math.min(f / (1 - MAX_ROGNAGE), Math.max(f * (1 - MAX_ROGNAGE), L / H));
@@ -561,9 +702,9 @@
   const photosEnRangees = (photos, { cadres }) =>
     photos.map((p, i) => ({ url: p.src, cadre: cadres[i], ...(p.format < cadres[i].l / cadres[i].h ? { focus: "50% 30%" } : {}) }));
 
-  function placerPhotos(layout, photos, imposes = null, encart = false) {
+  function placerPhotos(layout, photos, imposes = null, { encart = false, place = undefined } = {}) {
     if (!imposes && photos.length === 1) {
-      const cadre = cadreSurMesure(layout, photos[0], encart);
+      const cadre = cadreSurMesure(layout, photos[0], encart, place);
       if (cadre) return [{ url: photos[0].src, cadre, ...(photos[0].format < cadre.l / cadre.h ? { focus: "50% 30%" } : {}) }];
     }
     const formats = imposes || FORMATS_EMPLACEMENTS[layout]?.[photos.length];
@@ -594,7 +735,27 @@
    * emplacements, en sautant celui du fun fact.
    */
   function photosRendues(plan, gabarit) {
-    if (!plan.caseEncart) return placerPhotos(gabarit, plan.photos, null, Boolean(plan.encart));
+    if (gabarit === "layout_recit_photo" && plan.photos.length === 2) {
+      const deux = contourneADeux(plan.texte, plan.photos, plan);
+      if (deux) {
+        return deux.ordre.map((k, i) => {
+          const cadre = deux.cadres[i];
+          const p = plan.photos[k];
+          return { url: p.src, cadre, ...(p.format < cadre.l / cadre.h ? { focus: "50% 30%" } : {}) };
+        });
+      }
+    }
+    if (gabarit === "layout_recit_photo" && plan.photos.length === 1) {
+      const seule = contourneSeule(plan.texte, plan.photos[0], plan);
+      if (seule) return [{ url: plan.photos[0].src, cadre: seule.cadre, focus: "50% 30%" }];
+    }
+    if (!plan.caseEncart) {
+      // Ce que le récit laisse sous lui : la ligne vide, et 64 pt pour le fil
+      // et le coin que l'inclinaison lève.
+      const place = plan.genre === "recit" ? placeSousLeRecit(plan.texte, plan.sorte, plan.taille) : undefined;
+      if (flottanteEmpilee(plan)) return placerPhotos("flottante_empilee", plan.photos, null, { encart: true, place });
+      return placerPhotos(gabarit, plan.photos, null, { encart: Boolean(plan.encart), place });
+    }
     const { c, ordre, gabarit: avecCase } = plan.caseEncart;
     const formats = formatsAvecCase(avecCase, plan.photos.length).filter((_, i) => i !== c);
     return placerPhotos(avecCase, ordre.map((k) => plan.photos[k]), formats);
@@ -659,9 +820,11 @@
       if (recitPhotoAdmis(photo, texte, sorte)) return "layout_recit_photo";
       const heroLisible =
         !photo.format || rognage(photo.format, FORMATS_EMPLACEMENTS.layout_hero_top[1][0]) <= MAX_ROGNAGE;
-      return heroLisible && signes(texte) <= CAPACITE_PAGE.layout_hero_top[sorte] ? "layout_hero_top" : parDefaut;
+      return heroLisible && signes(texte) <= CAPACITE_PAGE.layout_hero_top[sorte] && heroRemplit(texte, sorte) ? "layout_hero_top" : parDefaut;
     }
-    if (nbPhotos === 2) return "layout_split_left";
+    // Deux photos sur une page de suite, dont une en hauteur : le récit la
+    // contourne, la seconde tient le bas (Paul, 19/12/2026).
+    if (nbPhotos === 2) return sorte === "suite" && contourneADeux(texte, photosDeLaPage, { sorte }) ? "layout_recit_photo" : "layout_split_left";
     return "layout_collage";
   }
 
@@ -733,6 +896,9 @@
     const cap = CAPACITE_PAGE.layout_recit_photo;
     return (
       rognage(photo.format, FORMATS_EMPLACEMENTS.layout_recit_photo[1][0]) <= MAX_ROGNAGE &&
+      // Seule, elle ne va qu'à un récit qui descend plus bas qu'elle : sinon le
+      // bas de la page reste blanc, et la photo grandit sous le récit.
+      (contourneSeule(texte, photo, { sorte })?.vide ?? Infinity) <= VIDE_TOLERE &&
       signes(texte) <= cap[sorte] &&
       texte.length <= PARAGRAPHES_PAR_PAGE[sorte]
     );
@@ -1502,6 +1668,14 @@
    */
   const COUT_BANDE_SERREE = 8;
 
+  /**
+   * Une page de suite à une seule photo, quand son récit en laisse tenir deux :
+   * elles vont là d'abord, avant la page de la carte, qui se remplit d'une
+   * seule, et avant les pages de photos (Paul, 19/12/2026).
+   */
+  const COUT_UNE_PHOTO = 7;
+  const RECIT_A_DEUX_PHOTOS = 780;
+
   /** Une photo qui quitte le passage qu'elle illustre, pour ne pas finir en timbre-poste. */
   const COUT_ECHANGE = 6;
   /**
@@ -1748,6 +1922,36 @@
           recit[0].push(recit[suivante].shift());
           variantes.push({ recit, fin: affectee.fin });
         }
+        // Deux photos du même endroit restent ensemble : on ne retire pas l'une
+        // d'une page où l'autre reste.
+        const attachee = (photo, liste) => Boolean(photo.scene) && liste.some((p) => p !== photo && p.scene && normaliser(p.scene) === normaliser(photo.scene));
+        // Une page de suite n'a qu'une photo quand celle d'avant, ou la page
+        // d'ouverture, en a deux : l'une d'elles la rejoint. C'est la page de
+        // suite qui en a besoin, la carte ou le bandeau remplit l'autre.
+        for (const v of [...variantes]) {
+          const recit = v.recit.map((l) => [...l]);
+          let bouge = false;
+          for (let i = 1; i < recit.length; i += 1) {
+            if (recit[i].length !== 1 || signes(d.pages[i]) > RECIT_A_DEUX_PHOTOS) continue;
+            for (const j of [0, ...recit.keys()].filter((x) => x !== i && recit[x].length >= 2 && (x === 0 || signes(d.pages[x]) > RECIT_A_DEUX_PHOTOS))) {
+              const sortie = [...recit[j].keys()].reverse().find((k) => {
+                const reste = recit[j].filter((_, x) => x !== k);
+                // D'une page à celle d'en face, les deux restent sous les yeux :
+                // une étape s'ouvre à gauche, ses pages vont par deux.
+                if (attachee(recit[j][k], reste) && Math.floor(i / 2) !== Math.floor(j / 2)) return false;
+                return (
+                  !photosTropPetites([...recit[i], recit[j][k]], d.pages[i], "suite") &&
+                  !photosTropPetites(reste, d.pages[j], j === 0 ? "bandeau" : "suite", j === 0 && Boolean(chapitre))
+                );
+              });
+              if (sortie === undefined) continue;
+              recit[i].push(...recit[j].splice(sortie, 1));
+              bouge = true;
+              break;
+            }
+          }
+          if (bouge) variantes.push({ recit, fin: v.fin });
+        }
         // La photo d'une page y serait trop petite : elle échange sa place avec
         // une autre de l'étape, la plus proche.
         const petiteA = (recit, i) => photosTropPetites(recit[i], d.pages[i], i === 0 ? "bandeau" : "suite", i === 0 && Boolean(chapitre));
@@ -1755,12 +1959,14 @@
           v.recit.forEach((l, i) => {
             if (!petiteA(v.recit, i)) return;
             for (const a of l.keys()) {
+              if (attachee(l[a], l)) continue;
               for (const [j, autres] of [...v.recit.entries(), [-1, v.fin]].sort((x, y) => Math.abs(x[0] - i) - Math.abs(y[0] - i))) {
                 if (j === i) continue;
                 for (const b of autres.keys()) {
                   const recit = v.recit.map((x) => [...x]);
                   const fin = [...v.fin];
                   const ou = j < 0 ? fin : recit[j];
+                  if (attachee(ou[b], ou)) continue;
                   [recit[i][a], ou[b]] = [ou[b], recit[i][a]];
                   if (petiteA(recit, i) || (j >= 0 && petiteA(recit, j) && !petiteA(v.recit, j))) continue;
                   variantes.push({ recit, fin, echange: true });
@@ -1795,6 +2001,7 @@
               sansPhoto * COUT_SANS_PHOTO +
               serrees * COUT_BANDE_SERREE +
               (r.echange ? COUT_ECHANGE : 0) +
+              r.recit.filter((l, i) => l.length === 1 && i > 0 && signes(d.pages[i]) <= RECIT_A_DEUX_PHOTOS).length * COUT_UNE_PHOTO +
               r.fin.length * COUT_PHOTO_EN_FIN +
               tailles.reduce((c, t) => c + (t === 1 ? 8 : t === 2 ? 4 : 0), 0) +
               (d.plus && T > 1 ? ETIRER : 0);
@@ -1939,7 +2146,7 @@
     const encart = plan.encart ? "+encart" : "";
     if (plan.layout === "layout_chapter_map") return `carte${encart}`;
     if (plan.layout === "layout_hero_top") return "hero";
-    if (plan.layout === "layout_recit_photo") return `recit+photo${encart}`;
+    if (plan.layout === "layout_recit_photo") return `recit+photo${plan.photos.length > 1 ? "s" : ""}${encart}`;
     if (plan.layout === "layout_trio_portrait" || plan.layout === "layout_trio_landscape") return plan.layout;
     if (plan.layout === "layout_recit_deux_photos") return `recit+deux-photos${encart}`;
     if (plan.layout === "layout_photos_en_tete") return `photos-en-tete${encart}`;
@@ -1950,12 +2157,31 @@
     return (n === 2 ? "bande2" : "bande3") + encart;
   }
 
+  /** La grande photo en tête et son récit descendent-ils assez bas ? Sinon, la photo va sous le récit, où elle grandit. */
+  const heroRemplit = (texte, sorte) => 286 + finDuRecit(texte, { titre: sorte === "bandeau" }) >= hauteurDeColonne(sorte) - VIDE_TOLERE;
+
+  /**
+   * Sous un récit très court, la photo et son post-it l'un sous l'autre : côte
+   * à côte, la photo ne fait que 190 pt de large, quelle que soit la place.
+   */
+  const flottanteEmpilee = (plan) =>
+    Boolean(plan.encart) &&
+    plan.genre === "recit" &&
+    plan.photos.length === 1 &&
+    Boolean(plan.photos[0].format) &&
+    ["layout_story_facts", "layout_story_opener"].includes(plan.layout) &&
+    placeSousLeRecit(plan.texte, plan.sorte, plan.taille) >= (plan.photos[0].format > 1 ? 275 : 330);
+
+  /** Les deux photos de la page tiendraient-elles côte à côte sans qu'une soit trop petite ? */
+  const rangeeLisible = (plan) =>
+    rangeeSurMesure(plan.photos, LARGEUR_COLONNE - ECART_BANDE - JEU_BANDE, hauteurDeBande(plan.texte, plan.sorte)).bonne;
+
   function heroAdmis(plan) {
     if (plan.photos.length !== 1) return false;
     const [photo] = plan.photos;
     const lisible =
       !photo.format || rognage(photo.format, FORMATS_EMPLACEMENTS.layout_hero_top[1][0]) <= MAX_ROGNAGE;
-    return lisible && signes(plan.texte) <= CAPACITE_PAGE.layout_hero_top[plan.sorte];
+    return lisible && signes(plan.texte) <= CAPACITE_PAGE.layout_hero_top[plan.sorte] && heroRemplit(plan.texte, plan.sorte);
   }
 
   function recalculer(plan) {
@@ -2019,14 +2245,21 @@
       //    des maquettes du 15/10/2026 : photo contournée à l'ouverture,
       //    photos en tête sur une page de suite.
       for (const p of [b, a]) {
-        const l = layoutADeuxPhotos(p);
-        if (!l || p.layout === l) continue;
+        if (p.photos.length !== 2 || p.layout === "layout_chapter_map") continue;
         const avant = p.layout;
-        p.layout = l;
-        if (composition(a) !== composition(b)) {
-          regle = true;
-          break;
+        const autres = [
+          layoutADeuxPhotos(p),
+          "layout_split_left",
+          contourneADeux(p.texte, p.photos, p) ? "layout_recit_photo" : null,
+        ].filter((l) => l && l !== avant && (l !== "layout_split_left" || rangeeLisible(p)));
+        for (const l of autres) {
+          p.layout = l;
+          if (composition(a) !== composition(b)) {
+            regle = true;
+            break;
+          }
         }
+        if (regle) break;
         p.layout = avant;
       }
       if (regle) continue;
@@ -2198,8 +2431,15 @@
     if (plan.quiz) return null;
     const n = signes(plan.texte);
     if (plan.layout === "layout_chapter_map") return plan.photos.length === 2 && n <= 110 ? "page" : null;
-    if (plan.layout === "layout_recit_photo") return n <= CAPACITE_PAGE.layout_recit_photo.postit[plan.sorte] ? "page" : null;
+    // À deux photos, la seconde tient le bas de la page, la place du post-it.
+    // À une, la page passe au gabarit où la photo et lui sont côte à côte, sous
+    // le récit (`placerEncarts`) : contourner une seule photo laissait un
+    // blanc à droite du post-it (Paul, 19/12/2026).
+    if (plan.layout === "layout_recit_photo") return plan.photos.length === 1 && n <= CAPACITE_PAGE.layout_recit_photo.postit[plan.sorte] ? "page" : null;
     if (plan.layout === "layout_trio_portrait" || plan.layout === "layout_trio_landscape") return null;
+    // Une vue en largeur que la grande photo en tête montre bien, et dont le
+    // récit remplit la page : le post-it la réduirait à 190 pt à côté de lui.
+    if (plan.layout === "layout_hero_top" && plan.photos[0]?.format > 1.05 && plan.sorte === "suite") return null;
     if (plan.photos.length <= 1) return "page";
     if (plan.photos.length === 2 && (n <= 230 || layoutAvecEncart(plan))) return "page";
     return caseLibre(plan) ? "case" : null;
@@ -2452,6 +2692,9 @@
     }
 
     for (const { plan } of hotes) {
+      if (plan.encart && plan.layout === "layout_recit_photo" && plan.photos.length === 1) {
+        plan.layout = layoutAvecEncart({ ...plan, layout: "layout_story_facts" }) || (plan.ouvreLeCarnet ? "layout_story_opener" : "layout_story_facts");
+      }
       if (plan.encart && !plan.caseEncart && plan.layout === "layout_hero_top") {
         plan.layout = plan.ouvreLeCarnet ? "layout_story_opener" : "layout_story_facts";
       }
@@ -2622,7 +2865,7 @@
     // Le récit qui contourne une photo : derrière son post-it, ou à sa place
     // quand le récit la laisse libre.
     if (plan.layout === "layout_recit_photo") {
-      return Boolean(plan.encart) || signes(plan.texte) <= CAPACITE_PAGE.layout_recit_photo.postit[plan.sorte];
+      return plan.photos.length === 2 || Boolean(plan.encart) || signes(plan.texte) <= CAPACITE_PAGE.layout_recit_photo.postit[plan.sorte];
     }
     return [
       "layout_split_left",
@@ -2703,7 +2946,10 @@
       // libre que sous un récit court.
       if (!plan.encart && (plan.photos.length === 1 || libre(CAPACITE_PAGE.defaut[plan.sorte]))) places.push({ place: "bottom-left", album: false });
     } else if (plan.layout === "layout_recit_photo") {
-      if (!plan.encart && n <= CAPACITE_PAGE.layout_recit_photo.postit[plan.sorte]) places.push({ place: "bottom-left", album: false });
+      // À deux photos, le coin en bas à droite, que la diagonale laisse.
+      if (plan.photos.length === 2) {
+        if ((contourneADeux(plan.texte, plan.photos, plan)?.cadres[1].l ?? 999) <= 200) places.push({ place: "bottom-right", album: false, max: 100, maxH: 110 });
+      } else if (!plan.encart && n <= CAPACITE_PAGE.layout_recit_photo.postit[plan.sorte]) places.push({ place: "bottom-left", album: false });
     } else if (plan.layout === "layout_recit_deux_photos") {
       // La place du post-it, à gauche de la photo du bas, quand il n'y en a pas.
       if (!plan.encart) places.push({ place: "bottom-left", album: false, max: 110, maxH: 120 });
@@ -3465,7 +3711,7 @@
     if (jour.layout_chapter_map) return n === 1 ? [place("chapitre")] : paire;
     if (jour.layout_split_left) return n >= 2 ? paire : null;
     if (jour.layout_collage) return n >= 2 ? bande() : null;
-    if (jour.layout_recit_photo) return [place("contourne", encart ? A_DROITE : 0)];
+    if (jour.layout_recit_photo) return n === 2 ? [place("contourne", A_DROITE), place("bas", A_GAUCHE)] : [place("contourne", encart ? A_DROITE : 0)];
     if (jour.layout_recit_deux_photos) {
       // Le post-it du bas penche à droite : la photo posée contre lui penche à
       // gauche, et celle du haut à l'opposé. Sans post-it, l'éventail.
@@ -3595,7 +3841,7 @@
    */
   function desalignerBandes(jours, graines = () => null, visages = () => null) {
     jours.forEach((jour, i) => {
-      if (!aUneBandeDeDeux(jour)) return;
+      if (!aUneBandeDeDeux(jour) || jour.photos_empilees) return;
       const [a, b] = jour.photos;
       if (typeof a !== "object" || typeof b !== "object") return;
       // Le couple, haché : le bit de parité d'une graine seule ne dit rien.
@@ -4259,8 +4505,13 @@
         };
       }
       // Une bande de photos ajustée au format de chacune (`bandeAjustee`).
-      const bande = BANDES_AJUSTABLES.includes(plan.layout) && casesDe(plan) >= 2 ? bandeAjustee(plan.photos, hauteurDeBande(plan.texte, plan.sorte, plan.layout === "layout_chapter_map")) : null;
-      const photos = bande
+      const ajustee = BANDES_AJUSTABLES.includes(plan.layout) && casesDe(plan) >= 2 ? bandeAjustee(plan.photos, hauteurDeBande(plan.texte, plan.sorte, plan.layout === "layout_chapter_map")) : null;
+      // Deux photos que la rangée laisserait basses : l'une sous l'autre.
+      const pile = ajustee && ["layout_split_left", "layout_collage"].includes(plan.layout) && !plan.encart ? pileDePhotos(plan.texte, plan.photos, plan.sorte, plan.taille, ajustee.bandeMax - HAUT_BANDE) : null;
+      const bande = pile ? null : ajustee;
+      const photos = pile
+        ? plan.photos.map((p, i) => ({ url: p.src, cadre: pile.cadres[i], ...(p.format < pile.cadres[i].l / pile.cadres[i].h ? { focus: "50% 30%" } : {}) }))
+        : bande
         ? plan.photos.map((p) => {
             const entiere = bande.entieres[plan.photos.indexOf(p)];
             return { url: p.src, poids: bande.poids[plan.photos.indexOf(p)], ...(entiere ? { entiere } : {}) };
@@ -4275,7 +4526,11 @@
         ...(apres.length ? { body_html_apres: paragraphesEnHtml(apres) } : {}),
         photos: habillerPhotos(plan, photos, rangPage),
         ...(bande ? { bande_max: bande.bandeMax } : {}),
+        ...(pile ? { photos_empilees: true } : {}),
+        ...(flottanteEmpilee(plan) ? { flottante_empilee: true } : {}),
         ...(trio ? { trio_cote: trios++ % 2 ? "droite" : "gauche" } : {}),
+        ...(plan.layout === "layout_recit_photo" && plan.photos.length === 2 ? { contourne_cale: contourneADeux(plan.texte, plan.photos, plan)?.cale } : {}),
+        ...(plan.layout === "layout_recit_photo" && plan.photos.length === 1 && contourneSeule(plan.texte, plan.photos[0], plan) ? { contourne_cale: contourneSeule(plan.texte, plan.photos[0], plan).cale } : {}),
         ...(plan.caseEncart ? { case_fun_fact: plan.caseEncart.c } : {}),
         fun_facts: plan.encart ? [typographie(plan.encart.texte)] : [],
         // Le titre du post-it varie d'un encart à l'autre ; plus de mention
@@ -4456,6 +4711,9 @@
     structurerEtape,
     placerPhotos,
     cadreSurMesure,
+    contourneADeux,
+    contourneSeule,
+    finDuRecit,
     rangeeSurMesure,
     plancheSurMesure,
     photosTropPetites,

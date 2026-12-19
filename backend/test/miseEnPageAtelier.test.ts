@@ -99,7 +99,9 @@ describe("mise en page de l'atelier", () => {
     };
     const jours = M.composerJours([etape(recit, photos, analyse)]);
     const pageDe = (id: string) => jours.findIndex((j) => j.photos.some((p) => url(p).includes(`/${id}.`)));
-    expect(pageDe("a")).toBe(pageDe("b"));
+    // Sur la même page, ou en face : une page de suite a toujours ses deux
+    // photos (Paul, 19/12/2026), quitte à en prendre une à sa voisine.
+    expect(Math.floor(pageDe("a") / 2)).toBe(Math.floor(pageDe("b") / 2));
   });
 
   it("ne perd aucun mot du récit", () => {
@@ -170,7 +172,9 @@ describe("mise en page de l'atelier", () => {
           ? "recit+deux-photos"
           : j["layout_photos_en_tete"]
             ? "photos-en-tete"
-            : j.photos.length === 0
+            : j["layout_recit_photo"]
+              ? "recit+photos"
+              : j.photos.length === 0
               ? "texte"
               : j.photos.length === 1
                 ? "texte+photo"
@@ -444,18 +448,14 @@ describe("mise en page de l'atelier", () => {
       expect(planches.map((j) => Boolean(j["planche_colonnes"]))).toEqual([true, false]);
     });
 
-    it("donne au contour d'une photo réduite la taille de l'image, pas de l'emplacement", () => {
-      // Une photo de groupe n'est jamais rognée : réduite, son tirage occupe
-      // une part de l'emplacement, à son format.
+    it("donne à une photo de groupe seule une case à son format : ni rognée, ni réduite", () => {
+      // Jusqu'au 19/12/2026, elle était réduite dans une case de forme fixe.
       const groupe = { ...photo("groupe", 1.5), groupe: true };
       const jours = M.composerJours([etape(paragrapheDe("le marché", 2), [groupe])]);
-      const reduite = jours.flatMap((j) => j.photos).find((p) => typeof p !== "string" && p["fit" as "url"] === "contain") as
-        | { tirage?: [number, number] }
-        | undefined;
-      expect(reduite?.tirage).toBeDefined();
-      const [l, h] = reduite!.tirage!;
-      expect(Math.max(l, h)).toBe(100);
-      expect(Math.min(l, h)).toBeLessThan(100);
+      const [seule] = jours.flatMap((j) => j.photos) as unknown as { cadre?: { l: number; h: number }; fit?: string }[];
+      expect(seule!.fit).toBeUndefined();
+      expect(seule!.cadre!.l / seule!.cadre!.h).toBeCloseTo(1.5, 1);
+      expect(seule!.cadre!.l).toBeGreaterThan(200);
     });
   });
 
@@ -799,12 +799,39 @@ describe("mise en page de l'atelier", () => {
   });
 
   describe("récit qui contourne une grande photo (maquette faite à la main)", () => {
-    it("fait contourner au récit une photo en hauteur, avec son étiquette de titre", () => {
+    /**
+     * « Trop de vide ici, dans ce cas de figure je veux toujours deux photos »
+     * (Paul, 19/12/2026, devant la page de Gibraltar du carnet de Gaëlle).
+     */
+    const suite = [paragrapheDe("Gibraltar", 4), paragrapheDe("le rocher", 4), paragrapheDe("les tunnels", 3)].join("\n\n");
+    it("a toujours deux photos quand le récit en contourne une et laisse la place", () => {
+      const ids = ["a", "b", "c", "d", "e"];
+      const analyse = { photos: ids.map((id, i) => ({ id, paragraphe: Math.min(2, i), legende: id === "c" ? "Vue des tunnels" : "" })) };
+      const jours = M.composerJours([etape(suite, ids.map((id) => photo(id)), analyse, "Gibraltar")], { pagesAvant: 1 });
+      // Les pages de suite : sous un bandeau, une seule photo remplit la page.
+      const pages = jours.filter((j) => j["layout_recit_photo"] && !j["day_intro"]);
+      expect(pages.length).toBeGreaterThan(0);
+      for (const page of pages) {
+        expect(page.photos).toHaveLength(2);
+        const [a, b] = page.photos as unknown as { cadre: { l: number; h: number }; angle: number }[];
+        // Chacune à sa taille, en diagonale, penchées en sens opposés.
+        for (const { cadre } of [a!, b!]) expect((cadre.l * cadre.h) / (419.5 * 595.3)).toBeGreaterThanOrEqual(0.08);
+        expect(a!.angle * b!.angle).toBeLessThan(0);
+        expect(page["contourne_cale"]).toBeGreaterThan(0);
+        // Le bas est pris par la seconde photo : pas de post-it par-dessus.
+        expect(page["fun_facts"]).toEqual([]);
+      }
+    });
+
+    it("ne contourne pas une photo seule quand le bas de la page resterait blanc : elle grandit sous le récit", () => {
       const analyse = { photos: [{ id: "riz", paragraphe: 0, scene: "rizières en terrasses", legende: "Rizières de Banaue" }] };
       const jours = M.composerJours([etape(paragrapheDe("les rizières", 4), [photo("riz", 0.75)], analyse, "Banaue")]);
-      const page = jours.find((j) => j["layout_recit_photo"])!;
-      expect(page).toBeTruthy();
+      expect(jours.some((j) => j["layout_recit_photo"])).toBe(false);
+      const page = jours.find((j) => j.photos.length)!;
       expect(page.photos[0]).toMatchObject({ label: "Rizières de Banaue" });
+      const { l, h } = (page.photos[0] as unknown as { cadre: { l: number; h: number } }).cadre;
+      // 165 × 162 pt avant, au milieu d'un blanc.
+      expect(l * h).toBeGreaterThan(1.5 * 165 * 162);
     });
 
     it("garde la grande photo en tête pour une photo en largeur", () => {
@@ -812,14 +839,15 @@ describe("mise en page de l'atelier", () => {
       expect(jours.some((j) => j["layout_recit_photo"])).toBe(false);
     });
 
-    it("pose le fun fact en post-it à côté de la photo quand le récit laisse la place", () => {
+    it("pose le fun fact à côté de la photo, sous le récit, plutôt que sous une photo contournée", () => {
       const analyse = {
         photos: [{ id: "riz", paragraphe: 0, scene: "rizières" }],
         funFact: { texte: "Les rizières de Banaue ont deux mille ans.", titre: "Infos", registre: "histoire", paragraphe: 0, pertinence: 9 },
       };
       const jours = M.composerJours([etape(paragrapheDe("les rizières", 4), [photo("riz", 0.75)], analyse, "Banaue")], { funFacts: true });
       const page = jours.find((j) => (j["fun_facts"] as string[]).length)!;
-      expect(page["layout_recit_photo"]).toBe(true);
+      expect(page["layout_recit_photo"]).toBe(false);
+      expect(page.photos).toHaveLength(1);
       expect(page["fun_facts_title"]).toBe("Infos");
     });
   });
@@ -1592,11 +1620,11 @@ describe("mise en page de l'atelier", () => {
       expect(groupe.bandeMax).toBeLessThan(M.bandeAjustee([photo("a", 4 / 3), photo("b")])!.bandeMax);
 
       const jours = M.composerJours(
-        [etape(`${paragrapheDe("le port", 3)} ${paragrapheDe("la plage", 2)}`, [photo("a"), photo("b", 1.5), photo("c"), photo("d")])],
+        [etape([4, 4, 4, 3].map((n) => paragrapheDe("le port", n)).join("\n\n"), [photo("a", 1), photo("b", 1.5), photo("c", 1), photo("d", 1)])],
         { pagesAvant: 1 },
       );
-      const page = jours.find((j) => j["layout_split_left"] || j["layout_collage"])!;
-      expect(page["bande_max"]).toBeGreaterThan(0);
+      const page = jours.find((j) => j["bande_max"])!;
+      expect(page, "une page garde sa rangée de photos").toBeDefined();
       const poids = page.photos.map((p) => (p as { poids?: number }).poids);
       expect(poids.every((x) => x !== undefined && x >= 0.5 && x <= 2)).toBe(true);
     });
@@ -1873,15 +1901,15 @@ describe("l'inclinaison des photos", () => {
   });
 
   it("garde la photo à contre-pente du post-it posé contre elle", () => {
-    // Le post-it flottant penche à droite (+6,5°), celui du récit contourné à
-    // gauche (−5°), celui du bas de l'ouverture à deux photos à droite (+5°).
+    // Le post-it flottant penche à droite (+6,5°), celui du bas de l'ouverture à
+    // deux photos à droite (+5°). Le récit contourné n'a plus de post-it : il a
+    // une seconde photo (19/12/2026).
     const avecEncart = (j: Jour) => ((j["fun_facts"] as string[]) || []).length > 0 && j["case_fun_fact"] === undefined;
     const flottantes = jours.filter((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && avecEncart(j) && photosDe(j).length === 1);
-    const contournees = jours.filter((j) => j["layout_recit_photo"] && avecEncart(j));
+    expect(jours.some((j) => j["layout_recit_photo"] && avecEncart(j))).toBe(false);
     const ouvertures = jours.filter((j) => j["layout_recit_deux_photos"] && avecEncart(j));
-    expect(flottantes.length * contournees.length * ouvertures.length).toBeGreaterThan(0);
+    expect(flottantes.length * ouvertures.length).toBeGreaterThan(0);
     for (const j of flottantes) expect(photosDe(j)[0]?.angle).toBeLessThan(0);
-    for (const j of contournees) expect(photosDe(j)[0]?.angle).toBeGreaterThan(0);
     for (const j of ouvertures) expect(photosDe(j)[1]?.angle).toBeLessThan(0);
   });
 
@@ -2132,7 +2160,7 @@ describe("le fil pointillé", () => {
     if (j["layout_chapter_map"]) return photosDe(j) >= 2;
     if (j["layout_story_opener"] || j["layout_story_facts"]) return j["quiz"] ? false : photosDe(j) >= 1 || encart(j) ? true : null;
     if (j["layout_story_full"]) return encart(j) ? true : null;
-    if (j["layout_recit_photo"]) return encart(j) ? true : null;
+    if (j["layout_recit_photo"]) return photosDe(j) === 2 || encart(j) ? true : null;
     if (j["layout_hero_top"]) return null;
     return Boolean(
       j["layout_split_left"] || j["layout_collage"] || j["layout_trio_portrait"] || j["layout_trio_landscape"] || j["layout_recit_deux_photos"] || j["layout_recit_encart_milieu"] || j["layout_photos_en_tete"],

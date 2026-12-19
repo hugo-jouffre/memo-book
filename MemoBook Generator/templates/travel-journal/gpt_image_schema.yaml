@@ -577,6 +577,18 @@ $defs:
           la première, en points, pour la chevaucher. Calculé par le composeur
           (`desalignerBandes`, `glissementDeBande`) pour couvrir 4 % de la photo de
           dessous ; celle de dessus porte `devant`.
+      contourne_cale:
+        type: number
+        description: >
+          Sur `layout_recit_photo` : de combien la photo contournée descend sous le
+          haut du récit, en points. Calculé par le composeur (`contourneADeux`,
+          `contourneSeule`).
+      photos_empilees:
+        type: boolean
+        description: Deux photos l'une sous l'autre, décalées, au lieu d'une rangée basse (`pileDePhotos`).
+      flottante_empilee:
+        type: boolean
+        description: Sous un récit très court, la photo et le post-it l'un sous l'autre.
       rangees:
         type: array
         description: >

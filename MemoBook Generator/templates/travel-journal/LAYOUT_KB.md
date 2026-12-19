@@ -1642,6 +1642,33 @@ une photo sous 8 %, il en reste 2 (7,1 %). Sur la V7 de Gaëlle : 8 pages sur 46
 avant, aucune après, à nombre de pages égal ; la plus petite photo passe de 3,3
 à 8,1 %. `visual/taillesDesPhotos.test.ts` le tient.
 
+### Pas de grand blanc sous le récit
+
+Paul, 19/12/2026, devant un récit qui contourne une photo, un tiers de page
+blanc dessous : « trop de vide ici, dans ce cas de figure je veux toujours deux
+photos ». Repère : le plus grand blanc du carnet de Maÿlis fait 12 % de la page.
+
+- **Un récit qui contourne une photo en a deux** (`contourneADeux`) : la première
+  en hauteur, en haut à droite ; la seconde en bas à gauche, en diagonale. Leurs
+  tailles se cherchent ensemble, d'après la longueur du récit. La seconde prend
+  la place du post-it, qui va ailleurs.
+- **Le composeur va la chercher** : sur la page d'ouverture d'abord, que la carte
+  ou le bandeau remplit avec une seule photo. Deux photos du même endroit ne se
+  séparent alors que d'une page à celle d'en face.
+- **Trop de texte pour deux** : la photo contournée s'agrandit et descend pour
+  finir avec le récit (`contourneSeule`). Sinon, elle n'est pas contournée.
+- **Plus assez de photos dans l'étape** : la photo seule grandit sous le récit
+  jusqu'à remplir la page (`boitesFlottantes`), 165 × 162 pt au plus avant.
+- **Deux vues en largeur sous un récit court** s'empilent, décalées, au lieu
+  d'une rangée de 122 pt de haut (`pileDePhotos`).
+- **La grande photo en tête** ne sert que si son récit descend assez bas.
+
+Une page sans photo peut rester creuse : il n'y a rien à y mettre. Mesuré : sur le
+carnet de Gaëlle, 7 pages de récit sur 29 avaient plus de 15 % de blanc, aucune
+après (la pire : 12 %), au même nombre de pages. Au hasard, 211 sur 633 avant, 86
+sur 614 après, dont 50 sans photo.
+`visual/retoursDeLecture.test.ts` le tient.
+
 ### Rognage des photos
 
 Chaque emplacement a son format, et une photo qui n'a pas le même est rognée

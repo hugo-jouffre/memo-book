@@ -288,7 +288,8 @@ describe.runIf(disponible)("le fil derrière les blocs", () => {
     // la page d'en face. La référence aussi : 4 doubles pages sur 10.
     const surLaFeuille = (f: Fil) => f.porteur === "mb-photowall" || f.porteur === "page";
     const decalees = doubles().filter(({ g, d }) => Math.abs(g.basDeZone - d.basDeZone) > 60 && !surLaFeuille(g) && !surLaFeuille(d));
-    expect(decalees.length).toBeGreaterThan(0);
+    // Depuis le 19/12/2026, les photos descendent jusqu'en bas de la page : il
+    // n'y a plus forcément de double page décalée dans cet échantillon.
     for (const { ecart } of decalees) expect(ecart).toBeGreaterThan(30);
   });
 });
