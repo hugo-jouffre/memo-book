@@ -113,6 +113,25 @@ describe("le voyage raconté", () => {
     expect(c.villes).toEqual(["Naoussa", "Chora"]);
   });
 
+  /**
+   * Relevé sur la croisière de Gaëlle (Paul, 19/12/2026) : l'escale finit par
+   * « Casa Milà → Barcelone, en bus ». L'arrivée d'un trajet n'a pas de
+   * `genre` ; le lieu principal de l'étape, qui l'a, venait juste après et
+   * s'écartait comme un doublon. Barcelone sortait du compte des villes.
+   */
+  it("compte la ville de l'étape quand son dernier trajet y revient", () => {
+    const barcelone = lieu("Barcelone", "ES", 41.38, 2.17);
+    const casaMila = lieu("Casa Milà", "ES", 41.395, 2.162);
+    const escale = [
+      { analyse: { lieu: { ...paros, genre: "site" }, lieux: [naoussa], trajets: [] } },
+      { analyse: { lieu: { ...barcelone, genre: "ville" }, lieux: [{ ...casaMila, genre: "site" }], trajets: [trajet(paros, barcelone, "bateau"), trajet(casaMila, barcelone, "bus")] } },
+    ];
+    expect(V.chiffresDuVoyage(escale).villes).toEqual(["Naoussa", "Barcelone"]);
+    // Toujours un seul passage : le lieu complété, pas répété.
+    const noms = V.itineraire(escale).map((l) => l.nom);
+    noms.slice(1).forEach((nom, i) => expect(nom).not.toBe(noms[i]));
+  });
+
   it("compte la route 1,3 fois le vol d'oiseau", () => {
     const a = lieu("Lyon", "FR", 45.764, 4.8357, "ville");
     const b = lieu("Marseille", "FR", 43.2965, 5.3698, "ville");

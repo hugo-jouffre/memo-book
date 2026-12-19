@@ -170,8 +170,14 @@
         const cle = normaliser(lieu.nom);
         // La maison n'est pas un lieu visité : le retour y mène, la carte s'arrête avant.
         if (maison && cle === maison) continue;
-        // Deux fois de suite le même lieu n'est pas un déplacement.
-        if (ordre.length && normaliser(ordre[ordre.length - 1].nom) === cle) continue;
+        // Deux fois de suite le même lieu n'est pas un déplacement. Mais la
+        // seconde mention dit parfois ce qu'il est : l'arrivée d'un trajet n'a
+        // pas de genre, le lieu de l'étape qui la suit en a un.
+        const dernier = ordre[ordre.length - 1];
+        if (dernier && normaliser(dernier.nom) === cle) {
+          dernier.genre ||= lieu.genre || null;
+          continue;
+        }
         // Le genre se garde d'une mention à l'autre : un lieu nommé deux fois
         // n'est pas toujours qualifié deux fois.
         const deja = ordre.find((l) => normaliser(l.nom) === cle);
