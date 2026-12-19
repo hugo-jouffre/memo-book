@@ -674,6 +674,16 @@ $defs:
                   description: >
                     Dans une bande ajustée (`bande_max`) : la part de largeur de la
                     photo, son format borné à [0,5 ; 2]. Calculé par le composeur.
+                entiere:
+                  type: object
+                  required: [format, hauteur]
+                  description: >
+                    Une photo de groupe dans une bande ajustée : imprimée entière, à son
+                    `format` (largeur / hauteur), sur `hauteur` points au plus. Calculé
+                    par le composeur (`bandeAjustee`).
+                  properties:
+                    format: { type: number }
+                    hauteur: { type: number }
                 angle:
                   type: number
                   minimum: -8

@@ -116,7 +116,8 @@ describe("composition du carnet de l'app", () => {
       const days = composerCarnet(sansPhoto, { ratio: 50, funFacts: false, quiz: true, decorations: 2 });
       const hotes = days.filter((j) => j["quiz"]);
       expect(hotes).toHaveLength(1);
-      expect(hotes[0]!["quiz"]).toEqual(quiz);
+      // Ses espaces insécables à part, que le composeur pose (`typographie`).
+      expect(JSON.parse(JSON.stringify(hotes[0]!["quiz"]).replaceAll("\u00a0", " "))).toEqual(quiz);
       expect(hotes[0]!["photos"]).toEqual([]);
     });
 

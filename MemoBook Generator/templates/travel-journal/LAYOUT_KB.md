@@ -43,6 +43,12 @@ Base de connaissance de l'agent qui produit le JSON envoyé au moteur PDF.
   se cale sur le bord de la feuille, pas sur la marge : le post-it à
   `left: 2pt` touchait le massicot. Seuls les décors (tracé pointillé,
   stickers) débordent volontairement : ils ne portent rien qui se lise.
+- **Les espaces insécables** (Paul, 19/12/2026) : `typographie`
+  (`mise-en-page.js`) colle `: ; ! ? » % €` au mot qui précède, `«` au mot qui
+  suit, un nombre à son unité (« 1,7 m ») et les milliers entre eux, dans le
+  récit, les titres, les étiquettes, les fun facts et les quiz. Le récit arrive
+  avec des espaces ordinaires : trois lignes du carnet de Gaëlle (V7)
+  commençaient par « : ». Toujours U+00A0, que toutes les polices dessinent.
 - **Entre une photo et le texte, 3 pt au moins de blanc**, contour dessiné et
   inclinaison compris : les marges des photos inclinées comptent ce que leur
   coin et leur contour (3,5 pt, tourné de 2° de plus) font sortir de leur boîte
@@ -1080,6 +1086,17 @@ Mesuré sur des pages rendues (`visual/bandeDesalignee.test.ts`) : la photo de
 dessous est couverte de 3,1 à 4,6 % de 2° à 6°, et de 2,3 et 5,3 % sur les
 deux bandes du carnet de Gaëlle recomposé où une photo sur trois était
 supposée sans visage. Sur ce carnet, 6 bandes sur 13 se décalent.
+
+**La photo de groupe dans une bande** (Paul, 19/12/2026). Trois visages ou plus :
+elle ne se rogne pas. Une seule rendait toute la bande à ses cases égales, et
+une photo en largeur s'y réduisait à un timbre-poste : au jour 2 du carnet
+de Gaëlle (V7), quatre personnes sur 107 × 76 pt, à côté d'un verre de
+107 × 184. La bande s'ajuste maintenant avec elle (`bandeAjustee`, `entiere`) :
+elle prend la largeur de son format et s'imprime entière, ses voisines ne la
+dépassent que de 15 %. Sur cette page, 208 pt de large au lieu de 107. Deux
+conséquences : **le post-it n'entre pas dans une bande qui a une photo de
+groupe** — il va sur une autre page —, et **aucun sticker ne se pose sur son
+coin**, où il y a des visages.
 
 **Le contour** (13/10/2026, d'après le carnet de Maylis) : pas de passe-partout
 blanc, la photo remplit son emplacement ; un trait noir tracé à la main (trois

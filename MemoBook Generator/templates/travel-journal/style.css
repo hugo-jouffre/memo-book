@@ -2689,6 +2689,10 @@ li { margin: 0; }
   transform: rotate(-3deg);
 }
 .mb-card--case .mb-card__body p { font-size: 9pt; }
+/* Son titre tient sur une ligne (Paul, 19/12/2026 : « Le saviez- / vous ? ») :
+   dans une case de 103 pt, « Culture générale » et « Le saviez-vous ? » au
+   corps des grands post-it passaient à la ligne. */
+.mb-card--case .mb-card__title span { padding: 4pt 1pt; font-size: 9pt; white-space: nowrap; }
 
 /* --- Layouts du 15/10/2026 (maquettes « Philippines », Figma 3822) ---------
    Trois pages où le récit, les photos et le post-it du fun fact sont pensés

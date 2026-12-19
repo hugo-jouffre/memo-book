@@ -18,7 +18,11 @@ const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   cadreDuVoyage: (lieux: unknown[], pays: string, contours: unknown) => [number, number, number, number] | null;
   composition: (plan: unknown) => string;
   layoutAvecEncart: (plan: unknown) => string | null;
-  bandeAjustee: (photos: unknown[], avecEncart: boolean) => { poids: number[]; bandeMax: number } | null;
+  bandeAjustee: (
+    photos: unknown[],
+    avecEncart: boolean,
+  ) => { poids: number[]; bandeMax: number; entieres: ({ format: number; hauteur: number } | null)[] } | null;
+  typographie: (texte: string) => string;
   couperEnDeux: (texte: string[]) => [string[], string[]];
   inclinerPhotos: (jours: Jour[], pagesAvant: number, graines?: (photo: unknown) => number | null) => Jour[];
   angleSticker: (famille: string | undefined, fichier: string, place: string, tour?: number) => number | null;
@@ -37,6 +41,9 @@ const contours = JSON.parse(
 const phrase = (sujet: string) =>
   `Le matin nous sommes allés voir ${sujet} et nous y sommes restés longtemps, ravis de la journée. `;
 const paragrapheDe = (sujet: string, n = 3) => Array.from({ length: n }, () => phrase(sujet)).join("");
+
+/** Le payload compose ses espaces insécables (`typographie`) ; les données du test, non. */
+const sansInsecables = <T>(x: T): T => JSON.parse(JSON.stringify(x).replaceAll("\u00a0", " ")) as T;
 
 const photo = (id: string, format = 0.75) => ({ id, src: `https://exemple.test/${id}.jpg`, format, groupe: false });
 const url = (p: string | { url: string }) => (typeof p === "string" ? p : p.url);
@@ -1367,7 +1374,7 @@ describe("mise en page de l'atelier", () => {
       jours.reduce<number[]>((rangs, j) => [...rangs, (rangs.at(-1) ?? -1) + (j["day_intro"] ? 1 : 0)], []);
     const quizPoses = (jours: Jour[]) => {
       const rangs = etapeDe(jours);
-      return jours.flatMap((j, i) => (j["quiz"] ? [{ etape: rangs[i]!, page: i, quiz: j["quiz"] as Record<string, unknown> }] : []));
+      return jours.flatMap((j, i) => (j["quiz"] ? [{ etape: rangs[i]!, page: i, quiz: sansInsecables(j["quiz"]) as Record<string, unknown> }] : []));
     };
 
     it("n'en met aucun quand le réglage du carnet est coupé", () => {
@@ -1390,7 +1397,7 @@ describe("mise en page de l'atelier", () => {
     it("reprend tel quel le quiz déjà rédigé que l'app apporte", () => {
       const quiz = { question: "Qui a renversé le café ?", choices: ["Clara", "Hugo", "Le serveur"], answer: "Hugo" };
       const [premiere] = M.composerJours([{ ...etape(paragrapheDe("le port", 1), []), quiz }], { quiz: true });
-      expect(premiere!["quiz"]).toEqual(quiz);
+      expect(sansInsecables(premiere!["quiz"])).toEqual(quiz);
     });
 
     it("ne prend jamais la place d'une photo, d'un fun fact ni d'une carte", () => {
@@ -1589,8 +1596,13 @@ describe("mise en page de l'atelier", () => {
       // Elle ne grandit pas au point de rogner ses photos de plus d'un quart.
       expect(bande.bandeMax).toBeLessThanOrEqual(322);
       expect(bande.bandeMax).toBeGreaterThanOrEqual(160);
-      // Une photo de groupe ne se rogne pas : la bande garde ses emplacements.
-      expect(M.bandeAjustee([photo("a"), { ...photo("b"), groupe: true }], false)).toBeNull();
+      // Une photo de groupe s'y imprime entière : à la largeur de son poids, sa
+      // hauteur est celle où rien ne se rogne (Paul, 19/12/2026).
+      const groupe = M.bandeAjustee([{ ...photo("a", 4 / 3), groupe: true }, photo("b")], false)!;
+      expect(groupe.entieres[1]).toBeNull();
+      expect(groupe.entieres[0]!.format).toBeCloseTo(4 / 3, 2);
+      expect(groupe.entieres[0]!.format * groupe.entieres[0]!.hauteur).toBeGreaterThan(200);
+      expect(groupe.bandeMax).toBeLessThan(M.bandeAjustee([photo("a", 4 / 3), photo("b")], false)!.bandeMax);
 
       const jours = M.composerJours(
         [etape(`${paragrapheDe("le port", 3)} ${paragrapheDe("la plage", 2)}`, [photo("a"), photo("b", 1.5), photo("c"), photo("d")])],
@@ -1600,6 +1612,45 @@ describe("mise en page de l'atelier", () => {
       expect(page["bande_max"]).toBeGreaterThan(0);
       const poids = page.photos.map((p) => (p as { poids?: number }).poids);
       expect(poids.every((x) => x !== undefined && x >= 0.5 && x <= 2)).toBe(true);
+    });
+
+    /**
+     * Le jour 2 du carnet de Gaëlle (Paul, 19/12/2026) : quatre visages sur
+     * 107 × 76 pt, entre un verre de 107 × 184 et un post-it, un bateau
+     * possible sur leur coin.
+     */
+    it("ne met ni post-it ni sticker dans une bande qui a une photo de groupe à son bord", () => {
+      const recit = [3, 2, 3, 3].map((n) => paragrapheDe("le bateau", n)).join("\n\n");
+      const stickers = [{ fichier: "bateau.png", famille: "bateau", url: "https://exemple.test/bateau.png", mots: ["bateau"], largeur: 400, hauteur: 300, maxPt: 200 }];
+      // La page à deux photos dont l'une est « g », selon le nombre de ses visages.
+      const pageDe = (personnes: number) => {
+        const photos = [photo("g", 4 / 3), photo("v"), photo("w"), photo("x")];
+        const analyse = {
+          photos: photos.map((p) => ({ id: p.id, paragraphe: p.id < "w" ? 0 : 2, personnes: p.id === "g" ? personnes : 1 })),
+          funFacts: [0, 2].map((paragraphe) => ({ texte: `Le port compte ${paragraphe + 2} phares.`, registre: "record", paragraphe, pertinence: 9 })),
+        };
+        const jours = M.composerJours([etape(recit, photos, analyse)], { funFacts: true, stickers, decorations: 4, pagesAvant: 1 });
+        return jours.find((j) => j.photos.length >= 2 && j.photos.some((p) => url(p).includes("/g.jpg")) && (j["layout_split_left"] || j["layout_collage"]));
+      };
+      const avecGroupe = pageDe(4)!;
+      expect(avecGroupe, "la photo de groupe est dans une bande").toBeDefined();
+      expect(avecGroupe["case_fun_fact"]).toBeUndefined();
+      const k = avecGroupe.photos.findIndex((p) => url(p).includes("/g.jpg"));
+      expect((avecGroupe.photos[k] as { entiere?: unknown }).entiere).toBeDefined();
+      const coin = k === 0 ? "left" : "right";
+      expect(((avecGroupe["stickers"] as { place: string }[] | undefined) ?? []).filter((x) => x.place.startsWith("band-") && x.place.endsWith(coin))).toEqual([]);
+    });
+
+    it("colle la ponctuation double au mot qui la précède, partout où l'on lit", () => {
+      const n = "\u00a0";
+      expect(M.typographie("première partie à bord : sept à trois !")).toBe(`première partie à bord${n}: sept à trois${n}!`);
+      expect(M.typographie("au « marché », 1,7 m de vagues, 1 250 km")).toBe(`au «${n}marché${n}», 1,7${n}m de vagues, 1${n}250${n}km`);
+      // Rien d'autre ne bouge : ni les heures, ni un nombre devant un mot.
+      for (const intact of ["10:30, on part.", "3 marches", "pont 3, 12 jours", ""]) expect(M.typographie(intact)).toBe(intact);
+
+      const jours = M.composerJours([etape("On embarque : enfin ! Le « pont » est mouillé.", [])], { pagesAvant: 1 });
+      expect(String(jours[0]!["body_html"])).toContain(`embarque${n}: enfin${n}! Le «${n}pont${n}»`);
+      expect(JSON.stringify(jours)).not.toMatch(/ [:;!?»]|« /);
     });
 
     it("alterne le côté du récit d'un trio à l'autre", () => {

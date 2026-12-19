@@ -102,8 +102,27 @@
   const echapperHtml = (t) =>
     String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+  /**
+   * Les espaces qu'une ligne ne doit pas couper (Paul, 19/12/2026 : sur le
+   * carnet de Gaëlle, une ligne commençait par « : sept à trois pour moi »).
+   * Le récit arrive avec des espaces ordinaires — 41 devant une ponctuation
+   * double dans ce carnet, aucune insécable —, et le navigateur coupe où il
+   * veut : avant `: ; ! ? » % €`, après `«`, entre un nombre et son unité
+   * (« 1,7 m »), dans un millier (« 1 250 »).
+   *
+   * L'espace insécable ordinaire (U+00A0), pas la fine (U+202F) : toutes les
+   * polices du gabarit savent la dessiner. La longueur du texte ne change pas.
+   */
+  const INSECABLE = "\u00a0";
+  const typographie = (texte) =>
+    String(texte ?? "")
+      .replace(/[ \u202f\u00a0]+(?=[:;!?»%€])/g, INSECABLE)
+      .replace(/«[ \u202f\u00a0]+/g, `«${INSECABLE}`)
+      .replace(/(\d) (?=(?:mm|cm|km|m|kg|g|l|h|min|°C|°)(?![\p{L}\d]))/gu, `$1${INSECABLE}`)
+      .replace(/(\d) (?=\d{3}(?!\d))/g, `$1${INSECABLE}`);
+
   const paragraphesEnHtml = (paragraphes) =>
-    paragraphes.map((t) => `<p>${echapperHtml(t)}</p>`).join("");
+    paragraphes.map((t) => `<p>${echapperHtml(typographie(t))}</p>`).join("");
 
   /**
    * Combien de photos chaque gabarit **rend réellement**, d'après le catalogue de
@@ -486,6 +505,10 @@
    */
   const COIN_IMPOSE = { layout_recit_photo: "bottom-right", layout_recit_deux_photos: "top-left" };
 
+  /** Le quiz, ses textes composés comme le récit. */
+  const quizTypographie = (quiz) =>
+    Object.fromEntries(Object.entries(quiz).map(([k, v]) => [k, typeof v === "string" ? typographie(v) : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? typographie(x) : x)) : v]));
+
   /** La graine de chaque photo habillée, hors du payload : son identifiant. */
   const GRAINES = new WeakMap();
   /** Le nombre de visages de chaque photo habillée, quand l'analyse l'a dit. */
@@ -501,7 +524,7 @@
       if (objet.fit !== "contain" && !plan.pleinePage) {
         objet.tape_corner = (k === 0 && COIN_IMPOSE[plan.layout]) || COINS_SCOTCH[(rangPage + k) % COINS_SCOTCH.length];
       }
-      if (etiquetee && objet.url === etiquetee.src) objet.label = etiquetee.legende;
+      if (etiquetee && objet.url === etiquetee.src) objet.label = typographie(etiquetee.legende);
       return objet;
     });
   }
@@ -1993,7 +2016,10 @@
       if (plan.pleinePage || plan.colonnes || plan.ouverture) return null;
       return FORMATS_EMPLACEMENTS.layout_photo_page[plan.photos.length + 1] ? "layout_photo_page" : null;
     }
-    if (plan.genre === "recit" && plan.layout === "layout_split_left" && plan.photos.length === 2) return "layout_collage";
+    // Pas dans une bande qui a une photo de groupe : à trois dans la rangée,
+    // quatre visages tiennent dans 107 pt de large (Paul, 19/12/2026). Le fun
+    // fact va sur une autre page.
+    if (plan.genre === "recit" && plan.layout === "layout_split_left" && plan.photos.length === 2 && !plan.photos.some((p) => p.groupe)) return "layout_collage";
     return null;
   }
 
@@ -2456,7 +2482,14 @@
       // quand un récit court remontait la bande au milieu de la page — un
       // bateau à 106 pt sous les photos, sur le carnet de Gaëlle recomposé.
       // Dans la bande, il mord le coin de la photo où qu'elle soit.
-      places.push({ place: `band-bottom-${ext}`, album: false, max: 78, maxH: 90 }, { place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
+      //
+      // Jamais sur une photo de groupe : des visages vont jusqu'à ses coins.
+      // Le bateau couvrait l'épaule d'une enfant, au ras de son visage, au jour 2
+      // du carnet de Gaëlle (Paul, 19/12/2026).
+      const duCoin = ext === "left" ? plan.photos[0] : plan.photos.at(-1);
+      if (!duCoin?.groupe) {
+        places.push({ place: `band-bottom-${ext}`, album: false, max: 78, maxH: 90 }, { place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
+      }
     }
     return places.slice(0, 2);
   }
@@ -3321,7 +3354,9 @@
         a.decalage = sens * moitie;
         b.decalage = -sens * moitie;
       }
-      if ((graine >>> 5) % 3 !== 0) return;
+      // Le glissement se calcule sur deux photos de même hauteur : pas à côté
+      // d'une photo de groupe, imprimée entière.
+      if (a.entiere || b.entiere || (graine >>> 5) % 3 !== 0) return;
       const sans = [visages(a), visages(b)].map((n) => n === 0);
       if (!sans[0] && !sans[1]) return;
       const dessous = sans[0] && sans[1] ? (graine >>> 7) % 2 : sans[0] ? 0 : 1;
@@ -3405,12 +3440,20 @@
    * À hauteur `h`, la photo de format `f` et de poids `f` a pour emplacement
    * `f × u / h`, où `u` est la largeur utile divisée par la somme des poids :
    * toutes les photos se rognent dans la même proportion, `1 − h / u` ou
-   * `1 − u / h`. `null` quand la bande ne s'y prête pas — une photo de groupe,
-   * qui ne se rogne pas, ou des photos trop larges pour une seule rangée :
-   * la bande garde alors ses emplacements fixes.
+   * `1 − u / h`. `null` quand la bande ne s'y prête pas — des photos trop
+   * larges pour une seule rangée : la bande garde alors ses emplacements fixes.
+   *
+   * **Une photo de groupe s'y imprime entière** (`entiere`, Paul, 19/12/2026) :
+   * à la largeur que lui donne son poids, sa hauteur est `u`, et on ne la rogne
+   * pas au-delà — la bande, elle, ne dépasse `u` que de 15 %, pour que ses
+   * voisines ne la dominent pas. Avant, une seule photo de groupe rendait
+   * toute la bande à ses cases égales : au jour 2 du carnet de Gaëlle, la
+   * photo des quatre voyageurs faisait 107 × 76 pt à côté d'un verre de
+   * 107 × 184.
    */
   function bandeAjustee(photos, avecEncart) {
-    if (photos.some((p) => p.groupe)) return null;
+    const groupe = photos.some((p) => p.groupe && p.format);
+    if (photos.some((p) => p.groupe && !p.format)) return null;
     const poids = photos.map((p) => poidsDe(p.format));
     const n = photos.length + (avecEncart ? 1 : 0);
     const somme = poids.reduce((a, b) => a + b, 0) + (avecEncart ? POIDS_ENCART : 0);
@@ -3419,7 +3462,11 @@
     // photo), elles se rogneraient de plus de 30 % : un portrait, une photo en
     // largeur et un portrait (u ≈ 104) passent encore.
     if (u < 96) return null;
-    return { poids, bandeMax: Math.round(Math.min(BANDE_MAX, u * 1.33 + HAUT_BANDE)) };
+    return {
+      poids,
+      bandeMax: Math.round(Math.min(BANDE_MAX, u * (groupe ? 1.15 : 1.33) + HAUT_BANDE)),
+      entieres: photos.map((p) => (p.groupe ? { format: Math.round(p.format * 1000) / 1000, hauteur: Math.round(Math.min(u, BANDE_MAX - HAUT_BANDE)) } : null)),
+    };
   }
 
   /**
@@ -3909,7 +3956,7 @@
       if (plan.genre === "planche" && plan.ouverture) {
         const e = plan.bandeau;
         return {
-          title: e.titre,
+          title: typographie(e.titre),
           date: e.dateLongue,
           city: e.lieu || "",
           country: e.destination || "",
@@ -3917,7 +3964,7 @@
           body_html: "",
           ...drapeaux("layout_photo_wall_intro"),
           photos: habillerPhotos(plan, placerPhotos("layout_photo_page", plan.photos), rangPage),
-          fun_facts: plan.encart ? [plan.encart.texte] : [],
+          fun_facts: plan.encart ? [typographie(plan.encart.texte)] : [],
           // Plus de mention « rédigé par IA » sous un fun fact (Hugo, 15/10/2026).
           ...(plan.encart ? { fun_facts_title: plan.encart.titre } : {}),
           sticker_groups: [],
@@ -3945,7 +3992,7 @@
           // Le fun fact d'une page de photos prend l'emplacement d'une photo
           // (Hugo, 14/10/2026) : `case_fun_fact` en dit le rang.
           ...(plan.caseEncart ? { case_fun_fact: plan.caseEncart.c } : {}),
-          fun_facts: plan.encart ? [plan.encart.texte] : [],
+          fun_facts: plan.encart ? [typographie(plan.encart.texte)] : [],
           ...(plan.encart ? { fun_facts_title: plan.encart.titre } : {}),
           sticker_groups: [],
           ...decors,
@@ -3954,7 +4001,10 @@
       // Une bande de photos ajustée au format de chacune (`bandeAjustee`).
       const bande = BANDES_AJUSTABLES.includes(plan.layout) && casesDe(plan) >= 2 ? bandeAjustee(plan.photos, Boolean(plan.caseEncart)) : null;
       const photos = bande
-        ? (plan.caseEncart ? plan.caseEncart.ordre.map((k) => plan.photos[k]) : plan.photos).map((p) => ({ url: p.src, poids: poidsDe(p.format) }))
+        ? (plan.caseEncart ? plan.caseEncart.ordre.map((k) => plan.photos[k]) : plan.photos).map((p) => {
+            const entiere = bande.entieres[plan.photos.indexOf(p)];
+            return { url: p.src, poids: poidsDe(p.format), ...(entiere ? { entiere } : {}) };
+          })
         : photosRendues(plan, plan.layout);
       // Le récit coupé par la bande du milieu, en deux morceaux.
       const [avant, apres] = plan.layout === "layout_recit_encart_milieu" ? couperEnDeux(plan.texte) : [plan.texte, []];
@@ -3967,12 +4017,12 @@
         ...(bande ? { bande_max: bande.bandeMax, ...(plan.caseEncart ? { poids_fun_fact: POIDS_ENCART } : {}) } : {}),
         ...(trio ? { trio_cote: trios++ % 2 ? "droite" : "gauche" } : {}),
         ...(plan.caseEncart ? { case_fun_fact: plan.caseEncart.c } : {}),
-        fun_facts: plan.encart ? [plan.encart.texte] : [],
+        fun_facts: plan.encart ? [typographie(plan.encart.texte)] : [],
         // Le titre du post-it varie d'un encart à l'autre ; plus de mention
         // « rédigé par IA » sous un fun fact (Hugo, 15/10/2026).
         ...(plan.encart ? { fun_facts_title: plan.encart.titre } : {}),
         // Le quiz est écrit par le modèle : la page le dit, en petit.
-        ...(plan.quiz ? { quiz: plan.quiz, ai_note: "Quiz rédigé par IA" } : {}),
+        ...(plan.quiz ? { quiz: quizTypographie(plan.quiz), ai_note: "Quiz rédigé par IA" } : {}),
         sticker_groups: [],
         ...decors,
         ...(plan.taille ? { taille_texte: plan.taille } : {}),
@@ -3981,7 +4031,7 @@
       if (!plan.bandeau) return { title: "", ...jour };
       const e = plan.bandeau;
       return {
-        title: e.titre,
+        title: typographie(e.titre),
         date: e.dateLongue,
         city: e.lieu || "",
         country: e.destination || "",
@@ -4173,6 +4223,7 @@
     TOLERANCE_PAGES_CIBLE,
     corpsAmple,
     paragraphesEnHtml,
+    typographie,
     rognage,
     layoutAvecEncart,
     bandeAjustee,
