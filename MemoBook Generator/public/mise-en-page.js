@@ -3352,6 +3352,98 @@
     return Math.max(0, Math.round(p - rapproche + ECART_BANDE));
   }
 
+  /* ------------------------------------------------------- les gribouillis --- */
+
+  /*
+   * Un trait de stylo de temps en temps (Paul, 19/12/2026 — retour de Gaëlle :
+   * « mini gribouillis à même le fond pour renforcer le côté papier »).
+   *
+   * Relevé sur les 50 pages du carnet de Maÿlis : aucun gribouillis isolé. Le
+   * stylo n'y sert qu'à relier — les boucles du fil pointillé, sur 36 pages,
+   * et une flèche, page 49, d'une phrase vers le QR code dont elle parle, dans
+   * l'encre de la phrase. D'où la règle : **un gribouillis s'accroche à
+   * quelque chose**, dans l'encre du récit ; il ne remplit pas un blanc
+   * (LAYOUT_KB, « Occuper les blancs sans les décorer »).
+   */
+  /** Les endroits où le stylo se pose. */
+  const GRIBOUILLIS = ["titre", "photo", "fin"];
+  /** Les dessins de chacun (`#mb-g-<endroit>-<dessin>` du gabarit). */
+  const DESSINS_GRIBOUILLIS = { titre: ["a", "b", "c"], photo: ["a", "b"], fin: ["a", "b", "c"] };
+
+  const aDuRecit = (jour) => Boolean(String(jour.body_html_apres || jour.body_html || "").replace(/<[^>]+>/g, "").trim());
+
+  /**
+   * La page peut-elle porter un gribouillis à cet endroit ? Chacun tient dans
+   * un blanc que le gabarit garantit (`.mb-gribouillis`, `style.css`) :
+   *
+   * - `titre` : la ligne vide sous le titre. Pas quand le récit contourne une
+   *   photo — le trait, large comme le titre, passerait dessous —, ni quand un
+   *   sticker tient déjà le bout de la ligne ;
+   * - `photo` : la flèche, entre le récit et une photo du bord de sa bande,
+   *   celle de gauche ou, en miroir, celle de droite (`cote`). Pas quand un
+   *   scotch, une étiquette ou un sticker tient déjà le haut de cette photo,
+   *   ni quand la page a un post-it ;
+   * - `fin` : la ligne vide après le dernier mot, à gauche. Pas quand une
+   *   photo (`layout_recit_deux_photos`) ou un sticker y est.
+   *
+   * Ces refus viennent d'un balayage : 656 pages composées au hasard, un
+   * gribouillis à chaque endroit permis, la distance à tout ce qui l'entoure
+   * mesurée sur la page rendue. Sans eux, 30 des 842 touchaient quelque chose.
+   *
+   * Renvoie ce que le gribouillis aura de plus que son endroit et son dessin
+   * (`{}` le plus souvent), ou `null`.
+   */
+  function placeGribouillis(jour, ou) {
+    if (!aDuRecit(jour) || jour.prompt) return null;
+    const sticker = (...places) => (jour.stickers || []).some((s) => places.includes(s.place));
+    if (ou === "titre") return jour.title && !jour.layout_recit_photo && !jour.layout_recit_deux_photos && !sticker("title") ? {} : null;
+    if (ou === "fin") return !jour.layout_recit_deux_photos && !sticker("bottom-left", "band-top-left") ? {} : null;
+    if (!jour.layout_collage && !jour.layout_split_left) return null;
+    // Le gabarit ne rend que les deux premières photos de `layout_split_left`.
+    const photos = jour.layout_split_left ? (jour.photos || []).slice(0, 2) : jour.photos || [];
+    if (photos.length < 2 || jour.fun_facts?.length) return null;
+    const libre = (photo, cote) =>
+      typeof photo === "object" &&
+      !photo.label &&
+      !String(photo.tape_corner || "").startsWith("top") &&
+      !sticker(`band-top-${cote}`);
+    if (libre(photos[0], "left")) return {};
+    return libre(photos.at(-1), "right") ? { cote: "droite" } : null;
+  }
+
+  /**
+   * Pose les gribouillis d'un carnet composé : **un par étape au plus**
+   * (`gribouillis`, `{ ou, dessin, cote }`). Chaque étape prend, parmi les
+   * endroits qui ont leur place sur ses pages, celui qui a le moins servi
+   * jusque-là — à égalité, dans l'ordre de `GRIBOUILLIS` —, et le dessin
+   * suivant de cet endroit. La fin va sur la dernière page de récit de
+   * l'étape : c'est là qu'on pose le stylo.
+   *
+   * Rien quand le réglage « Décorations » est à 0.
+   */
+  function griffonner(jours, decorations = 2) {
+    if (!(Number(decorations) > 0)) return jours;
+    const etapes = [];
+    for (const jour of jours) {
+      if (jour.day_intro || !etapes.length) etapes.push([]);
+      etapes.at(-1).push(jour);
+    }
+    const poses = { titre: 0, photo: 0, fin: 0 };
+    for (const pages of etapes) {
+      const avecRecit = pages.filter(aDuRecit);
+      const choix = GRIBOUILLIS.map((ou) => {
+        const jour = (ou === "fin" ? avecRecit.slice(-1) : avecRecit).find((j) => placeGribouillis(j, ou));
+        return jour ? { ou, jour, plus: placeGribouillis(jour, ou) } : null;
+      })
+        .filter(Boolean)
+        .sort((a, b) => poses[a.ou] - poses[b.ou])[0];
+      if (!choix) continue;
+      const dessins = DESSINS_GRIBOUILLIS[choix.ou];
+      choix.jour.gribouillis = { ou: choix.ou, dessin: dessins[poses[choix.ou]++ % dessins.length], ...choix.plus };
+    }
+    return jours;
+  }
+
   /* ------------------------------------------------------------ le carnet --- */
 
   const drapeaux = (actif) => ({
@@ -3994,7 +4086,8 @@
     // jeu des bandes de deux photos, qui dépend de ces angles.
     const graines = (photo) => GRAINES.get(photo);
     inclinerPhotos(jours, pagesAvant, graines);
-    return desalignerBandes(jours, graines, (photo) => (VISAGES.has(photo) ? VISAGES.get(photo) : null));
+    desalignerBandes(jours, graines, (photo) => (VISAGES.has(photo) ? VISAGES.get(photo) : null));
+    return griffonner(jours, decorations);
   }
 
   /* --------------------------------------------------------- l'intro --- */
@@ -4164,6 +4257,9 @@
     composition,
     inclinerPhotos,
     desalignerBandes,
+    griffonner,
+    placeGribouillis,
+    DESSINS_GRIBOUILLIS,
     glissementDeBande,
     DECALAGES_BANDE,
     RECOUVREMENT_BANDE,

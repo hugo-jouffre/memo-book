@@ -24,6 +24,7 @@ mesurer sur un carnet rendu comme les précédents.
 | **Angle des stickers** | 15 sur 26 droits (ce qui tient debout) ; les autres 3° à 12° | Tous inclinés : −4°, +5° ou +6° selon la place | **Fait** : 0° debout, 4° à 8° à plat, 2° ou 3° en vol |
 | **Nombre de stickers** | Aucun sur 59 % des pages ; jusqu'à 3 sur une page sans photo | 2 par étape, 2 par page au plus | Décision du 12/10 |
 | **Scotch** | 7 photos sur 51 | Sur chaque photo | Décision du 12/10 (« toujours ») |
+| **Gribouillis** | Aucun isolé : les boucles du fil (36 pages) et une flèche, p.49, d'une phrase vers le QR code, dans son encre | Aucun | **Fait** (19/12) : un par étape au plus, accroché au titre, à une photo ou à la fin du récit |
 | **Photos par page** | 1 sur 64 % des pages ; jamais 3 avec du récit | Bandes de 2, trios de 3 | Les trios sont des maquettes du 15/10 |
 | **Pages de photos** | Aucune dans les journées ; une planche en épilogue | En fin d'étape, jusqu'à une double page | Le nombre de photos : 51 pour 16 étapes ici, souvent le double chez nos voyageurs |
 | **Photo coupée par le bord** | Une sur cinq, par le haut ou le bas | Marge de sécurité de 6 mm | Décision du 15/10 |

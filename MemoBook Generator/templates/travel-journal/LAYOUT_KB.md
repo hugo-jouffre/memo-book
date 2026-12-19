@@ -1161,6 +1161,30 @@ Les places (`placesSticker`), jamais par-dessus le récit ni dans le pli :
 | Récit court (60 % de la capacité au plus) | en bas, côté extérieur |
 | Récit avec bande de photos | les coins extérieurs de la bande, en bas (`band-bottom-*`) et en haut (`band-top-*`), tous deux dans la bande : à cheval sur le coin de la photo, où que la bande soit sur la page (13/12/2026). Une planche garde ses coins de page (`band-*`) |
 
+**Les gribouillis** (Paul, 19/12/2026 — retour de Gaëlle : « mini gribouillis à
+même le fond pour renforcer le côté papier »). Relevé sur les 50 pages du
+carnet de Maÿlis : **aucun gribouillis isolé**. Le stylo n'y sert qu'à relier —
+les boucles du fil pointillé, sur 36 pages, et une flèche, page 49, d'une
+phrase vers le QR code dont elle parle, dans l'encre de la phrase. Les nôtres
+suivent la même règle : **toujours accrochés à quelque chose, dans l'encre du
+récit** (`--mb-ink`), jamais pour remplir un blanc (§ « Occuper les blancs
+sans les décorer »). Trois endroits, huit dessins tracés à la main dans le
+gabarit (`#mb-g-<endroit>-<dessin>`), choisis par le composeur (`griffonner`,
+champ `gribouillis`) :
+
+| `ou` | Le geste | Le blanc qu'il prend | Pas quand |
+|---|---|---|---|
+| `titre` | le titre de l'étape souligné : un trait, un aller-retour, une vague | la ligne vide sous le titre | le récit contourne une photo ; un sticker est au bout du titre |
+| `photo` | une flèche du récit vers la photo de gauche de la bande ou, en miroir, celle de droite (`cote`) | la ligne vide sous le récit et les 22 pt du haut de la bande | un scotch, une étiquette ou un sticker tient le haut de la photo ; un post-it est sur la page ; moins de deux photos ; carte de chapitre |
+| `fin` | un paraphe sous la dernière ligne de l'étape : boucles, étoiles, escargot | la ligne vide après le dernier paragraphe | `layout_recit_deux_photos` ; un sticker est à gauche, en bas ou en haut de la bande |
+
+**Un par étape au plus**, à l'endroit qui a le moins servi jusque-là ; aucun
+quand le réglage « Décorations » est à 0. Ils sont hors du flux : ni le récit ni
+les photos ne bougent. Les refus du tableau viennent d'un balayage — 656 pages
+composées au hasard, un gribouillis à chaque endroit permis, mesuré sur la
+page rendue : sans eux, 30 sur 842 touchaient un sticker, une photo ou un
+scotch. Carnet de Gaëlle recomposé d'après la V6 : 12 gribouillis sur 36 pages.
+
 Les **personnages de dos** sont réservés : ils se
 choisiront d'après l'apparence des voyageurs, pas d'après le récit.
 

@@ -735,6 +735,25 @@ $defs:
         type: array
         description: Rangée de stickers/emojis en bas du layout_modern_journal
         items: { type: string }
+      gribouillis:
+        type: object
+        required: [ou, dessin]
+        description: >
+          Un trait de stylo dans l'encre du récit, accroché à quelque chose. Posé par
+          le composeur (`griffonner`), un par étape au plus, aucun quand le réglage
+          « Décorations » est à 0. `titre` souligne le titre de l'étape, `photo` tire
+          une flèche du récit vers une photo de la bande, `fin` signe sous la dernière
+          ligne.
+        properties:
+          ou: { type: string, enum: [titre, photo, fin] }
+          dessin:
+            type: string
+            enum: [a, b, c]
+            description: Le dessin (`#mb-g-<ou>-<dessin>`). La flèche n'a que `a` et `b`.
+          cote:
+            type: string
+            enum: [droite]
+            description: La flèche montre la dernière photo de la bande ; absent, la première.
       sticker_groups:
         type: array
         description: Tampons/emoji groupés avec position et style
