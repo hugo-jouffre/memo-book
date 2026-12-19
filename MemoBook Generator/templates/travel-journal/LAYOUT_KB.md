@@ -43,6 +43,12 @@ Base de connaissance de l'agent qui produit le JSON envoyé au moteur PDF.
   se cale sur le bord de la feuille, pas sur la marge : le post-it à
   `left: 2pt` touchait le massicot. Seuls les décors (tracé pointillé,
   stickers) débordent volontairement : ils ne portent rien qui se lise.
+- **Les espaces insécables** (Paul, 19/12/2026) : `typographie`
+  (`mise-en-page.js`) colle `: ; ! ? » % €` au mot qui précède, `«` au mot qui
+  suit, un nombre à son unité (« 1,7 m ») et les milliers entre eux, dans le
+  récit, les titres, les étiquettes, les fun facts et les quiz. Le récit arrive
+  avec des espaces ordinaires : trois lignes du carnet de Gaëlle (V7)
+  commençaient par « : ». Toujours U+00A0, que toutes les polices dessinent.
 - **Entre une photo et le texte, 3 pt au moins de blanc**, contour dessiné et
   inclinaison compris : les marges des photos inclinées comptent ce que leur
   coin et leur contour (3,5 pt, tourné de 2° de plus) font sortir de leur boîte
@@ -1081,6 +1087,17 @@ dessous est couverte de 3,1 à 4,6 % de 2° à 6°, et de 2,3 et 5,3 % sur les
 deux bandes du carnet de Gaëlle recomposé où une photo sur trois était
 supposée sans visage. Sur ce carnet, 6 bandes sur 13 se décalent.
 
+**La photo de groupe dans une bande** (Paul, 19/12/2026). Trois visages ou plus :
+elle ne se rogne pas. Une seule rendait toute la bande à ses cases égales, et
+une photo en largeur s'y réduisait à un timbre-poste : au jour 2 du carnet
+de Gaëlle (V7), quatre personnes sur 107 × 76 pt, à côté d'un verre de
+107 × 184. La bande s'ajuste maintenant avec elle (`bandeAjustee`, `entiere`) :
+elle prend la largeur de son format et s'imprime entière, ses voisines ne la
+dépassent que de 15 %. Sur cette page, 208 pt de large au lieu de 107. Deux
+conséquences : **le post-it n'entre plus dans une bande** — il va sur une autre
+page —, et **aucun sticker ne se pose sur le coin d'un groupe**, où il y a des
+visages.
+
 **Le contour** (13/10/2026, d'après le carnet de Maylis) : pas de passe-partout
 blanc, la photo remplit son emplacement ; un trait noir tracé à la main (trois
 tracés, `#mb-cadre-a|b|c`, choisis d'après l'URL) l'entoure à 3,5 pt, tourné de
@@ -1402,11 +1419,11 @@ décide ensuite :
   suite), et une grande photo en tête repasse en photo flottante ; deux photos,
   230 signes au plus ; ouverture de chapitre avec deux photos, 110 ;
 - **page hôte, à la place d'une photo** (Hugo, 14/10/2026) : le fun fact
-  compte comme une photo de plus. La page de k photos prend le gabarit de
-  k + 1 — la planche de quatre pour trois photos, la page d'album à deux pour
-  une seule, le collage de trois pour une bande de deux —, et le post-it
-  « Infos » occupe l'emplacement qu'aucune photo n'y tient (`case_fun_fact`,
-  son rang dans les emplacements). Sur la page d'album à une photo, la photo
+  compte comme une photo de plus. **Sur la page d'album à une photo
+  seulement**, depuis le 19/12/2026 : dans une bande ou sur une planche, il
+  réduisait ses voisines à 4 à 7 % de la page (§ « Aucune photo en
+  timbre-poste »). Le post-it « Infos » y occupe l'emplacement qu'aucune photo
+  ne tient (`case_fun_fact`, son rang dans les emplacements). Sur la page d'album à une photo, la photo
   prend la page et le post-it se glisse sous son bord (`album_encart`, voir
   § « La page "photos + stickers" »). **Jamais par-dessus une photo** : un
   emplacement déjà pris ne l'accueille pas. L'emplacement est celui qui rogne
@@ -1591,6 +1608,39 @@ gros. La variable n'est pas le nombre de pages mais le taux de compression par
   pleine page. Le réglage ne compte que les stickers, par étape.
 - **Pas d'illustration qui occupe une page seule.** Une photo des voyageurs
   vaut mieux qu'un dessin de remplissage : deux lecteurs le disent séparément.
+
+### Aucune photo en timbre-poste
+
+Paul, 19/12/2026, devant une photo de quatre personnes de 107 × 76 pt : « je ne
+veux surtout pas de photo aussi petite […] toujours une proportion des photos
+agréable à regarder ». Les repères sont ceux des 51 photos du carnet de
+Maÿlis :
+
+- **une photo fait au moins 8 % de la page** (`TAILLE_MIN` ; sa plus petite en
+  fait 8,2) — la photo imprimée, pas la case où elle serait réduite ;
+- **sur une page de récit, la plus grande ne dépasse pas deux fois la plus
+  petite** (`RAPPORT_MAX` ; 1,99 chez elle). Une page de photos peut en mettre
+  une en avant.
+
+La cause était partout la même : une case de forme fixe, où une photo d'une
+autre forme était réduite. **La case prend maintenant la forme de la photo** :
+
+| Page | Ce qui change |
+|---|---|
+| Une photo à côté de la carte, ou sous le récit | `cadreSurMesure` : la plus grande case que la place permet, en largeur ou en hauteur selon la photo (`cadre`). 168 × 126 pt pour une vue en largeur à côté de la carte, 136 × 102 avant |
+| Une rangée de photos | `rangeeSurMesure` : les formats se rapprochent, dans ce que le rognage permet et le moins possible, pour que la plus étroite garde sa taille |
+| Trois à cinq photos | `plancheSurMesure` : des rangées calculées (`rangees`) au lieu des grilles fixes, où une vue en largeur tombait à 4 % de la page |
+| Le post-it | Il ne prend plus la place d'une photo dans une bande, ni sur une page de deux photos et plus |
+
+Le composeur en tient compte **avant** de répartir les photos
+(`photosTropPetites`) : deux photos qui ne vont pas ensemble — un écran de
+téléphone et un panorama — changent de page, ou l'une va en fin d'étape. Une
+étape peut y gagner deux pages.
+
+Mesuré sur 900 pages composées au hasard, formats extrêmes compris : 284 avaient
+une photo sous 8 %, il en reste 2 (7,1 %). Sur la V7 de Gaëlle : 8 pages sur 46
+avant, aucune après, à nombre de pages égal ; la plus petite photo passe de 3,3
+à 8,1 %. `visual/taillesDesPhotos.test.ts` le tient.
 
 ### Rognage des photos
 

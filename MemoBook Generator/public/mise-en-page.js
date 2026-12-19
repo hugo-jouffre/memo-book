@@ -102,8 +102,27 @@
   const echapperHtml = (t) =>
     String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+  /**
+   * Les espaces qu'une ligne ne doit pas couper (Paul, 19/12/2026 : sur le
+   * carnet de Gaëlle, une ligne commençait par « : sept à trois pour moi »).
+   * Le récit arrive avec des espaces ordinaires — 41 devant une ponctuation
+   * double dans ce carnet, aucune insécable —, et le navigateur coupe où il
+   * veut : avant `: ; ! ? » % €`, après `«`, entre un nombre et son unité
+   * (« 1,7 m »), dans un millier (« 1 250 »).
+   *
+   * L'espace insécable ordinaire (U+00A0), pas la fine (U+202F) : toutes les
+   * polices du gabarit savent la dessiner. La longueur du texte ne change pas.
+   */
+  const INSECABLE = "\u00a0";
+  const typographie = (texte) =>
+    String(texte ?? "")
+      .replace(/[ \u202f\u00a0]+(?=[:;!?»%€])/g, INSECABLE)
+      .replace(/«[ \u202f\u00a0]+/g, `«${INSECABLE}`)
+      .replace(/(\d) (?=(?:mm|cm|km|m|kg|g|l|h|min|°C|°)(?![\p{L}\d]))/gu, `$1${INSECABLE}`)
+      .replace(/(\d) (?=\d{3}(?!\d))/g, `$1${INSECABLE}`);
+
   const paragraphesEnHtml = (paragraphes) =>
-    paragraphes.map((t) => `<p>${echapperHtml(t)}</p>`).join("");
+    paragraphes.map((t) => `<p>${echapperHtml(typographie(t))}</p>`).join("");
 
   /**
    * Combien de photos chaque gabarit **rend réellement**, d'après le catalogue de
@@ -280,7 +299,7 @@
     layout_trio_landscape: { 3: [0.58, 0.74, 1.42] },
     layout_recit_photo: { 1: [0.51] },
     // La photo que le récit contourne à gauche, puis celle du bas.
-    layout_recit_deux_photos: { 2: [0.61, 0.69] },
+    layout_recit_deux_photos: { 2: [0.64, 0.69] },
     layout_photos_en_tete: { 2: [0.71, 0.71] },
     layout_recit_encart_milieu: { 1: [0.74] },
     // Une seule photo en largeur sur la page d'album : 94 % × 58 % de la page
@@ -354,10 +373,204 @@
     return format > cadre ? [100, Math.round((cadre / format) * 100)] : [Math.round((format / cadre) * 100), 100];
   }
 
-  function placerPhotos(layout, photos, imposes = null) {
+  /**
+   * **Aucune photo en timbre-poste** (Paul, 19/12/2026 : « je ne veux surtout
+   * pas de photo aussi petite […] toujours une proportion agréable à
+   * regarder »). Mesuré sur les 51 photos du carnet de Maÿlis : la plus petite
+   * fait 8,2 % de la page, et sur une même page la plus grande ne dépasse
+   * jamais deux fois la plus petite (1,99). Sur la V7 de Gaëlle, la photo de
+   * quatre personnes en faisait 3,3 %.
+   */
+  const SURFACE_PAGE = 419.5 * 595.3;
+  const TAILLE_MIN = 0.08;
+  const RAPPORT_MAX = 2;
+  /** Les bornes du format d'une case pour cette photo : un groupe ne se rogne pas, une autre d'un tiers au plus. */
+  const bornesDuCadre = (photo) => {
+    const f = photo.format || 0.8;
+    return photo.groupe ? [f, f] : [f * (1 - MAX_ROGNAGE), f / (1 - MAX_ROGNAGE)];
+  };
+
+  /**
+   * Les photos d'une rangée, toutes à la même hauteur : `{ cadres, hauteur,
+   * min, rapport, rogne, bonne }` — le format de chaque case, la hauteur où
+   * elles remplissent `largeur` (bornée par `hauteurMax`), la part de page de
+   * la plus petite et le rapport de la plus grande à la plus petite.
+   *
+   * À format égal au leur, une photo étroite à côté d'un panorama n'a plus de
+   * place. On rapproche donc les formats les uns des autres, dans ce que le
+   * rognage permet, et **le moins possible** : la première solution qui donne
+   * à chacune sa taille, en rognant le moins ; à défaut, celle dont la plus
+   * petite est la plus grande (`bonne` est alors faux).
+   *
+   * La bande grandit au-delà de cette hauteur quand le récit lui laisse la
+   * place, en rognant un peu les côtés (`grandit`) : d'un tiers, ou de 15 % à
+   * côté d'un groupe, qui, lui, garde sa taille. Les surfaces en tiennent
+   * compte : c'est ce qui s'imprime.
+   */
+  const grandit = (photos, cadres) =>
+    Math.max(1, Math.min(photos.some((p) => p.groupe) ? 1.15 : 1.33, ...photos.map((p, i) => (p.groupe ? Infinity : cadres[i] / bornesDuCadre(p)[0]))));
+  function rangeeSurMesure(photos, largeur, hauteurMax = Infinity) {
+    const f = photos.map((p) => p.format || 0.8);
+    const moyen = Math.exp(f.reduce((a, x) => a + Math.log(x), 0) / f.length);
+    let choix = null;
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      for (const etroit of [1, 0.9, 0.8, 0.7]) {
+        const cadres = f.map((x, i) => {
+          const [bas, haut] = bornesDuCadre(photos[i]);
+          return Math.min(haut, Math.max(bas, x ** (1 - t) * moyen ** t * etroit));
+        });
+        const hauteur = Math.min(hauteurMax, largeur / cadres.reduce((a, b) => a + b, 0));
+        const haute = Math.min(hauteurMax, hauteur * grandit(photos, cadres));
+        const aires = cadres.map((c, i) => (c * hauteur * (photos[i].groupe ? hauteur : haute)) / SURFACE_PAGE);
+        const min = Math.min(...aires);
+        const rapport = Math.max(...aires) / min;
+        const rogne = cadres.reduce((a, c, i) => a + rognage(f[i], c), 0);
+        const bonne = min >= TAILLE_MIN && rapport <= RAPPORT_MAX;
+        const note = bonne ? 1 - rogne : min - 1 - Math.max(0, rapport - RAPPORT_MAX) * 0.01;
+        if (!choix || note > choix.note + 1e-9) choix = { cadres, hauteur, min, rapport, rogne, bonne, note };
+      }
+    }
+    return choix;
+  }
+
+  /**
+   * Une page de trois à cinq photos, en rangées : `{ rangees, cadres }`, les
+   * rangs des photos de chaque rangée et la case `{ l, h }` de chacune. Toutes
+   * les répartitions en rangées de trois photos au plus sont essayées, les
+   * photos dans tous les ordres ; la meilleure couvre la page, sans photo trop
+   * petite ni trop dominée, en rognant peu. Les gabarits fixes d'avant
+   * mettaient une vue en largeur dans une case de 137 pt : 4 % de la page.
+   */
+  const ECART_PLANCHE = 13;
+  function plancheSurMesure(photos, largeur, hauteur) {
+    const decoupes = [];
+    const couper = (reste, faites) => {
+      if (!reste) return decoupes.push(faites);
+      for (let n = 1; n <= Math.min(3, reste); n += 1) couper(reste - n, [...faites, n]);
+    };
+    couper(photos.length, []);
+    const f = photos.map((p) => p.format || 0.8);
+    const moyen = Math.exp(f.reduce((x, y) => x + Math.log(y), 0) / f.length);
+    let choix = null;
+    // Les mêmes deux gestes que dans une rangée, pour toute la page :
+    // rapprocher les formats (`t`), les resserrer pour gagner en hauteur.
+    for (const t of [0, 0.35, 0.7, 1]) {
+      for (const etroit of [1, 0.9, 0.8, 0.7]) {
+        const c = f.map((x, i) => {
+          const [bas, haut] = bornesDuCadre(photos[i]);
+          return Math.min(haut, Math.max(bas, x ** (1 - t) * moyen ** t * etroit));
+        });
+        const rogne = c.reduce((x, y, i) => x + rognage(f[i], y), 0);
+        for (const ordre of permutations(photos.map((_, i) => i))) {
+          for (const d of decoupes) {
+            if (d.length < 2) continue;
+            let k = 0;
+            const rangs = d.map((n) => ordre.slice(k, (k += n)));
+            const H = rangs.map((ids) => Math.min(hauteur * 0.62, (largeur - ECART_PLANCHE * (ids.length - 1)) / ids.reduce((x, i) => x + c[i], 0)));
+            const echelle = Math.min(1, (hauteur - ECART_PLANCHE * (d.length - 1)) / H.reduce((x, y) => x + y, 0));
+            const aires = rangs.flatMap((ids, r) => ids.map((i) => (c[i] * (H[r] * echelle) ** 2) / SURFACE_PAGE));
+            const min = Math.min(...aires);
+            const rapport = Math.max(...aires) / min;
+            const note =
+              aires.reduce((x, y) => x + y, 0) -
+              Math.max(0, TAILLE_MIN - min) * 25 -
+              Math.max(0, rapport - RAPPORT_MAX) * 0.5 -
+              rogne * 0.12 -
+              // À égalité, l'ordre du récit.
+              ordre.reduce((x, y, i) => x + Math.abs(y - i), 0) * 1e-4;
+            if (!choix || note > choix.note) choix = { note, rangs, H, c, echelle, min, rapport };
+          }
+        }
+      }
+    }
+    const cadres = [];
+    choix.rangs.forEach((ids, i) =>
+      ids.forEach((id) => {
+        const h = choix.H[i] * choix.echelle;
+        cadres[id] = { l: Math.round(choix.c[id] * h), h: Math.round(h) };
+      }),
+    );
+    return { rangees: choix.rangs, cadres, min: choix.min, rapport: choix.rapport };
+  }
+
+  /**
+   * La hauteur qu'un récit laisse aux photos d'une bande, en points : la page
+   * moins son bandeau, son titre, ses lignes et le haut de la bande. Une
+   * estimation, à une ligne près : elle ne sert qu'à juger si les photos y
+   * seraient trop petites.
+   */
+  function hauteurDeBande(texte, sorte, chapitre = false) {
+    const parLigne = chapitre ? 23 : 46;
+    const lignes = texte.reduce((n, p) => n + Math.ceil(p.length / parLigne) + 1, 0) + (sorte === "bandeau" ? (chapitre ? 3 : 2) : 0);
+    // Sous une carte de chapitre, la bande garde sa hauteur de conception : la
+    // carte prend ce qui reste (176 pt de photo, mesurés).
+    return Math.max(138, Math.min(chapitre ? 176 : 300, 535 - (sorte === "bandeau" ? 82 : 0) - lignes * 15.6 - 22));
+  }
+
+  /** Une page de récit montrerait-elle une photo en timbre-poste, ou écrasée par sa voisine ? */
+  function photosTropPetites(photos, texte, sorte, chapitre = false) {
+    if (!photos.length || photos.some((p) => !p.format)) return false;
+    if (photos.length === 1) {
+      const layout = chapitre ? "layout_chapter_map" : layoutDeRecit(photos, texte, sorte, false);
+      const cadre = cadreSurMesure(layout, photos[0], true);
+      return Boolean(cadre) && cadre.l * cadre.h < TAILLE_MIN * SURFACE_PAGE;
+    }
+    if (photos.length === 3 && trioDe(photos, texte, sorte)) return false;
+    const n = photos.length;
+    return !rangeeSurMesure(photos, LARGEUR_COLONNE - ECART_BANDE * (n - 1) - JEU_BANDE, hauteurDeBande(texte, sorte, chapitre)).bonne;
+  }
+
+  /**
+   * **La case prend la forme de la photo** (Paul, 19/12/2026 : « je veux
+   * toujours une proportion des photos agréable à regarder »). Un gabarit à
+   * une photo avait une case de forme fixe ; une photo d'une autre forme y
+   * était réduite — une vue en largeur à côté de la carte, 136 × 102 pt.
+   *
+   * Les boîtes où la case peut se tailler, `[largeur, hauteur]` les plus
+   * grandes en points : celle d'avant d'abord, puis celle d'une photo en
+   * largeur (et, dans la zone flottante, d'un groupe en hauteur). À côté d'un
+   * post-it, la zone flottante lui laisse sa place.
+   */
+  const BOITES_SUR_MESURE = {
+    layout_chapter_map: () => [[136, 196], [168, 140]],
+    layout_story_facts: (encart) => [[165, 162], [130, 172], [encart ? 190 : 230, 162]],
+    layout_story_opener: (encart) => [[165, 162], [130, 172], [encart ? 190 : 230, 162]],
+  };
+
+  /**
+   * La case `{ l, h }` d'une photo seule sur sa page, ou `null` : la plus
+   * grande que ses boîtes permettent. Un groupe garde son format exact ; les
+   * autres perdent un tiers au plus (`MAX_ROGNAGE`), et ce qu'on rogne compte
+   * contre la boîte.
+   */
+  function cadreSurMesure(layout, photo, encart = false) {
+    const boites = BOITES_SUR_MESURE[layout]?.(encart);
+    if (!boites || !photo?.format) return null;
+    const f = photo.format;
+    const essais = boites.map(([L, H]) => {
+      const c = photo.groupe ? f : Math.min(f / (1 - MAX_ROGNAGE), Math.max(f * (1 - MAX_ROGNAGE), L / H));
+      const l = Math.min(L, c * H);
+      return { l: Math.round(l), h: Math.round(l / c), note: (l * l * (1 - rognage(f, c) / 2)) / c };
+    });
+    const { l, h } = essais.reduce((a, b) => (b.note > a.note ? b : a));
+    return { l, h };
+  }
+
+  /** La place d'une planche : la feuille moins ses marges de sécurité et ce que l'inclinaison y prend ; sous un bandeau, moins lui. */
+  const PLANCHE = { largeur: 358, hauteur: 545, hauteurIntro: 472 };
+  const photosEnRangees = (photos, { cadres }) =>
+    photos.map((p, i) => ({ url: p.src, cadre: cadres[i], ...(p.format < cadres[i].l / cadres[i].h ? { focus: "50% 30%" } : {}) }));
+
+  function placerPhotos(layout, photos, imposes = null, encart = false) {
+    if (!imposes && photos.length === 1) {
+      const cadre = cadreSurMesure(layout, photos[0], encart);
+      if (cadre) return [{ url: photos[0].src, cadre, ...(photos[0].format < cadre.l / cadre.h ? { focus: "50% 30%" } : {}) }];
+    }
     const formats = imposes || FORMATS_EMPLACEMENTS[layout]?.[photos.length];
+    // Une photo rognée au-delà du plafond serait réduite : mieux vaut en rogner
+    // deux un peu.
     const cout = (ordre) =>
-      ordre.reduce((total, photo, i) => total + rognage(photo.format, formats[i]), 0);
+      ordre.reduce((total, photo, i) => total + rognage(photo.format, formats[i]) + (rognage(photo.format, formats[i]) > MAX_ROGNAGE ? 1 : 0), 0);
     // Des emplacements imposés viennent avec leur ordre, déjà le meilleur.
     const ordre =
       !imposes && formats && photos.every((p) => p.format)
@@ -381,7 +594,7 @@
    * emplacements, en sautant celui du fun fact.
    */
   function photosRendues(plan, gabarit) {
-    if (!plan.caseEncart) return placerPhotos(gabarit, plan.photos);
+    if (!plan.caseEncart) return placerPhotos(gabarit, plan.photos, null, Boolean(plan.encart));
     const { c, ordre, gabarit: avecCase } = plan.caseEncart;
     const formats = formatsAvecCase(avecCase, plan.photos.length).filter((_, i) => i !== c);
     return placerPhotos(avecCase, ordre.map((k) => plan.photos[k]), formats);
@@ -486,6 +699,10 @@
    */
   const COIN_IMPOSE = { layout_recit_photo: "bottom-right", layout_recit_deux_photos: "top-left" };
 
+  /** Le quiz, ses textes composés comme le récit. */
+  const quizTypographie = (quiz) =>
+    Object.fromEntries(Object.entries(quiz).map(([k, v]) => [k, typeof v === "string" ? typographie(v) : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? typographie(x) : x)) : v]));
+
   /** La graine de chaque photo habillée, hors du payload : son identifiant. */
   const GRAINES = new WeakMap();
   /** Le nombre de visages de chaque photo habillée, quand l'analyse l'a dit. */
@@ -501,7 +718,7 @@
       if (objet.fit !== "contain" && !plan.pleinePage) {
         objet.tape_corner = (k === 0 && COIN_IMPOSE[plan.layout]) || COINS_SCOTCH[(rangPage + k) % COINS_SCOTCH.length];
       }
-      if (etiquetee && objet.url === etiquetee.src) objet.label = etiquetee.legende;
+      if (etiquetee && objet.url === etiquetee.src) objet.label = typographie(etiquetee.legende);
       return objet;
     });
   }
@@ -1284,6 +1501,9 @@
    * d'une seule image.
    */
   const COUT_BANDE_SERREE = 8;
+
+  /** Une photo qui quitte le passage qu'elle illustre, pour ne pas finir en timbre-poste. */
+  const COUT_ECHANGE = 6;
   /**
    * Ce que coûte une photo reléguée en planche de fin d'étape plutôt que
    * posée dans le récit.
@@ -1462,6 +1682,20 @@
     // gagner des pages (voir plus bas).
     const serre = T > 1 ? repartirRecit(paragraphes, T - 1, capacites(T - 1, CORPS.serre)) : null;
 
+    // Les pages de photos où l'une serait trop petite, d'après leur
+    // composition en rangées ; gardées d'un candidat à l'autre.
+    const dejaVues = new Map();
+    const planchesSerrees = (fin, tailles) => {
+      let debut = 0;
+      return tailles.filter((t) => {
+        const liste = fin.slice(debut, (debut += t));
+        if (t < 3 || liste.some((p) => !p.format)) return false;
+        const cle = liste.map((p) => p.id).join();
+        if (!dejaVues.has(cle)) dejaVues.set(cle, plancheSurMesure(liste, PLANCHE.largeur, PLANCHE.hauteur).min < TAILLE_MIN * 0.98);
+        return dejaVues.get(cle);
+      }).length;
+    };
+
     const candidatsPour = (photos, liste = decoupages) => {
     const N = photos.length;
     const candidats = [];
@@ -1514,6 +1748,36 @@
           recit[0].push(recit[suivante].shift());
           variantes.push({ recit, fin: affectee.fin });
         }
+        // La photo d'une page y serait trop petite : elle échange sa place avec
+        // une autre de l'étape, la plus proche.
+        const petiteA = (recit, i) => photosTropPetites(recit[i], d.pages[i], i === 0 ? "bandeau" : "suite", i === 0 && Boolean(chapitre));
+        for (const v of [...variantes]) {
+          v.recit.forEach((l, i) => {
+            if (!petiteA(v.recit, i)) return;
+            for (const a of l.keys()) {
+              for (const [j, autres] of [...v.recit.entries(), [-1, v.fin]].sort((x, y) => Math.abs(x[0] - i) - Math.abs(y[0] - i))) {
+                if (j === i) continue;
+                for (const b of autres.keys()) {
+                  const recit = v.recit.map((x) => [...x]);
+                  const fin = [...v.fin];
+                  const ou = j < 0 ? fin : recit[j];
+                  [recit[i][a], ou[b]] = [ou[b], recit[i][a]];
+                  if (petiteA(recit, i) || (j >= 0 && petiteA(recit, j) && !petiteA(v.recit, j))) continue;
+                  variantes.push({ recit, fin, echange: true });
+                  return;
+                }
+              }
+            }
+            // Aucune ne convient : à plusieurs, l'une d'elles va en fin d'étape.
+            for (let a = l.length - 1; l.length >= 2 && a >= 0; a -= 1) {
+              const recit = v.recit.map((x) => [...x]);
+              const [sortie] = recit[i].splice(a, 1);
+              if (petiteA(recit, i)) continue;
+              variantes.push({ recit, fin: [...v.fin, sortie], echange: true });
+              return;
+            }
+          });
+        }
         for (const r of variantes) {
           const signature = `${k}|${r.recit.map((l) => l.map((p) => p.id).join(",")).join(";")}`;
           if (vus.has(signature)) continue;
@@ -1530,10 +1794,14 @@
             const cout =
               sansPhoto * COUT_SANS_PHOTO +
               serrees * COUT_BANDE_SERREE +
+              (r.echange ? COUT_ECHANGE : 0) +
               r.fin.length * COUT_PHOTO_EN_FIN +
               tailles.reduce((c, t) => c + (t === 1 ? 8 : t === 2 ? 4 : 0), 0) +
               (d.plus && T > 1 ? ETIRER : 0);
             candidats.push({
+              petites:
+                r.recit.filter((l, i) => photosTropPetites(l, d.pages[i], i === 0 ? "bandeau" : "suite", i === 0 && Boolean(chapitre))).length +
+                planchesSerrees(r.fin, tailles),
               pages: d.pages,
               sansPhoto,
               recit: r.recit,
@@ -1581,11 +1849,20 @@
 
     const pairs = candidats.filter(pair);
     let valides = pairs.length ? pairs : candidats;
+    // Le moins de pages à photo trop petite, avant le moins de pages : deux
+    // pages de plus valent mieux qu'une photo qu'on ne voit pas.
+    const moinsDePetites = (liste) => {
+      const n = Math.min(...liste.map((c) => c.petites));
+      return liste.filter((c) => c.petites === n);
+    };
+    if (valides.length) valides = moinsDePetites(valides);
     // Le corps serré, s'il donne une étape paire plus courte que tout le reste.
     if (serre) {
       const serres = candidatsPour(gardees, [{ pages: serre, plus: false, serre: true }]).filter(admis).filter(pair);
       const plusCourt = Math.min(...valides.map((c) => c.total));
-      if (serres.some((c) => c.total < plusCourt) || (!pairs.length && serres.length)) valides = serres;
+      const petites = Math.min(...valides.map((c) => c.petites));
+      const admissibles = serres.filter((c) => c.petites <= petites);
+      if (admissibles.some((c) => c.total < plusCourt) || (!pairs.length && serres.length)) valides = admissibles.length ? admissibles : moinsDePetites(serres);
     }
     const moins = Math.min(...valides.map((c) => c.total));
     let parmi = valides.filter((c) => c.total === moins);
@@ -1769,7 +2046,7 @@
           recoit.photos.push(photo);
           recalculer(donne);
           recalculer(recoit);
-          if (composition(a) !== composition(b)) {
+          if (composition(a) !== composition(b) && ![donne, recoit].some((p) => photosTropPetites(p.photos, p.texte, p.sorte))) {
             regle = true;
             break;
           }
@@ -1985,15 +2262,19 @@
 
   /**
    * Le gabarit d'une page quand le fun fact y prend la place d'une photo : la
-   * planche de k + 1 photos, ou, sur une page de récit à deux photos, le
-   * collage de trois. `null` si la page n'en a pas.
+   * planche de k + 1 photos. `null` si la page n'en a pas.
    */
   function gabaritAvecCase(plan) {
     if (plan.genre === "planche") {
       if (plan.pleinePage || plan.colonnes || plan.ouverture) return null;
-      return FORMATS_EMPLACEMENTS.layout_photo_page[plan.photos.length + 1] ? "layout_photo_page" : null;
+      // À deux photos et plus, il les réduisait : 137 pt pour une vue en
+      // largeur (Paul, 19/12/2026).
+      return plan.photos.length === 1 ? "layout_photo_page" : null;
     }
-    if (plan.genre === "recit" && plan.layout === "layout_split_left" && plan.photos.length === 2) return "layout_collage";
+    // Plus dans une bande sous un récit (Paul, 19/12/2026) : à trois dans la
+    // rangée, deux photos ne font que 103 à 107 pt de large, 7 % de la page —
+    // la plus petite de la référence en fait 8. Le fun fact va sur une autre
+    // page.
     return null;
   }
 
@@ -2456,7 +2737,14 @@
       // quand un récit court remontait la bande au milieu de la page — un
       // bateau à 106 pt sous les photos, sur le carnet de Gaëlle recomposé.
       // Dans la bande, il mord le coin de la photo où qu'elle soit.
-      places.push({ place: `band-bottom-${ext}`, album: false, max: 78, maxH: 90 }, { place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
+      //
+      // Jamais sur une photo de groupe : des visages vont jusqu'à ses coins.
+      // Le bateau couvrait l'épaule d'une enfant, au ras de son visage, au jour 2
+      // du carnet de Gaëlle (Paul, 19/12/2026).
+      const duCoin = ext === "left" ? plan.photos[0] : plan.photos.at(-1);
+      if (!duCoin?.groupe) {
+        places.push({ place: `band-bottom-${ext}`, album: false, max: 78, maxH: 90 }, { place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
+      }
     }
     return places.slice(0, 2);
   }
@@ -3321,7 +3609,9 @@
         a.decalage = sens * moitie;
         b.decalage = -sens * moitie;
       }
-      if ((graine >>> 5) % 3 !== 0) return;
+      // Le glissement se calcule sur deux photos de même hauteur : pas à côté
+      // d'une photo de groupe, imprimée entière.
+      if (a.entiere || b.entiere || (graine >>> 5) % 3 !== 0) return;
       const sans = [visages(a), visages(b)].map((n) => n === 0);
       if (!sans[0] && !sans[1]) return;
       const dessous = sans[0] && sans[1] ? (graine >>> 7) % 2 : sans[0] ? 0 : 1;
@@ -3384,15 +3674,9 @@
   const HAUT_BANDE = 22;
   /** La bande la plus haute, padding compris. */
   const BANDE_MAX = 322;
-  /** Le poids d'un post-it posé dans une bande, à la place d'une photo. */
-  const POIDS_ENCART = 0.85;
-  /** Le format supposé d'une photo dont on ne connaît pas les dimensions. */
-  const FORMAT_INCONNU = 0.8;
 
   /** Les gabarits dont la bande de photos s'ajuste (`.mb-gallery--ajustee`). */
   const BANDES_AJUSTABLES = ["layout_split_left", "layout_collage", "layout_chapter_map"];
-
-  const poidsDe = (format) => Math.round(Math.min(2, Math.max(0.5, format || FORMAT_INCONNU)) * 100) / 100;
 
   /**
    * La bande de photos ajustée (Hugo, 15/10/2026, « PDF 9 ») : chaque photo y
@@ -3405,21 +3689,37 @@
    * À hauteur `h`, la photo de format `f` et de poids `f` a pour emplacement
    * `f × u / h`, où `u` est la largeur utile divisée par la somme des poids :
    * toutes les photos se rognent dans la même proportion, `1 − h / u` ou
-   * `1 − u / h`. `null` quand la bande ne s'y prête pas — une photo de groupe,
-   * qui ne se rogne pas, ou des photos trop larges pour une seule rangée :
-   * la bande garde alors ses emplacements fixes.
+   * `1 − u / h`. `null` quand la bande ne s'y prête pas — des photos trop
+   * larges pour une seule rangée : la bande garde alors ses emplacements fixes.
+   *
+   * **Une photo de groupe s'y imprime entière** (`entiere`, Paul, 19/12/2026) :
+   * à la largeur que lui donne son poids, sa hauteur est `u`, et on ne la rogne
+   * pas au-delà — la bande, elle, ne dépasse `u` que de 15 %, pour que ses
+   * voisines ne la dominent pas. Avant, une seule photo de groupe rendait
+   * toute la bande à ses cases égales : au jour 2 du carnet de Gaëlle, la
+   * photo des quatre voyageurs faisait 107 × 76 pt à côté d'un verre de
+   * 107 × 184.
    */
-  function bandeAjustee(photos, avecEncart) {
-    if (photos.some((p) => p.groupe)) return null;
-    const poids = photos.map((p) => poidsDe(p.format));
-    const n = photos.length + (avecEncart ? 1 : 0);
-    const somme = poids.reduce((a, b) => a + b, 0) + (avecEncart ? POIDS_ENCART : 0);
-    const u = (LARGEUR_COLONNE - ECART_BANDE * (n - 1) - JEU_BANDE) / somme;
+  function bandeAjustee(photos, hauteurMax = BANDE_MAX - HAUT_BANDE) {
+    if (photos.some((p) => p.groupe && !p.format)) return null;
+    const groupe = photos.some((p) => p.groupe);
+    const L = LARGEUR_COLONNE - ECART_BANDE * (photos.length - 1) - JEU_BANDE;
+    const { cadres } = rangeeSurMesure(photos, L, hauteurMax);
+    const u = L / cadres.reduce((x, y) => x + y, 0);
     // À 160 pt de bande, la plus basse que tolère le gabarit (138 pt de
     // photo), elles se rogneraient de plus de 30 % : un portrait, une photo en
     // largeur et un portrait (u ≈ 104) passent encore.
     if (u < 96) return null;
-    return { poids, bandeMax: Math.round(Math.min(BANDE_MAX, u * 1.33 + HAUT_BANDE)) };
+    const poids = cadres.map((c) => Math.round(c * 100) / 100);
+    // Une photo entière a sa largeur à elle ; les autres se partagent le reste.
+    // Des `flex-grow` dont la somme est sous 1 n'en prendraient qu'une partie.
+    const reste = poids.reduce((x, p, i) => x + (photos[i].groupe ? 0 : p), 0);
+    if (groupe && reste > 0 && reste < 1) poids.forEach((p, i) => (poids[i] = photos[i].groupe ? p : Math.round((p / reste) * 100) / 100));
+    return {
+      poids,
+      bandeMax: Math.round(Math.min(BANDE_MAX, u * grandit(photos, cadres) + HAUT_BANDE)),
+      entieres: photos.map((p) => (p.groupe ? { format: Math.round(p.format * 1000) / 1000, hauteur: Math.round(Math.min(u, BANDE_MAX - HAUT_BANDE)) } : null)),
+    };
   }
 
   /**
@@ -3908,16 +4208,18 @@
       };
       if (plan.genre === "planche" && plan.ouverture) {
         const e = plan.bandeau;
+        const rangs = plan.photos.length >= 3 && plan.photos.every((p) => p.format) ? plancheSurMesure(plan.photos, PLANCHE.largeur, PLANCHE.hauteurIntro) : null;
         return {
-          title: e.titre,
+          title: typographie(e.titre),
           date: e.dateLongue,
           city: e.lieu || "",
           country: e.destination || "",
           day_intro: { day_number: e.numero, location: e.lieuComplet, date: e.dateLongue },
           body_html: "",
           ...drapeaux("layout_photo_wall_intro"),
-          photos: habillerPhotos(plan, placerPhotos("layout_photo_page", plan.photos), rangPage),
-          fun_facts: plan.encart ? [plan.encart.texte] : [],
+          ...(rangs ? { rangees: rangs.rangees } : {}),
+          photos: habillerPhotos(plan, rangs ? photosEnRangees(plan.photos, rangs) : placerPhotos("layout_photo_page", plan.photos), rangPage),
+          fun_facts: plan.encart ? [typographie(plan.encart.texte)] : [],
           // Plus de mention « rédigé par IA » sous un fun fact (Hugo, 15/10/2026).
           ...(plan.encart ? { fun_facts_title: plan.encart.titre } : {}),
           sticker_groups: [],
@@ -3927,11 +4229,15 @@
       if (plan.genre === "planche") {
         // Une photo seule en largeur : l'emplacement de la page d'album se couche.
         const paysage = !plan.pleinePage && !plan.caseEncart && plan.photos.length === 1 && plan.photos[0].format > 1;
+        // Trois photos et plus : en rangées à leurs formats. Cinq sans groupe
+        // gardent les deux colonnes décalées quand elles y tiennent.
+        const colonnes = plan.colonnes && photosAdmises("planche_colonnes", plan.photos);
+        const rangs = !colonnes && plan.photos.length >= 3 && plan.photos.every((p) => p.format) ? plancheSurMesure(plan.photos, PLANCHE.largeur, PLANCHE.hauteur) : null;
         const gabarit = plan.pleinePage
           ? "pleine_page"
           : paysage
             ? "album_paysage"
-            : plan.colonnes
+            : colonnes
               ? "planche_colonnes"
               : "layout_photo_page";
         return {
@@ -3940,21 +4246,25 @@
           ...drapeaux("layout_photo_page"),
           ...(plan.pleinePage ? { pleine_page: true } : {}),
           ...(paysage ? { album_paysage: true } : {}),
-          ...(plan.colonnes ? { planche_colonnes: true } : {}),
-          photos: habillerPhotos(plan, photosRendues(plan, gabarit), rangPage),
+          ...(colonnes ? { planche_colonnes: true } : {}),
+          ...(rangs ? { rangees: rangs.rangees } : {}),
+          photos: habillerPhotos(plan, rangs ? photosEnRangees(plan.photos, rangs) : photosRendues(plan, gabarit), rangPage),
           // Le fun fact d'une page de photos prend l'emplacement d'une photo
           // (Hugo, 14/10/2026) : `case_fun_fact` en dit le rang.
           ...(plan.caseEncart ? { case_fun_fact: plan.caseEncart.c } : {}),
-          fun_facts: plan.encart ? [plan.encart.texte] : [],
+          fun_facts: plan.encart ? [typographie(plan.encart.texte)] : [],
           ...(plan.encart ? { fun_facts_title: plan.encart.titre } : {}),
           sticker_groups: [],
           ...decors,
         };
       }
       // Une bande de photos ajustée au format de chacune (`bandeAjustee`).
-      const bande = BANDES_AJUSTABLES.includes(plan.layout) && casesDe(plan) >= 2 ? bandeAjustee(plan.photos, Boolean(plan.caseEncart)) : null;
+      const bande = BANDES_AJUSTABLES.includes(plan.layout) && casesDe(plan) >= 2 ? bandeAjustee(plan.photos, hauteurDeBande(plan.texte, plan.sorte, plan.layout === "layout_chapter_map")) : null;
       const photos = bande
-        ? (plan.caseEncart ? plan.caseEncart.ordre.map((k) => plan.photos[k]) : plan.photos).map((p) => ({ url: p.src, poids: poidsDe(p.format) }))
+        ? plan.photos.map((p) => {
+            const entiere = bande.entieres[plan.photos.indexOf(p)];
+            return { url: p.src, poids: bande.poids[plan.photos.indexOf(p)], ...(entiere ? { entiere } : {}) };
+          })
         : photosRendues(plan, plan.layout);
       // Le récit coupé par la bande du milieu, en deux morceaux.
       const [avant, apres] = plan.layout === "layout_recit_encart_milieu" ? couperEnDeux(plan.texte) : [plan.texte, []];
@@ -3964,15 +4274,15 @@
         body_html: paragraphesEnHtml(avant),
         ...(apres.length ? { body_html_apres: paragraphesEnHtml(apres) } : {}),
         photos: habillerPhotos(plan, photos, rangPage),
-        ...(bande ? { bande_max: bande.bandeMax, ...(plan.caseEncart ? { poids_fun_fact: POIDS_ENCART } : {}) } : {}),
+        ...(bande ? { bande_max: bande.bandeMax } : {}),
         ...(trio ? { trio_cote: trios++ % 2 ? "droite" : "gauche" } : {}),
         ...(plan.caseEncart ? { case_fun_fact: plan.caseEncart.c } : {}),
-        fun_facts: plan.encart ? [plan.encart.texte] : [],
+        fun_facts: plan.encart ? [typographie(plan.encart.texte)] : [],
         // Le titre du post-it varie d'un encart à l'autre ; plus de mention
         // « rédigé par IA » sous un fun fact (Hugo, 15/10/2026).
         ...(plan.encart ? { fun_facts_title: plan.encart.titre } : {}),
         // Le quiz est écrit par le modèle : la page le dit, en petit.
-        ...(plan.quiz ? { quiz: plan.quiz, ai_note: "Quiz rédigé par IA" } : {}),
+        ...(plan.quiz ? { quiz: quizTypographie(plan.quiz), ai_note: "Quiz rédigé par IA" } : {}),
         sticker_groups: [],
         ...decors,
         ...(plan.taille ? { taille_texte: plan.taille } : {}),
@@ -3981,7 +4291,7 @@
       if (!plan.bandeau) return { title: "", ...jour };
       const e = plan.bandeau;
       return {
-        title: e.titre,
+        title: typographie(e.titre),
         date: e.dateLongue,
         city: e.lieu || "",
         country: e.destination || "",
@@ -4145,6 +4455,13 @@
     affecterPhotos,
     structurerEtape,
     placerPhotos,
+    cadreSurMesure,
+    rangeeSurMesure,
+    plancheSurMesure,
+    photosTropPetites,
+    SURFACE_PAGE,
+    TAILLE_MIN,
+    RAPPORT_MAX,
     varierDoublesPages,
     placerEncarts,
     placerQuiz,
@@ -4173,6 +4490,7 @@
     TOLERANCE_PAGES_CIBLE,
     corpsAmple,
     paragraphesEnHtml,
+    typographie,
     rognage,
     layoutAvecEncart,
     bandeAjustee,
