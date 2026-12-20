@@ -11,11 +11,12 @@ import { installOfflineRouting, renderTemplateToHtml, settle } from "../../src/s
  * 35 %, à 26 pt de la photo : mesuré sur 150 pages rendues, aucune carte sur
  * 23 ne touchait une photo.
  *
- * La carte s'élargit donc jusque sous la photo, qui passe par-dessus. Ce test
- * tient ce que la mesure a établi, dans le navigateur du rendu : la carte
- * touche, la photo est dessus, et rien de ce qui se lit sur la carte — son
- * titre, son texte — ne passe dessous, aux angles extrêmes que le composeur
- * donne à la photo et avec le plus long fun fact permis.
+ * La carte s'élargit donc jusque sur la photo, et passe devant : « l'étiquette
+ * fun fact doit toujours être au-dessus de la photo et non en dessous » (Paul,
+ * 20/12/2026 ; elle glissait dessous depuis le 09/12). Ce test le tient dans
+ * le navigateur du rendu : la carte touche, elle est dessus, elle ne cache de
+ * la photo qu'un bord — jamais son étiquette de titre —, aux angles extrêmes
+ * que le composeur donne à la photo et avec le plus long fun fact permis.
  *
  * Il vit avec la suite visuelle parce que c'est elle que la CI lance dans un
  * conteneur qui porte Chromium. Sans navigateur, il se saute. Il mesure des
@@ -45,6 +46,9 @@ const COURT = "Bogotá est perchée à 2 640 m d'altitude, l'une des capitales l
 const LONG = "Siquijor est surnommée l'île de feu : les Espagnols y voyaient danser des nuées de lucioles, la nuit, depuis le pont de leurs hauts galions.";
 const RECIT = "<p>Nous avons quitté le port au lever du jour, les sacs encore humides de la veille. Le chauffeur connaissait chaque virage.</p>";
 
+/** 18 signes : la plus large des étiquettes au grand corps. */
+const ETIQUETTE = "Façade de Queluz !";
+
 type Cas = { gabarit: string; angle: number; texte: string; echelle?: number };
 /** Les trois gabarits où la carte et la photo sont voisines, aux bornes de l'angle de la photo. */
 const CAS: Cas[] = [
@@ -58,14 +62,14 @@ const CAS: Cas[] = [
 
 function jour({ gabarit, angle, texte, echelle }: Cas, n: number): Record<string, unknown> {
   const commun = { fun_facts: [texte], fun_facts_title: "Infos", body_html: RECIT, ...(echelle ? { band_scale: echelle } : {}) };
-  if (gabarit === "flottante") return { ...commun, title: "", layout_story_facts: true, photos: [{ url: PHOTO, angle }] };
+  if (gabarit === "flottante") return { ...commun, title: "", layout_story_facts: true, photos: [{ url: PHOTO, angle, label: ETIQUETTE }] };
   if (gabarit === "bas") {
-    return { ...commun, title: `Jour ${n}`, day_intro: { day_number: String(n) }, layout_recit_deux_photos: true, photos: [{ url: PHOTO, angle: 3 }, { url: PHOTO, angle }] };
+    return { ...commun, title: `Jour ${n}`, day_intro: { day_number: String(n) }, layout_recit_deux_photos: true, photos: [{ url: PHOTO, angle: 3 }, { url: PHOTO, angle, label: ETIQUETTE }] };
   }
-  return { ...commun, title: "", layout_recit_encart_milieu: true, body_html_apres: RECIT, photos: [{ url: PHOTO, angle }] };
+  return { ...commun, title: "", layout_recit_encart_milieu: true, body_html_apres: RECIT, photos: [{ url: PHOTO, angle, label: ETIQUETTE }] };
 }
 
-type Mesure = { largeurPct: number; photoPct: number; contenu: number; recit: number; dessus: string };
+type Mesure = { largeurPct: number; photoPct: number; etiquette: number; recit: number; dessus: string };
 
 describe.runIf(disponible)("la carte contre la photo", () => {
   let browser: Browser;
@@ -123,14 +127,9 @@ describe.runIf(disponible)("la carte contre la photo", () => {
         const qc = boite(carte);
         // La photo que la carte touche le plus.
         const voisine = photos.map((ph) => ({ ...ph, rec: commun(qc, ph.q) })).sort((a, b) => b.rec - a.rec)[0]!;
-        // Ce qui se lit sur la carte, tourné avec elle.
-        const rc = carte.getBoundingClientRect(), cx = (rc.left + rc.right) / 2, cy = (rc.top + rc.bottom) / 2;
-        const a = (angleDe(carte) * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a);
-        const contenu = [...carte.querySelectorAll<HTMLElement>(".mb-card__title, .mb-card__body")].reduce((somme, e) => {
-          const x0 = e.offsetLeft - carte.offsetWidth / 2, y0 = e.offsetTop - carte.offsetHeight / 2;
-          const q = [[x0, y0], [x0 + e.offsetWidth, y0], [x0 + e.offsetWidth, y0 + e.offsetHeight], [x0, y0 + e.offsetHeight]].map(([x, y]) => [cx + x! * co - y! * si, cy + x! * si + y! * co]);
-          return somme + photos.reduce((u, ph) => u + commun(q, ph.q), 0);
-        }, 0);
+        // Ce que la carte cache de l'étiquette de titre de la photo : aux 9 points de l'étiquette, qui est devant ?
+        const re = pg.querySelector(".mb-photo__label")!.getBoundingClientRect();
+        const etiquette = [0.1, 0.5, 0.9].flatMap((fx) => [0.25, 0.5, 0.75].map((fy) => document.elementFromPoint(re.left + re.width * fx, re.top + re.height * fy))).filter((e) => e?.closest(".mb-card")).length;
         // Les lignes du récit, hors carte et photos.
         let recit = 0;
         const tw = document.createTreeWalker(pg, NodeFilter.SHOW_TEXT);
@@ -147,7 +146,7 @@ describe.runIf(disponible)("la carte contre la photo", () => {
         return {
           largeurPct: (100 * carte.offsetWidth) / largeurPage,
           photoPct: (100 * voisine.rec) / aire(voisine.q),
-          contenu,
+          etiquette,
           recit,
           dessus: sous?.closest(".mb-photo") ? "photo" : sous?.closest(".mb-card") ? "carte" : "rien",
         };
@@ -171,10 +170,10 @@ describe.runIf(disponible)("la carte contre la photo", () => {
     expect(mesures[i]!.photoPct).toBeLessThan(7);
   });
 
-  it.each(CAS.map((c, i) => [nom(c), i] as const))("passe sous la photo, sans rien y perdre de ce qui se lit — %s", (_, i) => {
-    expect(mesures[i]!.dessus).toBe("photo");
+  it.each(CAS.map((c, i) => [nom(c), i] as const))("passe devant la photo, sans cacher son étiquette ni le récit — %s", (_, i) => {
+    expect(mesures[i]!.dessus).toBe("carte");
+    expect(mesures[i]!.etiquette).toBe(0);
     // En px² : moins d'un demi-point carré, l'arrondi du calcul.
-    expect(mesures[i]!.contenu).toBeLessThan(1);
     expect(mesures[i]!.recit).toBeLessThan(1);
   });
 

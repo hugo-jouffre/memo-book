@@ -66,7 +66,7 @@ Tous ne concernent pas les agents. Ceux qui les concernent :
 - **Fun facts.** À OFF, aucun encart, nulle part. À ON, **à peu près un encart
   toutes les trois pages** (13/10/2026), posé dans la page ou, faute de place,
   à la place d'une photo quand le gabarit de la page a un emplacement libre
-  (14/10/2026), jamais par-dessus — tant que l'étape a des faits qui passent le seuil
+  (14/10/2026) ; il se colle alors sur le bord de la voisine, devant elle (20/12/2026) — tant que l'étape a des faits qui passent le seuil
   de pertinence. Un carnet sans matière en aura moins : on n'invente pas.
 - **Pointillés.** La réglure du papier, sous le texte. À OFF, la page reste
   blanche sous le récit ; le rythme vertical, lui, ne change pas.

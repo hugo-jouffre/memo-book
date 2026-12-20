@@ -20,10 +20,10 @@ import { mesurerGeometrie, type Rect } from "../../src/services/remplissage.js";
  *     photo et fun fact        35,5 %, et 8,1 % de blanc entre les deux
  *
  * Ce test tient la nouvelle géométrie dans le navigateur du rendu : la photo
- * couvre la page ; le post-it se glisse sous son bord — la photo reste dessus,
- * le fun fact ne se pose jamais par-dessus une photo (14/10/2026) — sans que
- * rien de ce qui se lit passe dessous, aux angles extrêmes que le composeur
- * donne à la photo ; et les formats que le composeur prête aux emplacements
+ * couvre la page ; le post-it se colle sur son bord — devant elle, toujours
+ * (Paul, 20/12/2026 : « au-dessus de la photo et non en dessous ») —, avec son
+ * scotch, sans en cacher plus que le bord ni toucher son étiquette de titre,
+ * aux angles extrêmes que le composeur donne à la photo ; et les formats que le composeur prête aux emplacements
  * (`FORMATS_EMPLACEMENTS`) sont ceux que le gabarit dessine — c'est sur eux
  * qu'il juge le rognage.
  */
@@ -73,12 +73,16 @@ type Mesure = {
   /** Les points du titre et du texte du post-it où la photo passe par-dessus. */
   sousLaPhoto: number;
   /**
-   * Au milieu du bord du post-it qui touche la photo, 2 pt en dedans : la
-   * photo est-elle dessus ? Le milieu, parce que c'est là que l'inclinaison
+   * Au milieu du bord du post-it qui touche la photo, 5 pt en dedans : le
+   * post-it est-il dessus ? Le milieu, parce que c'est là que l'inclinaison
    * de la photo ne déplace pas son bord — la boîte englobante d'une photo
    * tournée, elle, descend plus bas que la photo.
    */
-  photoDessus: boolean | null;
+  postitDessus: boolean | null;
+  /** Le scotch du post-it, en son milieu : se voit-il ? */
+  scotchVu: boolean | null;
+  /** Le post-it recouvre-t-il l'étiquette de titre de la photo ? */
+  etiquetteCachee: boolean;
 };
 
 describe.runIf(disponible)("une photo seule prend la page", () => {
@@ -123,18 +127,26 @@ describe.runIf(disponible)("une photo seule prend la page", () => {
           }
         }
       }
-      let photoDessus: boolean | null = null;
+      let postitDessus: boolean | null = null;
+      let scotchVu: boolean | null = null;
       const photo = pg.querySelector(".mb-photo:not(.mb-photo--fun-fact) img");
       if (carte && photo) {
         const a = carte.getBoundingClientRect();
         const b = photo.getBoundingClientRect();
         const enBas = a.top + a.height / 2 > b.top + b.height / 2;
         const pt = P.height / 595;
-        const y = enBas ? a.top + 2 * pt : a.bottom - 2 * pt;
-        photoDessus = Boolean(document.elementFromPoint(a.left + a.width / 2, y)?.closest(".mb-photo:not(.mb-photo--fun-fact)"));
+        const y = enBas ? a.top + 5 * pt : a.bottom - 5 * pt;
+        const vu = (x: number, v: number, sel: string) => Boolean(document.elementFromPoint(x, v)?.closest(sel));
+        postitDessus = vu(a.left + a.width / 2, y, ".mb-card");
+        const t = carte.querySelector(".mb-card__tape")!.getBoundingClientRect();
+        scotchVu = vu(t.left + t.width / 2, t.top + t.height / 2, ".mb-card");
       }
+      const etiquette = pg.querySelector(".mb-photo__label");
+      const coupe = (x: DOMRect, y: DOMRect) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
       return {
-        photoDessus,
+        postitDessus,
+        scotchVu,
+        etiquetteCachee: Boolean(carte && etiquette && coupe(carte.getBoundingClientRect(), etiquette.getBoundingClientRect())),
         formats: [...pg.querySelectorAll<HTMLElement>(".mb-photo")].map((el) => ({
           ff: el.classList.contains("mb-photo--fun-fact"),
           f: el.offsetWidth / el.offsetHeight,
@@ -173,15 +185,20 @@ describe.runIf(disponible)("une photo seule prend la page", () => {
   // gauche quand il est en bas, vers la droite quand il est en haut ; de 2 à 5°.
   for (const [c, angles] of [[1, [-2, -5]], [0, [2, 5]]] as const) {
     for (const angle of angles) {
-      it(`glisse le post-it sous le bord de la photo, sans rien cacher de ce qui se lit (case ${c}, photo à ${angle}°)`, async () => {
-        const m = await mesurer(planche([{ ...PORTRAIT, angle }], avecFF(c)));
+      it(`colle le post-it sur le bord de la photo, sans cacher ni son étiquette ni son sujet (case ${c}, photo à ${angle}°)`, async () => {
+        const m = await mesurer(planche([{ ...PORTRAIT, angle, label: "Casemates Square" }], avecFF(c)));
         const photo = m.images[0]!;
         const carte = m.carte!;
         // Il touche la photo…
         expect(touche(carte, photo)).toBe(true);
-        // …dessous : la photo reste entière, et le titre et le texte du post-it restent lisibles.
-        expect(m.photoDessus).toBe(true);
+        // …dessus : son titre, son texte et son scotch se voient en entier.
+        expect(m.postitDessus).toBe(true);
+        expect(m.scotchVu).toBe(true);
         expect(m.sousLaPhoto).toBe(0);
+        // Il n'en cache que le bord, inclinaison comprise, et pas son étiquette.
+        const mord = c === 1 ? photo.y + photo.hauteur - carte.y : carte.y + carte.hauteur - photo.y;
+        expect(mord / photo.hauteur).toBeLessThan(0.11);
+        expect(m.etiquetteCachee).toBe(false);
         // Il reste entier sur la page.
         expect(carte.x).toBeGreaterThanOrEqual(0);
         expect(carte.x + carte.largeur).toBeLessThanOrEqual(m.page.largeur);
