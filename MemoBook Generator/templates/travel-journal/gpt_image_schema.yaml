@@ -577,6 +577,27 @@ $defs:
           la première, en points, pour la chevaucher. Calculé par le composeur
           (`desalignerBandes`, `glissementDeBande`) pour couvrir 4 % de la photo de
           dessous ; celle de dessus porte `devant`.
+      contourne_cale:
+        type: number
+        description: >
+          Sur `layout_recit_photo` : de combien la photo contournée descend sous le
+          haut du récit, en points. Calculé par le composeur (`contourneADeux`,
+          `contourneSeule`).
+      photos_empilees:
+        type: boolean
+        description: Deux photos l'une sous l'autre, décalées, au lieu d'une rangée basse (`pileDePhotos`).
+      flottante_empilee:
+        type: boolean
+        description: Sous un récit très court, la photo et le post-it l'un sous l'autre.
+      rangees:
+        type: array
+        description: >
+          Une page de trois à cinq photos en rangées : les rangs des photos
+          (`photos[]`) de chaque rangée, de haut en bas. Chaque photo porte son
+          `cadre`. Calculé par le composeur (`plancheSurMesure`).
+        items:
+          type: array
+          items: { type: integer }
       layout_story_opener:
         type: boolean
         description: "Layout #5bis : pleine page d'ouverture de jour avec 1-3 photos (kicker + récit)."
@@ -674,6 +695,26 @@ $defs:
                   description: >
                     Dans une bande ajustée (`bande_max`) : la part de largeur de la
                     photo, son format borné à [0,5 ; 2]. Calculé par le composeur.
+                cadre:
+                  type: object
+                  required: [l, h]
+                  description: >
+                    La case de la photo, en points, à sa forme : seule à côté du récit ou
+                    de la carte, ou sur une page de trois à cinq photos (`rangees`).
+                    Calculée par le composeur (`cadreSurMesure`, `plancheSurMesure`).
+                  properties:
+                    l: { type: number }
+                    h: { type: number }
+                entiere:
+                  type: object
+                  required: [format, hauteur]
+                  description: >
+                    Une photo de groupe dans une bande ajustée : imprimée entière, à son
+                    `format` (largeur / hauteur), sur `hauteur` points au plus. Calculé
+                    par le composeur (`bandeAjustee`).
+                  properties:
+                    format: { type: number }
+                    hauteur: { type: number }
                 angle:
                   type: number
                   minimum: -8

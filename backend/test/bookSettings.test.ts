@@ -203,7 +203,9 @@ describe("réglages du carnet de l'app", () => {
     const quizDe = (quizEnabled?: boolean) =>
       (applyBookSettings(sansPhoto, { ...reglages, ...(quizEnabled === undefined ? {} : { quizEnabled }) })["days"] as Record<string, unknown>[])
         .map((jour) => jour["quiz"])
-        .filter(Boolean);
+        .filter(Boolean)
+        // Le composeur pose ses espaces insécables (`typographie`).
+        .map((q) => JSON.parse(JSON.stringify(q).replaceAll("\u00a0", " ")) as unknown);
     expect(quizDe(false)).toEqual([]);
     expect(quizDe()).toEqual([quiz]);
     expect(quizDe(true)).toEqual([quiz]);

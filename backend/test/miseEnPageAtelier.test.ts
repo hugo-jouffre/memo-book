@@ -18,7 +18,11 @@ const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   cadreDuVoyage: (lieux: unknown[], pays: string, contours: unknown) => [number, number, number, number] | null;
   composition: (plan: unknown) => string;
   layoutAvecEncart: (plan: unknown) => string | null;
-  bandeAjustee: (photos: unknown[], avecEncart: boolean) => { poids: number[]; bandeMax: number } | null;
+  bandeAjustee: (
+    photos: unknown[],
+    hauteurMax?: number,
+  ) => { poids: number[]; bandeMax: number; entieres: ({ format: number; hauteur: number } | null)[] } | null;
+  typographie: (texte: string) => string;
   couperEnDeux: (texte: string[]) => [string[], string[]];
   inclinerPhotos: (jours: Jour[], pagesAvant: number, graines?: (photo: unknown) => number | null) => Jour[];
   angleSticker: (famille: string | undefined, fichier: string, place: string, tour?: number) => number | null;
@@ -37,6 +41,9 @@ const contours = JSON.parse(
 const phrase = (sujet: string) =>
   `Le matin nous sommes allés voir ${sujet} et nous y sommes restés longtemps, ravis de la journée. `;
 const paragrapheDe = (sujet: string, n = 3) => Array.from({ length: n }, () => phrase(sujet)).join("");
+
+/** Le payload compose ses espaces insécables (`typographie`) ; les données du test, non. */
+const sansInsecables = <T>(x: T): T => JSON.parse(JSON.stringify(x).replaceAll("\u00a0", " ")) as T;
 
 const photo = (id: string, format = 0.75) => ({ id, src: `https://exemple.test/${id}.jpg`, format, groupe: false });
 const url = (p: string | { url: string }) => (typeof p === "string" ? p : p.url);
@@ -92,7 +99,9 @@ describe("mise en page de l'atelier", () => {
     };
     const jours = M.composerJours([etape(recit, photos, analyse)]);
     const pageDe = (id: string) => jours.findIndex((j) => j.photos.some((p) => url(p).includes(`/${id}.`)));
-    expect(pageDe("a")).toBe(pageDe("b"));
+    // Sur la même page, ou en face : une page de suite a toujours ses deux
+    // photos (Paul, 19/12/2026), quitte à en prendre une à sa voisine.
+    expect(Math.floor(pageDe("a") / 2)).toBe(Math.floor(pageDe("b") / 2));
   });
 
   it("ne perd aucun mot du récit", () => {
@@ -163,7 +172,9 @@ describe("mise en page de l'atelier", () => {
           ? "recit+deux-photos"
           : j["layout_photos_en_tete"]
             ? "photos-en-tete"
-            : j.photos.length === 0
+            : j["layout_recit_photo"]
+              ? "recit+photos"
+              : j.photos.length === 0
               ? "texte"
               : j.photos.length === 1
                 ? "texte+photo"
@@ -437,18 +448,14 @@ describe("mise en page de l'atelier", () => {
       expect(planches.map((j) => Boolean(j["planche_colonnes"]))).toEqual([true, false]);
     });
 
-    it("donne au contour d'une photo réduite la taille de l'image, pas de l'emplacement", () => {
-      // Une photo de groupe n'est jamais rognée : réduite, son tirage occupe
-      // une part de l'emplacement, à son format.
+    it("donne à une photo de groupe seule une case à son format : ni rognée, ni réduite", () => {
+      // Jusqu'au 19/12/2026, elle était réduite dans une case de forme fixe.
       const groupe = { ...photo("groupe", 1.5), groupe: true };
       const jours = M.composerJours([etape(paragrapheDe("le marché", 2), [groupe])]);
-      const reduite = jours.flatMap((j) => j.photos).find((p) => typeof p !== "string" && p["fit" as "url"] === "contain") as
-        | { tirage?: [number, number] }
-        | undefined;
-      expect(reduite?.tirage).toBeDefined();
-      const [l, h] = reduite!.tirage!;
-      expect(Math.max(l, h)).toBe(100);
-      expect(Math.min(l, h)).toBeLessThan(100);
+      const [seule] = jours.flatMap((j) => j.photos) as unknown as { cadre?: { l: number; h: number }; fit?: string }[];
+      expect(seule!.fit).toBeUndefined();
+      expect(seule!.cadre!.l / seule!.cadre!.h).toBeCloseTo(1.5, 1);
+      expect(seule!.cadre!.l).toBeGreaterThan(200);
     });
   });
 
@@ -792,12 +799,39 @@ describe("mise en page de l'atelier", () => {
   });
 
   describe("récit qui contourne une grande photo (maquette faite à la main)", () => {
-    it("fait contourner au récit une photo en hauteur, avec son étiquette de titre", () => {
+    /**
+     * « Trop de vide ici, dans ce cas de figure je veux toujours deux photos »
+     * (Paul, 19/12/2026, devant la page de Gibraltar du carnet de Gaëlle).
+     */
+    const suite = [paragrapheDe("Gibraltar", 4), paragrapheDe("le rocher", 4), paragrapheDe("les tunnels", 3)].join("\n\n");
+    it("a toujours deux photos quand le récit en contourne une et laisse la place", () => {
+      const ids = ["a", "b", "c", "d", "e"];
+      const analyse = { photos: ids.map((id, i) => ({ id, paragraphe: Math.min(2, i), legende: id === "c" ? "Vue des tunnels" : "" })) };
+      const jours = M.composerJours([etape(suite, ids.map((id) => photo(id)), analyse, "Gibraltar")], { pagesAvant: 1 });
+      // Les pages de suite : sous un bandeau, une seule photo remplit la page.
+      const pages = jours.filter((j) => j["layout_recit_photo"] && !j["day_intro"]);
+      expect(pages.length).toBeGreaterThan(0);
+      for (const page of pages) {
+        expect(page.photos).toHaveLength(2);
+        const [a, b] = page.photos as unknown as { cadre: { l: number; h: number }; angle: number }[];
+        // Chacune à sa taille, en diagonale, penchées en sens opposés.
+        for (const { cadre } of [a!, b!]) expect((cadre.l * cadre.h) / (419.5 * 595.3)).toBeGreaterThanOrEqual(0.08);
+        expect(a!.angle * b!.angle).toBeLessThan(0);
+        expect(page["contourne_cale"]).toBeGreaterThan(0);
+        // Le bas est pris par la seconde photo : pas de post-it par-dessus.
+        expect(page["fun_facts"]).toEqual([]);
+      }
+    });
+
+    it("ne contourne pas une photo seule quand le bas de la page resterait blanc : elle grandit sous le récit", () => {
       const analyse = { photos: [{ id: "riz", paragraphe: 0, scene: "rizières en terrasses", legende: "Rizières de Banaue" }] };
       const jours = M.composerJours([etape(paragrapheDe("les rizières", 4), [photo("riz", 0.75)], analyse, "Banaue")]);
-      const page = jours.find((j) => j["layout_recit_photo"])!;
-      expect(page).toBeTruthy();
+      expect(jours.some((j) => j["layout_recit_photo"])).toBe(false);
+      const page = jours.find((j) => j.photos.length)!;
       expect(page.photos[0]).toMatchObject({ label: "Rizières de Banaue" });
+      const { l, h } = (page.photos[0] as unknown as { cadre: { l: number; h: number } }).cadre;
+      // 165 × 162 pt avant, au milieu d'un blanc.
+      expect(l * h).toBeGreaterThan(1.5 * 165 * 162);
     });
 
     it("garde la grande photo en tête pour une photo en largeur", () => {
@@ -805,14 +839,15 @@ describe("mise en page de l'atelier", () => {
       expect(jours.some((j) => j["layout_recit_photo"])).toBe(false);
     });
 
-    it("pose le fun fact en post-it à côté de la photo quand le récit laisse la place", () => {
+    it("pose le fun fact à côté de la photo, sous le récit, plutôt que sous une photo contournée", () => {
       const analyse = {
         photos: [{ id: "riz", paragraphe: 0, scene: "rizières" }],
         funFact: { texte: "Les rizières de Banaue ont deux mille ans.", titre: "Infos", registre: "histoire", paragraphe: 0, pertinence: 9 },
       };
       const jours = M.composerJours([etape(paragrapheDe("les rizières", 4), [photo("riz", 0.75)], analyse, "Banaue")], { funFacts: true });
       const page = jours.find((j) => (j["fun_facts"] as string[]).length)!;
-      expect(page["layout_recit_photo"]).toBe(true);
+      expect(page["layout_recit_photo"]).toBe(false);
+      expect(page.photos).toHaveLength(1);
       expect(page["fun_facts_title"]).toBe("Infos");
     });
   });
@@ -1314,31 +1349,16 @@ describe("mise en page de l'atelier", () => {
       expect(jours.flatMap((j) => j.photos)).toHaveLength(54);
     });
 
-    it("prend le troisième emplacement d'un collage quand la bande de deux photos n'a plus de place dans la page", () => {
-      // Un récit trop long pour la carte à côté des deux photos (plus de 230
-      // signes) : le fun fact entre dans la bande, si les photos tiennent dans
-      // les colonnes du collage.
+    it("ne prend plus la place d'une photo dans une bande : à trois, elles ne font que 7 % de la page", () => {
+      // Jusqu'au 19/12/2026, le fun fact entrait dans la bande en troisième
+      // case, et ses deux voisines tombaient à 103 pt de large (Paul).
       const recit = Array.from({ length: 4 }, (_, i) => paragrapheDe(`la ville ${i}`, 2)).join(" ");
-      // Cinq photos, et non neuf : au-delà, le récit en porte assez pour que
-      // les pages passent en trios (Hugo, 08/12/2026 — `COUT_PHOTO_EN_FIN`).
-      // Le collage reste bien le gabarit de ce cas, et il porte toujours
-      // l'encart dans sa troisième case.
       const jours = M.composerJours(
         [etape(recit, Array.from({ length: 5 }, (_, k) => photo(`p${k}`)), encart("Un fait.", 9))],
         { funFacts: true },
       );
-      const hote = jours.find((j) => (j["fun_facts"] as string[]).length)!;
-      expect(hote["layout_collage"]).toBe(true);
-      expect(hote["layout_split_left"]).toBe(false);
-      expect(hote.photos).toHaveLength(2);
-      // À coût égal, le dernier emplacement : le fun fact ferme la bande.
-      expect(hote["case_fun_fact"]).toBe(2);
-      // Jamais sur une bande de photos paysage, qui s'y rogneraient au-delà du plafond.
-      const paysages = M.composerJours(
-        [etape(recit, Array.from({ length: 9 }, (_, k) => photo(`p${k}`, 1.5)), encart("Un fait.", 9))],
-        { funFacts: true },
-      );
-      expect(paysages.some((j) => j["layout_collage"] && j["case_fun_fact"] !== undefined)).toBe(false);
+      expect(jours.some((x) => x["layout_collage"] || x["layout_split_left"])).toBe(true);
+      for (const j of jours.filter((x) => x["layout_collage"] || x["layout_split_left"])) expect(j["case_fun_fact"]).toBeUndefined();
     });
 
     it("pose l'encart à côté de la photo flottante plutôt que sous une grande photo en tête", () => {
@@ -1367,7 +1387,7 @@ describe("mise en page de l'atelier", () => {
       jours.reduce<number[]>((rangs, j) => [...rangs, (rangs.at(-1) ?? -1) + (j["day_intro"] ? 1 : 0)], []);
     const quizPoses = (jours: Jour[]) => {
       const rangs = etapeDe(jours);
-      return jours.flatMap((j, i) => (j["quiz"] ? [{ etape: rangs[i]!, page: i, quiz: j["quiz"] as Record<string, unknown> }] : []));
+      return jours.flatMap((j, i) => (j["quiz"] ? [{ etape: rangs[i]!, page: i, quiz: sansInsecables(j["quiz"]) as Record<string, unknown> }] : []));
     };
 
     it("n'en met aucun quand le réglage du carnet est coupé", () => {
@@ -1390,7 +1410,7 @@ describe("mise en page de l'atelier", () => {
     it("reprend tel quel le quiz déjà rédigé que l'app apporte", () => {
       const quiz = { question: "Qui a renversé le café ?", choices: ["Clara", "Hugo", "Le serveur"], answer: "Hugo" };
       const [premiere] = M.composerJours([{ ...etape(paragrapheDe("le port", 1), []), quiz }], { quiz: true });
-      expect(premiere!["quiz"]).toEqual(quiz);
+      expect(sansInsecables(premiere!["quiz"])).toEqual(quiz);
     });
 
     it("ne prend jamais la place d'une photo, d'un fun fact ni d'une carte", () => {
@@ -1584,22 +1604,68 @@ describe("mise en page de l'atelier", () => {
     });
 
     it("ajuste la bande de photos au format de chacune, sans timbre-poste", () => {
-      const bande = M.bandeAjustee([photo("a"), photo("b", 1.5), photo("c")], false)!;
-      expect(bande.poids).toEqual([0.75, 1.5, 0.75]);
+      const bande = M.bandeAjustee([photo("a"), photo("b", 1.5), photo("c")])!;
+      // Deux fois plus large que ses voisines, comme son format.
+      expect(bande.poids[1]! / bande.poids[0]!).toBeCloseTo(2, 1);
+      expect(bande.poids[2]).toBe(bande.poids[0]);
       // Elle ne grandit pas au point de rogner ses photos de plus d'un quart.
       expect(bande.bandeMax).toBeLessThanOrEqual(322);
       expect(bande.bandeMax).toBeGreaterThanOrEqual(160);
-      // Une photo de groupe ne se rogne pas : la bande garde ses emplacements.
-      expect(M.bandeAjustee([photo("a"), { ...photo("b"), groupe: true }], false)).toBeNull();
+      // Une photo de groupe s'y imprime entière : à la largeur de son poids, sa
+      // hauteur est celle où rien ne se rogne (Paul, 19/12/2026).
+      const groupe = M.bandeAjustee([{ ...photo("a", 4 / 3), groupe: true }, photo("b")])!;
+      expect(groupe.entieres[1]).toBeNull();
+      expect(groupe.entieres[0]!.format).toBeCloseTo(4 / 3, 2);
+      expect(groupe.entieres[0]!.format * groupe.entieres[0]!.hauteur).toBeGreaterThan(200);
+      expect(groupe.bandeMax).toBeLessThan(M.bandeAjustee([photo("a", 4 / 3), photo("b")])!.bandeMax);
 
       const jours = M.composerJours(
-        [etape(`${paragrapheDe("le port", 3)} ${paragrapheDe("la plage", 2)}`, [photo("a"), photo("b", 1.5), photo("c"), photo("d")])],
+        [etape([4, 4, 4, 3].map((n) => paragrapheDe("le port", n)).join("\n\n"), [photo("a", 1), photo("b", 1.5), photo("c", 1), photo("d", 1)])],
         { pagesAvant: 1 },
       );
-      const page = jours.find((j) => j["layout_split_left"] || j["layout_collage"])!;
-      expect(page["bande_max"]).toBeGreaterThan(0);
+      const page = jours.find((j) => j["bande_max"])!;
+      expect(page, "une page garde sa rangée de photos").toBeDefined();
       const poids = page.photos.map((p) => (p as { poids?: number }).poids);
       expect(poids.every((x) => x !== undefined && x >= 0.5 && x <= 2)).toBe(true);
+    });
+
+    /**
+     * Le jour 2 du carnet de Gaëlle (Paul, 19/12/2026) : quatre visages sur
+     * 107 × 76 pt, entre un verre de 107 × 184 et un post-it, un bateau
+     * possible sur leur coin.
+     */
+    it("ne met ni post-it ni sticker dans une bande qui a une photo de groupe à son bord", () => {
+      const recit = [3, 2, 3, 3].map((n) => paragrapheDe("le bateau", n)).join("\n\n");
+      const stickers = [{ fichier: "bateau.png", famille: "bateau", url: "https://exemple.test/bateau.png", mots: ["bateau"], largeur: 400, hauteur: 300, maxPt: 200 }];
+      // La page à deux photos dont l'une est « g », selon le nombre de ses visages.
+      const pageDe = (personnes: number) => {
+        const photos = [photo("g", 4 / 3), photo("v"), photo("w"), photo("x")];
+        const analyse = {
+          photos: photos.map((p) => ({ id: p.id, paragraphe: p.id < "w" ? 0 : 2, personnes: p.id === "g" ? personnes : 1 })),
+          funFacts: [0, 2].map((paragraphe) => ({ texte: `Le port compte ${paragraphe + 2} phares.`, registre: "record", paragraphe, pertinence: 9 })),
+        };
+        const jours = M.composerJours([etape(recit, photos, analyse)], { funFacts: true, stickers, decorations: 4, pagesAvant: 1 });
+        return jours.find((j) => j.photos.length >= 2 && j.photos.some((p) => url(p).includes("/g.jpg")) && (j["layout_split_left"] || j["layout_collage"]));
+      };
+      const avecGroupe = pageDe(4)!;
+      expect(avecGroupe, "la photo de groupe est dans une bande").toBeDefined();
+      expect(avecGroupe["case_fun_fact"]).toBeUndefined();
+      const k = avecGroupe.photos.findIndex((p) => url(p).includes("/g.jpg"));
+      expect((avecGroupe.photos[k] as { entiere?: unknown }).entiere).toBeDefined();
+      const coin = k === 0 ? "left" : "right";
+      expect(((avecGroupe["stickers"] as { place: string }[] | undefined) ?? []).filter((x) => x.place.startsWith("band-") && x.place.endsWith(coin))).toEqual([]);
+    });
+
+    it("colle la ponctuation double au mot qui la précède, partout où l'on lit", () => {
+      const n = "\u00a0";
+      expect(M.typographie("première partie à bord : sept à trois !")).toBe(`première partie à bord${n}: sept à trois${n}!`);
+      expect(M.typographie("au « marché », 1,7 m de vagues, 1 250 km")).toBe(`au «${n}marché${n}», 1,7${n}m de vagues, 1${n}250${n}km`);
+      // Rien d'autre ne bouge : ni les heures, ni un nombre devant un mot.
+      for (const intact of ["10:30, on part.", "3 marches", "pont 3, 12 jours", ""]) expect(M.typographie(intact)).toBe(intact);
+
+      const jours = M.composerJours([etape("On embarque : enfin ! Le « pont » est mouillé.", [])], { pagesAvant: 1 });
+      expect(String(jours[0]!["body_html"])).toContain(`embarque${n}: enfin${n}! Le «${n}pont${n}»`);
+      expect(JSON.stringify(jours)).not.toMatch(/ [:;!?»]|« /);
     });
 
     it("alterne le côté du récit d'un trio à l'autre", () => {
@@ -1835,15 +1901,15 @@ describe("l'inclinaison des photos", () => {
   });
 
   it("garde la photo à contre-pente du post-it posé contre elle", () => {
-    // Le post-it flottant penche à droite (+6,5°), celui du récit contourné à
-    // gauche (−5°), celui du bas de l'ouverture à deux photos à droite (+5°).
+    // Le post-it flottant penche à droite (+6,5°), celui du bas de l'ouverture à
+    // deux photos à droite (+5°). Le récit contourné n'a plus de post-it : il a
+    // une seconde photo (19/12/2026).
     const avecEncart = (j: Jour) => ((j["fun_facts"] as string[]) || []).length > 0 && j["case_fun_fact"] === undefined;
     const flottantes = jours.filter((j) => (j["layout_story_facts"] || j["layout_story_opener"]) && avecEncart(j) && photosDe(j).length === 1);
-    const contournees = jours.filter((j) => j["layout_recit_photo"] && avecEncart(j));
+    expect(jours.some((j) => j["layout_recit_photo"] && avecEncart(j))).toBe(false);
     const ouvertures = jours.filter((j) => j["layout_recit_deux_photos"] && avecEncart(j));
-    expect(flottantes.length * contournees.length * ouvertures.length).toBeGreaterThan(0);
+    expect(flottantes.length * ouvertures.length).toBeGreaterThan(0);
     for (const j of flottantes) expect(photosDe(j)[0]?.angle).toBeLessThan(0);
-    for (const j of contournees) expect(photosDe(j)[0]?.angle).toBeGreaterThan(0);
     for (const j of ouvertures) expect(photosDe(j)[1]?.angle).toBeLessThan(0);
   });
 
@@ -2094,7 +2160,7 @@ describe("le fil pointillé", () => {
     if (j["layout_chapter_map"]) return photosDe(j) >= 2;
     if (j["layout_story_opener"] || j["layout_story_facts"]) return j["quiz"] ? false : photosDe(j) >= 1 || encart(j) ? true : null;
     if (j["layout_story_full"]) return encart(j) ? true : null;
-    if (j["layout_recit_photo"]) return encart(j) ? true : null;
+    if (j["layout_recit_photo"]) return photosDe(j) === 2 || encart(j) ? true : null;
     if (j["layout_hero_top"]) return null;
     return Boolean(
       j["layout_split_left"] || j["layout_collage"] || j["layout_trio_portrait"] || j["layout_trio_landscape"] || j["layout_recit_deux_photos"] || j["layout_recit_encart_milieu"] || j["layout_photos_en_tete"],

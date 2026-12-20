@@ -47,6 +47,74 @@
     throw new Error("inatteignable");
   }
 
+  /**
+   * La patience avec un modèle qui écrit ou qui analyse (Paul, 19/12/2026 :
+   * trois étapes du carnet de Gaëlle imprimées en texte brut). Une page
+   * demandée pèse 14 000 jetons, règles d'écriture comprises ; l'atelier en
+   * enchaîne douze, et un compte limité à 30 000 jetons par minute en refuse
+   * dès la troisième. La transcription réessayait, pas la rédaction : au
+   * premier refus, la page était abandonnée.
+   *
+   * Le quota se compte à la minute : les attentes, en secondes, en couvrent
+   * deux. Le délai que le modèle annonce l'emporte.
+   */
+  const PATIENCE = { delais: [4, 12, 25, 40, 60], plafond: 90 };
+
+  /** Ce qui passera en réessayant : trop de demandes, panne, coupure — pas un compte sans crédit ni une clé refusée. */
+  const passager = (statut, message) =>
+    (statut === 408 || statut === 409 || statut === 429 || statut >= 500) && !/insufficient_quota|exceeded your current quota|credit balance|billing/i.test(message);
+
+  /** Le délai annoncé, en secondes : l'en-tête `retry-after`, ou « try again in 12.3s » dans le message. */
+  function delaiAnnonce(reponse, message) {
+    const entete = Number(reponse?.headers?.get("retry-after"));
+    if (entete > 0) return entete;
+    const m = /try again in (?:(\d+)m)?([\d.]+)(ms|s)/i.exec(message || "");
+    return m ? Number(m[1] || 0) * 60 + (m[3] === "ms" ? Number(m[2]) / 1000 : Number(m[2])) : 0;
+  }
+
+  /**
+   * Appelle un modèle et rend l'objet JSON de sa réponse, en réessayant ce qui
+   * est passager : un refus, une coupure du réseau, une réponse illisible ou
+   * coupée en route. `surAttente(secondes, raison)` est prévenu avant chaque
+   * attente, pour que l'écran le dise.
+   */
+  async function demander(anthropic, url, init, surAttente = () => {}) {
+    for (let essai = 0; ; essai += 1) {
+      let erreur;
+      let annonce = 0;
+      // Une réponse illisible a été payée : deux autres essais, pas cinq. Une
+      // coupure du réseau, trois.
+      let essais = PATIENCE.delais.length;
+      try {
+        const reponse = await fetch(url, init).catch((e) => {
+          essais = 3;
+          throw new Error(`le modèle n'a pas pu être joint (${e.message})`);
+        });
+        if (reponse.ok) {
+          essais = 2;
+          const donnees = await reponse.json();
+          const coupee = (anthropic ? donnees.stop_reason === "max_tokens" : donnees.choices?.[0]?.finish_reason === "length");
+          if (coupee) throw new Error("la réponse du modèle est coupée avant la fin");
+          return globalThis.extraireJson(
+            anthropic
+              ? donnees.content.filter((b) => b.type === "text").map((b) => b.text).join("\n")
+              : donnees.choices?.[0]?.message?.content || "",
+          );
+        }
+        const message = await messageErreur(reponse);
+        erreur = new Error(message);
+        if (!passager(reponse.status, message)) essais = 0;
+        annonce = delaiAnnonce(reponse, message);
+      } catch (e) {
+        erreur = e;
+      }
+      if (essai >= essais) throw erreur;
+      const secondes = Math.min(PATIENCE.plafond, Math.max(PATIENCE.delais[essai], Math.ceil(annonce)));
+      surAttente(secondes, erreur.message);
+      await attendre(secondes * 1000);
+    }
+  }
+
   async function messageErreur(reponse) {
     const brut = await reponse.text().catch(() => "");
     try {
@@ -222,8 +290,8 @@
     if (!cle) throw new Error(`Aucune clé ${anthropic ? "Anthropic" : "OpenAI"}`);
     const modele = corps.modele || (anthropic ? "claude-opus-5" : "gpt-4o");
 
-    const reponse = anthropic
-      ? await fetch(`${BASE_ANTHROPIC}/messages`, {
+    const [url, init] = anthropic
+      ? [`${BASE_ANTHROPIC}/messages`, {
           method: "POST",
           headers: {
             "x-api-key": cle,
@@ -241,8 +309,8 @@
             ],
             messages: [{ role: "user", content: corps.message }],
           }),
-        })
-      : await fetch(`${BASE_OPENAI}/chat/completions`, {
+        }]
+      : [`${BASE_OPENAI}/chat/completions`, {
           method: "POST",
           headers: { authorization: `Bearer ${cle}`, "content-type": "application/json" },
           body: JSON.stringify({
@@ -253,14 +321,8 @@
             ],
             response_format: { type: "json_object" },
           }),
-        });
-
-    if (!reponse.ok) throw new Error(await messageErreur(reponse));
-    const donnees = await reponse.json();
-    const brut = anthropic
-      ? donnees.content.filter((b) => b.type === "text").map((b) => b.text).join("\n")
-      : donnees.choices?.[0]?.message?.content || "";
-    return globalThis.extraireJson(brut);
+        }];
+    return demander(anthropic, url, init, corps.surAttente);
   }
 
   /**
@@ -276,8 +338,8 @@
     const modele = corps.modele || (anthropic ? "claude-opus-5" : "gpt-4o");
     const contenu = globalThis.messagesAnalyse(corps.consigne, corps.images, anthropic);
 
-    const reponse = anthropic
-      ? await fetch(`${BASE_ANTHROPIC}/messages`, {
+    const [url, init] = anthropic
+      ? [`${BASE_ANTHROPIC}/messages`, {
           method: "POST",
           headers: {
             "x-api-key": cle,
@@ -286,8 +348,8 @@
             "content-type": "application/json",
           },
           body: JSON.stringify({ model: modele, max_tokens: 8000, messages: [{ role: "user", content: contenu }] }),
-        })
-      : await fetch(`${BASE_OPENAI}/chat/completions`, {
+        }]
+      : [`${BASE_OPENAI}/chat/completions`, {
           method: "POST",
           headers: { authorization: `Bearer ${cle}`, "content-type": "application/json" },
           body: JSON.stringify({
@@ -295,14 +357,8 @@
             messages: [{ role: "user", content: contenu }],
             response_format: { type: "json_object" },
           }),
-        });
-
-    if (!reponse.ok) throw new Error(await messageErreur(reponse));
-    const donnees = await reponse.json();
-    const brut = anthropic
-      ? donnees.content.filter((b) => b.type === "text").map((b) => b.text).join("\n")
-      : donnees.choices?.[0]?.message?.content || "";
-    return globalThis.extraireJson(brut);
+        }];
+    return demander(anthropic, url, init, corps.surAttente);
   }
 
   /** Une illustration de couverture, directement depuis la page (`genererImage`, `partage.js`). */
@@ -318,5 +374,5 @@
     });
   }
 
-  globalThis.MoteurNavigateur = { transcrire, decouper, rediger, analyser, image };
+  globalThis.MoteurNavigateur = { transcrire, decouper, rediger, analyser, image, PATIENCE };
 })();

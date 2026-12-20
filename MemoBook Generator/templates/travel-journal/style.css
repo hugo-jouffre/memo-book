@@ -1963,7 +1963,7 @@ li { margin: 0; }
 .mb-day__floats {
   position: relative;
   flex: 0 1 auto;
-  height: calc(162pt * var(--mb-band, 1) + 48pt);
+  height: calc(max(162pt, var(--mb-flottante-h, 162pt)) * var(--mb-band, 1) + 48pt);
   min-height: 175pt;
   margin-top: auto;
   margin-bottom: auto;
@@ -1986,7 +1986,7 @@ li { margin: 0; }
    `carteContreLaPhoto.test.ts` le tient). Sa largeur suit celle de la photo
    (`--mb-band`). */
 .mb-day__floats .mb-card--contre {
-  width: calc(100% - 165pt * var(--mb-band, 1) + 4pt);
+  width: calc(100% - var(--mb-flottante, 165pt) * var(--mb-band, 1) + 4pt);
   min-width: 140pt;
   max-width: 236pt;
   padding-right: 20pt;
@@ -2013,6 +2013,15 @@ li { margin: 0; }
   height: calc(162pt * var(--mb-band, 1));
   max-width: 100%;
 }
+
+/* Grande et seule, la photo se met au milieu de la page (19/12/2026). */
+.mb-day__floats--grande .mb-photo { right: calc((100% - var(--mb-flottante) * var(--mb-band, 1)) / 2); }
+
+/* La photo, et le post-it dessous, sous un récit très court. */
+.mb-day__floats--empilee { height: calc(var(--mb-flottante-h) + 125pt); }
+.mb-day__floats--empilee .mb-photo { top: 8pt; bottom: auto; }
+.mb-day__floats--empilee .mb-card,
+.mb-day__floats--empilee .mb-card--contre { bottom: 4pt; width: 226pt; max-width: 226pt; padding-right: 12pt; }
 
 /* Étape à 0 % : la zone du bas ne porte plus que la carte fun fact. Sans photo
    à côté, elle n'a pas besoin de sa hauteur de conception — le récit l'a déjà
@@ -2098,6 +2107,12 @@ li { margin: 0; }
 }
 
 .mb-gallery .mb-photo { flex: 1 1 0; height: 100%; }
+
+/* Deux photos l'une sous l'autre, décalées (19/12/2026) : chacune a sa case
+   (`cadre`), la première à gauche, la seconde à droite. */
+.mb-gallery--empilee { flex-direction: column; flex: 0 0 auto; height: auto; min-height: 0; gap: 18pt; padding-top: 18pt; margin-bottom: auto; }
+.mb-gallery--empilee > .mb-photo { flex: 0 0 auto; align-self: flex-start; margin-left: 8pt; }
+.mb-gallery--empilee > .mb-photo + .mb-photo { align-self: flex-end; margin-left: 0; margin-right: 8pt; }
 
 /* Deux photos qui se chevauchent (Paul, 13/12/2026 — « des photos qui se
    chevauchent entre elles, qui se désalignent légèrement parfois ») : la
@@ -2185,6 +2200,11 @@ li { margin: 0; }
   margin: 12pt 0 12pt 21pt;
   transform: rotate(2deg);
 }
+
+/* À sa case (`cadre`), quand une seconde photo tient le bas de la page. */
+.mb-note--contourne .mb-photo--contourne.mb-photo--sur-mesure { margin-top: 15pt; }
+.mb-bas--seconde { min-height: 0; padding: 14pt 6pt 12pt 10pt; justify-content: flex-start; margin-bottom: auto; }
+.mb-bas--seconde .mb-photo--bas { margin-left: 0; }
 
 /* L'étiquette de titre posée sur la photo : « Rizières de Banaue ». Un
    sticker centré en haut de la photo (Hugo, 15/10/2026, d'après la page
@@ -2362,6 +2382,12 @@ li { margin: 0; }
   min-height: 0;
   gap: 11pt;
 }
+
+/* Planche en rangées (19/12/2026) : chaque photo a sa case à sa forme, les
+   rangées se centrent dans la page. */
+.mb-photowall--rangs { justify-content: space-evenly; align-items: center; gap: 0; }
+.mb-photowall__rang { display: flex; flex: 0 0 auto; justify-content: center; align-items: center; gap: 13pt; }
+.mb-photowall__rang .mb-photo { flex: 0 0 auto; }
 
 /* Planche en deux colonnes décalées (maquette du 13/10/2026) : deux portraits
    à gauche, trois tirages plus petits à droite, qui commencent plus haut et
@@ -2577,6 +2603,8 @@ li { margin: 0; }
   margin: 6pt 0 0 22pt;
   transform: rotate(3deg);
 }
+/* À la forme de la photo (`cadre`, 19/12/2026) : au milieu de la colonne. */
+.mb-chapter__aside > .mb-photo--chapitre.mb-photo--sur-mesure { align-self: center; margin-left: 0; }
 .mb-chapter__map { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; }
 .mb-chapter__map img { width: 100%; height: auto; max-height: 100%; object-fit: contain; }
 
@@ -2689,6 +2717,10 @@ li { margin: 0; }
   transform: rotate(-3deg);
 }
 .mb-card--case .mb-card__body p { font-size: 9pt; }
+/* Son titre tient sur une ligne (Paul, 19/12/2026 : « Le saviez- / vous ? ») :
+   dans une case de 103 pt, « Culture générale » et « Le saviez-vous ? » au
+   corps des grands post-it passaient à la ligne. */
+.mb-card--case .mb-card__title span { padding: 4pt 1pt; font-size: 9pt; white-space: nowrap; }
 
 /* --- Layouts du 15/10/2026 (maquettes « Philippines », Figma 3822) ---------
    Trois pages où le récit, les photos et le post-it du fun fact sont pensés
@@ -2703,8 +2735,8 @@ li { margin: 0; }
   float: left;
   position: relative;
   z-index: 2;
-  width: 108pt;
-  height: 176pt;
+  width: 114pt;                /* 8 % de la page (19/12/2026) ; 108 avant */
+  height: 178pt;
   margin: 6pt 22pt 12pt 4pt;
   transform: rotate(-3deg);
 }
@@ -2755,7 +2787,7 @@ li { margin: 0; }
   flex: 0 0 auto;
   align-items: center;
   gap: 26pt;
-  height: 204pt;
+  min-height: 204pt;           /* la photo peut y grandir (`cadre`, 19/12/2026) */
   margin: 8pt 0 22pt;
   padding: 0 4pt;
 }
@@ -2768,6 +2800,7 @@ li { margin: 0; }
    qui touchent une photo. */
 .mb-milieu > .mb-photo { z-index: 2; }
 .mb-photo--milieu { flex: 0 0 auto; width: 134pt; height: 180pt; transform: rotate(5deg); }
+.mb-photo--milieu.mb-photo--sur-mesure { margin: 12pt 0; }
 .mb-card--milieu { flex: 1 1 auto; align-self: flex-start; width: auto; max-width: 215pt; margin: 14pt 0 0 -34pt; padding-left: 22pt; transform: rotate(-3deg); }
 
 /* --- La dernière page : « Le voyage continue en dehors du livre » ----------
