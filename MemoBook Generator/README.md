@@ -443,7 +443,30 @@ mettre, déjà écrit dans le bandeau.
    la fiche du carnet est cochée (par défaut, comme dans l'app). La même
    analyse propose un encart par étape, noté sur 10. Seuls les mieux notés
    s'impriment, un toutes les trois pages au plus, sur une page où ils ne
-   coûtent aucune ligne de récit.
+   coûtent aucune ligne de récit. **Un fun fact ne redit jamais le récit** (Gaëlle,
+   21/12/2026) : ni phrase reprise (plus de quatre mots d'affilée), ni
+   paraphrase (60 % de ses mots, noms propres à part, déjà dans le récit de
+   l'étape), ni épisode du récit résumé (registre « vécu »).
+11. **Les heures et les quantités en chiffres** (Gaëlle, 21/12/2026) : « 8h45 »,
+   « 14h35 », « 3 jours », « 20 minutes ». La règle d'écriture le demande
+   (`agents/agent-transcription.md` § 8.6) ; les pages déjà écrites passent par
+   `chiffresEnChiffres` avant la mise en page, qui reprend l'heure sur
+   24 heures dans les notes du voyageur — la page écrite disait « À deux heures
+   trente-cinq » pour 14h35.
+
+**Les photos partent en qualité d'impression** (21/12/2026) : 1600 px de
+grand côté, JPEG 0,85 — 194 dpi pour la plus grande photo du carnet de Gaëlle,
+imprimée pleine page. APITemplate refuse une requête de plus de 6 Mo : quand le
+carnet ne tient pas dans une, l'atelier le coupe en morceaux de 4,5 Mo au plus,
+dans l'ordre des pages, les rend un par un, puis les fait recoller par
+`merge-pdfs` en un seul PDF. Le gabarit rend chaque morceau avec `tranche`, si
+bien que les morceaux mis bout à bout font exactement les pages du carnet
+entier (`backend/test/trancheDuCarnet.test.ts`). Un carnet de 60 photos fait
+environ 8 morceaux, donc 8 rendus et un assemblage dans le quota APITemplate,
+et une à deux minutes d'attente. Avant, tout le carnet tenait dans une seule
+requête, et ses photos descendaient jusqu'à 500 px en JPEG 0,55 : 61 dpi pour
+la plus grande. Si l'assemblage échoue, les liens des morceaux restent dans le
+journal.
 
 La case **« Version imprimeur »**, dans les réglages, produit l'intérieur du
 livre relié : sans couverture ni quatrième (imprimées sur la couverture

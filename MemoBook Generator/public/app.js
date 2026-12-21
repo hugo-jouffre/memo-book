@@ -1606,7 +1606,9 @@ function etapesPourMiseEnPage(photoDe) {
     numero: String(index + 1).padStart(2, "0"),
     lieuComplet: lieuComplet(etape.lieu, etat.carnet.destination),
     dateLongue: dateLongue(etape.dateDebut),
-    recit: recitDe(etape),
+    // Les heures et les quantités en chiffres, sur 24 heures d'après les notes
+    // du voyageur (Gaëlle, 21/12/2026) — y compris dans les pages déjà écrites.
+    recit: MiseEnPage.chiffresEnChiffres(recitDe(etape), brutDe(etape)),
     photos: etape.photos
       .filter((p) => p.data)
       .map((p) => ({
@@ -1769,7 +1771,7 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
   // Le colophon, puis l'introduction (`redigerIntro`) — et ses deux photos,
   // jamais celle de la couverture. Ratio à 0 % : pas de photo là non plus.
   const paragraphesIntro = introDuCarnet();
-  const intro = paragraphesIntro ? MiseEnPage.paragraphesEnHtml(paragraphesIntro) : "";
+  const intro = paragraphesIntro ? MiseEnPage.paragraphesEnHtml(paragraphesIntro.map(MiseEnPage.chiffresEnChiffres)) : "";
   const photosIntro =
     intro && reglages.photoTextRatio > 0
       ? MiseEnPage.choisirPhotosIntro(photosPourCouverture(), { exclure: [couverture?.id] })
@@ -1911,22 +1913,27 @@ function budgetDuRatio(reglages, plans) {
  */
 const PLAFOND_STANDARD = 0.9 * 1024 * 1024;
 const PLAFOND_ALTERNATIF = 5.5 * 1024 * 1024;
+/**
+ * Le plafond d'un morceau du carnet (`decouperCarnet`). Plus bas que
+ * `PLAFOND_ALTERNATIF` : un morceau est fait pour passer du premier coup, et
+ * un de plus ne coûte qu'un rendu.
+ */
+const PLAFOND_MORCEAU = 4.5 * 1024 * 1024;
 
 /**
- * Paliers de compression, du plus fin au plus léger. `cote` est le plus grand
- * côté en pixels. Le template imprime en A5 et le rendu est en profil
- * « preview » : 1600 px suffisent largement, 500 px restent lisibles.
+ * **La qualité d'impression des photos** (Paul, 21/12/2026 — « leur qualité
+ * est très dégradée dans l'export de Gaëlle »). 1600 px de grand côté, JPEG à
+ * 0,85 : sur le carnet de Gaëlle, la plus grande photo — imprimée pleine
+ * page — sort à 194 dpi, la médiane à 447.
+ *
+ * Avant, l'atelier faisait tenir **tout** le carnet dans une seule requête de
+ * 6 Mo, en descendant une échelle de compression jusqu'à ce que ça passe :
+ * pour ses 59 photos, 500 px en JPEG 0,55 — 61 dpi pour la plus grande,
+ * 39 photos sous 150 dpi, des aplats et des blocs à l'impression. Le carnet
+ * part maintenant en plusieurs morceaux s'il le faut (`decouperCarnet`), et
+ * `merge-pdfs` les recolle.
  */
-const PALIERS_PHOTOS = [
-  { cote: 1600, qualite: 0.8 },
-  { cote: 1200, qualite: 0.72 },
-  { cote: 900, qualite: 0.66 },
-  { cote: 700, qualite: 0.6 },
-  { cote: 500, qualite: 0.55 },
-];
-
-/** En dessous de ce palier, on préfère l'endpoint alternatif (6 Mo) pour garder de la qualité. */
-const COTE_MINI_STANDARD = 900;
+const PALIER_IMPRESSION = { cote: 1600, qualite: 0.85 };
 
 /** Cache : une photo n'est recompressée qu'une fois par palier, même si on regénère. */
 const cachePhotos = new Map();
@@ -1983,42 +1990,87 @@ async function photosAuPalier(palier) {
   return table;
 }
 
+/** Le poids d'un objet une fois envoyé, en octets (UTF-8). */
+const poidsJson = (objet) => new Blob([JSON.stringify(objet)]).size;
+
 /**
- * Cherche la meilleure qualité qui passe. Deux passes :
- * 1. un palier ≥ 900 px qui tient dans 1 Mo → endpoint standard (délai de 100 s) ;
- * 2. sinon le meilleur palier qui tient dans 5,5 Mo → endpoint alternatif (30 s).
+ * Ce que seuls le premier et le dernier morceau impriment : la couverture, le
+ * colophon et l'introduction ouvrent le carnet, la quatrième le ferme (voir
+ * « TRANCHE DU CARNET » dans le gabarit). Inutile de renvoyer leurs photos
+ * avec chaque morceau.
+ */
+const CHAMPS_TETE = ["cover_photo", "intro_photos", "cover"];
+const CHAMPS_FIN = ["back_cover", "cover"];
+
+/**
+ * Coupe le carnet en morceaux qui tiennent chacun dans `plafond` octets, en
+ * suivant l'ordre des pages. Chaque morceau garde tout le payload — titre,
+ * réglages, introduction pour compter les pages — sauf les pages de journée
+ * des autres morceaux et les photos de tête ou de fin qu'il n'imprime pas, et
+ * porte `tranche` : le rang de sa première page dans le carnet entier, et s'il
+ * est la tête ou la fin. Le gabarit en tire exactement les pages du carnet
+ * entier (`test/trancheDuCarnet.test.ts`).
+ *
+ * Un seul morceau quand tout tient : `tranche` n'est alors pas posé.
+ */
+function decouperCarnet(payload, plafond) {
+  if (poidsJson(payload) <= plafond) return [payload];
+  const sans = (objet, champs) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !champs.includes(cle)));
+  const socle = sans({ ...payload, days: [] }, [...CHAMPS_TETE, ...CHAMPS_FIN]);
+  const enPlus = (champs) => poidsJson(Object.fromEntries(champs.filter((c) => c in payload).map((c) => [c, payload[c]])));
+  // La tranche et les virgules entre les pages : une marge large.
+  const fixe = poidsJson(socle) + 200;
+  const tete = enPlus(CHAMPS_TETE);
+  // On ne sait qu'à la fin quel morceau sera le dernier : chacun garde la place de la quatrième.
+  const fin = enPlus(CHAMPS_FIN);
+  const pages = payload.days.map((d) => poidsJson(d) + 1);
+
+  const coupes = [];
+  let poids = fixe + tete + fin;
+  pages.forEach((p, i) => {
+    if (i > 0 && poids + p > plafond) {
+      coupes.push(i);
+      poids = fixe + fin;
+    }
+    poids += p;
+  });
+  const bornes = [0, ...coupes, payload.days.length];
+  const morceaux = bornes.slice(0, -1).map((debut, k) => {
+    const estTete = k === 0;
+    const estFin = k === bornes.length - 2;
+    const champs = [...(estTete ? [] : CHAMPS_TETE), ...(estFin ? [] : CHAMPS_FIN)].filter(
+      (c) => !(c === "cover" && (estTete || estFin)),
+    );
+    return { ...sans(payload, champs), days: payload.days.slice(debut, bornes[k + 1]), tranche: { debut, tete: estTete, fin: estFin } };
+  });
+  const tropLourd = morceaux.find((m) => poidsJson(m) > plafond);
+  if (tropLourd) {
+    throw new Error(
+      `une seule page pèse plus de ${(plafond / 1024 / 1024).toFixed(1)} Mo avec ses photos en ` +
+        `${PALIER_IMPRESSION.cote} px (page ${tropLourd.tranche.debut + 1}) : APITemplate la refuserait.`,
+    );
+  }
+  return morceaux;
+}
+
+/**
+ * Le payload du carnet, photos en qualité d'impression, et les envois qui le
+ * portent : un seul s'il tient dans une requête, sinon un par morceau
+ * (`decouperCarnet`, 4,5 Mo au plus) — chacun sur l'endpoint qu'il lui faut :
+ * le standard sous 0,9 Mo, l'alternatif au-delà.
  */
 async function preparerEnvoi() {
   const baseStandard = (etat.reglages.baseApitemplate || "https://rest-de.apitemplate.io/v2").replace(/\/$/, "");
   const sansPhoto = !etat.etapes.some((e) => e.photos.some((p) => p.data));
-
-  if (sansPhoto) {
-    const payload = construirePayloadCarnet();
-    const poids = new Blob([JSON.stringify(payload)]).size;
-    debugCarnet("aucune photo, poids", poids, "octets");
-    return { payload, poids, base: poids <= PLAFOND_STANDARD ? baseStandard : baseAlternative(baseStandard), palier: null };
-  }
-
-  const essais = [];
-  for (const palier of PALIERS_PHOTOS) {
-    const table = await photosAuPalier(palier);
-    const payload = construirePayloadCarnet((data) => table.get(data) || "");
-    const poids = new Blob([JSON.stringify(payload)]).size;
-    essais.push({ palier, payload, poids });
-    debugCarnet(`palier ${palier.cote}px q${palier.qualite} → ${(poids / 1024).toFixed(0)} Ko`);
-    if (poids <= PLAFOND_STANDARD && palier.cote >= COTE_MINI_STANDARD) {
-      return { payload, poids, base: baseStandard, palier };
-    }
-  }
-
-  const alternatif = essais.find((e) => e.poids <= PLAFOND_ALTERNATIF);
-  if (alternatif) return { ...alternatif, base: baseAlternative(baseStandard) };
-
-  const plusLeger = essais[essais.length - 1];
-  throw new Error(
-    `même compressées, les photos pèsent ${(plusLeger.poids / 1024 / 1024).toFixed(1)} Mo ` +
-      "et APITemplate refuse au-delà de 6 Mo. Retire des photos de quelques étapes et relance.",
-  );
+  const table = sansPhoto ? new Map() : await photosAuPalier(PALIER_IMPRESSION);
+  const payload = construirePayloadCarnet((data) => table.get(data) || "");
+  const poids = poidsJson(payload);
+  const envois = decouperCarnet(payload, PLAFOND_MORCEAU).map((morceau) => {
+    const p = morceau === payload ? poids : poidsJson(morceau);
+    return { payload: morceau, poids: p, base: p <= PLAFOND_STANDARD ? baseStandard : baseAlternative(baseStandard) };
+  });
+  debugCarnet(`photos en ${PALIER_IMPRESSION.cote} px q${PALIER_IMPRESSION.qualite} → ${(poids / 1024).toFixed(0)} Ko, ${envois.length} envoi(s)`);
+  return { payload, poids, envois, baseStandard, palier: sansPhoto ? null : PALIER_IMPRESSION };
 }
 
 /** Traduit les erreurs réseau opaques en quelque chose d'actionnable. */
@@ -4029,8 +4081,8 @@ async function genererCarnet(bouton) {
       throw new Error(`synchronisation du gabarit impossible, rien n'a été envoyé — ${erreur.message}`);
     }
     await preparerMiseEnPage(annoncer);
-    const { payload, poids, base, palier } = await preparerEnvoi();
-    debugCarnet("envoi", { base, poids, palier });
+    const { payload, poids, envois, baseStandard, palier } = await preparerEnvoi();
+    debugCarnet("envoi", { poids, palier, morceaux: envois.map((e) => ({ base: e.base, poids: e.poids })) });
 
     // Le back-end refuse un payload hors barème (`jobs/structure.ts` lève sur
     // `validatePayload`) ; l'atelier n'avait aucun contrôle, et composait
@@ -4054,37 +4106,64 @@ async function genererCarnet(bouton) {
       );
     }
 
-    etat.carnetStatut = {
-      type: "info",
-      texte: `Envoi à APITemplate (${(poids / 1024).toFixed(0)} Ko${palier ? `, photos en ${palier.cote} px` : ""})… compte 10 à 40 secondes.`,
-    };
-    rendreResultatPdf();
-
-    const url = new URL(`${base}/create-pdf`);
+    const photos = palier ? `, photos en ${palier.cote} px` : "";
     const imprimeur = Boolean(etat.reglages.versionImprimeur);
     if (imprimeur && !templateImprimeur()) {
       noter("version imprimeur sans fond perdu : renseigne le template imprimeur (feuille 154 × 216 mm) dans les réglages.");
     }
-    url.searchParams.set("template_id", (imprimeur && templateImprimeur()) || templateId);
+    const gabarit = (imprimeur && templateImprimeur()) || templateId;
 
-    const debut = performance.now();
-    const reponse = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "X-API-KEY": cle },
-      body: JSON.stringify(payload),
-    });
-    statut = reponse.status;
-    const donnees = await reponse.json().catch(() => null);
-    debugCarnet("réponse", { statut, duree_ms: Math.round(performance.now() - debut), donnees });
+    /** Un appel à APITemplate : le statut gardé pour l'erreur, la réponse si elle dit « success ». */
+    const appeler = async (url, corps) => {
+      const debut = performance.now();
+      const reponse = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "X-API-KEY": cle },
+        body: JSON.stringify(corps),
+      });
+      statut = reponse.status;
+      const donnees = await reponse.json().catch(() => null);
+      debugCarnet("réponse", { url: String(url), statut, duree_ms: Math.round(performance.now() - debut), donnees });
+      if (!reponse.ok || donnees?.status !== "success") {
+        throw new Error(donnees?.message || `APITemplate a refusé le rendu (HTTP ${statut})`);
+      }
+      return donnees;
+    };
 
-    if (!reponse.ok || donnees?.status !== "success") {
-      throw new Error(donnees?.message || `APITemplate a refusé le rendu (HTTP ${statut})`);
+    // Un morceau après l'autre : chacun tient dans les 6 Mo d'une requête, et
+    // APITemplate refuse les rafales (`messageLisible`, HTTP 429).
+    const liens = [];
+    for (const [k, envoi] of envois.entries()) {
+      annoncer(
+        envois.length === 1
+          ? `Envoi à APITemplate (${(poids / 1024).toFixed(0)} Ko${photos})… compte 10 à 40 secondes.`
+          : `Envoi à APITemplate, morceau ${k + 1} sur ${envois.length} (${(envoi.poids / 1024 / 1024).toFixed(1)} Mo${photos})…`,
+      );
+      const url = new URL(`${envoi.base}/create-pdf`);
+      url.searchParams.set("template_id", gabarit);
+      const donnees = await appeler(url, envoi.payload);
+      if (!donnees.download_url) {
+        throw new Error("APITemplate a répondu « success » sans lien de téléchargement");
+      }
+      liens.push(donnees.download_url);
     }
-    if (!donnees.download_url) {
-      throw new Error("APITemplate a répondu « success » sans lien de téléchargement");
+
+    let lien = liens[0];
+    if (liens.length > 1) {
+      annoncer(`Assemblage des ${liens.length} morceaux en un seul PDF…`);
+      let donnees;
+      try {
+        donnees = await appeler(`${baseStandard}/merge-pdfs`, { urls: liens });
+      } catch (erreur) {
+        // Les morceaux sont faits : on les garde sous la main plutôt que de tout refaire.
+        liens.forEach((l, k) => noter(`morceau ${k + 1} sur ${liens.length} du carnet : ${l}`));
+        throw new Error(`les ${liens.length} morceaux du carnet sont prêts, mais leur assemblage a échoué — ${erreur.message}`);
+      }
+      lien = donnees.primary_url || donnees.download_url;
+      if (!lien) throw new Error("APITemplate a assemblé le carnet sans renvoyer de lien");
     }
 
-    etat.pdf = { url: donnees.download_url, quand: new Date() };
+    etat.pdf = { url: lien, quand: new Date() };
     // Les pages du PDF en version imprimeur fixent la largeur du dos.
     const pages = pagesDuLivre();
     etat.carnetStatut = {
@@ -4093,7 +4172,7 @@ async function genererCarnet(bouton) {
         `${pages} pages en version imprimeur (sans couverture ni quatrième) : ` +
         `dos de ${String(Couverture.dosPumbo(pages)).replace(".", ",")} mm (barème Pumbo), repris par la couverture.`,
     };
-    if (onglet && !onglet.closed) onglet.location.href = donnees.download_url;
+    if (onglet && !onglet.closed) onglet.location.href = lien;
   } catch (erreur) {
     console.error("[carnet] échec", erreur);
     etat.carnetStatut = { type: "erreur", texte: `Le carnet n'a pas pu être généré : ${messageLisible(erreur, statut)}` };

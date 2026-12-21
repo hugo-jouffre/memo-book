@@ -124,6 +124,183 @@
   const paragraphesEnHtml = (paragraphes) =>
     paragraphes.map((t) => `<p>${echapperHtml(typographie(t))}</p>`).join("");
 
+  /*
+   * **Les heures et les quantités en chiffres** (Gaëlle, 21/12/2026 : « écrire
+   * la plupart des chiffres en chiffres et non pas en lettres. Notamment très
+   * important pour les horaires »). Elle note « 8h45 », « 10h30 » ; la page
+   * écrite en faisait « neuf heures moins le quart », « dix heures et demie »,
+   * comme le voulait la règle d'écriture d'alors (`agents/agent-transcription.md`
+   * § 8.6, depuis réécrite).
+   *
+   * La règle vaut pour les pages à écrire ; les pages déjà écrites, gardées
+   * dans le fichier d'avancement, passent ici avant la mise en page — dont les
+   * longueurs se mesurent sur le texte final. Prudent par construction : une
+   * heure, ou un nombre suivi de son unité (jours, minutes, km, euros…).
+   * « Un » et « une » restent en lettres (« une heure de bus », « un jour »),
+   * comme ce qui n'a pas d'unité (« on était quatre »), et un nombre qu'on ne
+   * sait pas lire ne bouge pas.
+   */
+  const NOMBRES = {
+    zéro: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9,
+    dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16,
+    vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, cent: 100, cents: 100, mille: 1000,
+  };
+  const DIZAINES_ET = new Set(["vingt", "trente", "quarante", "cinquante", "soixante"]);
+  const MOT_NOMBRE = Object.keys(NOMBRES).sort((a, b) => b.length - a.length).join("|");
+  /** Une suite de mots de nombre : « dix-sept », « vingt et un », « deux ou trois », « de deux à trois ». */
+  const SUITE_NOMBRE = `(?:${MOT_NOMBRE})(?:(?:-|\\s+(?:et|ou|à)?\\s*|-et-)(?:${MOT_NOMBRE}))*`;
+
+  /**
+   * La valeur d'un nombre écrit en lettres (« quatre-vingt-dix », « vingt et
+   * un », « deux cent cinquante »), ou null s'il ne se lit pas comme un seul
+   * nombre (« deux trois »).
+   */
+  function lireNombre(texte) {
+    const morceaux = texte.toLowerCase().trim().split(/(-|\s+)/).filter((m) => m && !/^\s+$/.test(m) && m !== "-");
+    let total = 0;
+    let courant = 0;
+    let precedent = null;
+    for (let i = 0; i < morceaux.length; i += 1) {
+      const mot = morceaux[i];
+      if (mot === "et") {
+        if (!DIZAINES_ET.has(precedent) || !["un", "une", "onze"].includes(morceaux[i + 1])) return null;
+        continue;
+      }
+      if (!(mot in NOMBRES)) return null;
+      const v = NOMBRES[mot];
+      if (v === 100) courant = (courant || 1) * 100;
+      else if (v === 1000) {
+        total += (courant || 1) * 1000;
+        courant = 0;
+      } else if (v === 20 && precedent === "quatre") courant += 80 - 4;
+      else {
+        // Deux unités qui se suivent sans multiplicateur (« deux trois ») ne font pas un nombre.
+        const dernier = courant % 100;
+        if (precedent && !["cent", "cents", "mille", "et"].includes(precedent) && dernier !== 0 && !(dernier % 10 === 0 && v < 10) && !(dernier % 20 === 0 && v < 20)) return null;
+        courant += v;
+      }
+      precedent = mot;
+    }
+    return total + courant;
+  }
+
+  /** « deux ou trois » → « 2 ou 3 » ; null si l'un des nombres ne se lit pas. */
+  function suiteEnChiffres(texte) {
+    const parties = texte.split(/(\s+(?:ou|à)\s+|\s+et\s+(?!(?:un|une|onze)(?![\p{L}])))/u);
+    const sortie = [];
+    for (let i = 0; i < parties.length; i += 1) {
+      if (i % 2) {
+        sortie.push(parties[i]);
+        continue;
+      }
+      const n = lireNombre(parties[i]);
+      if (n === null) return null;
+      sortie.push(String(n));
+    }
+    return sortie.join("");
+  }
+
+  const AVANT_MOT = "(?<![\\p{L}\\d-])";
+  const APRES_MOT = "(?![\\p{L}\\d])";
+  /** Ce qui annonce une heure de la journée plutôt qu'une durée : « à neuf heures », « vers dix heures ». */
+  const ANNONCE_HEURE = /(?:^|[\s'’(])(?:à|vers|dès|avant|jusqu'à|jusqu’à)\s+$/iu;
+  const UNITES =
+    "minutes?|heures|jours|nuits|semaines|mois|ans|années|kilomètres|km|mètres|euros|€|degrés|personnes|passagers|escales|étapes|étages|kilos|litres";
+
+  /**
+   * Les heures que le voyageur a notées en chiffres (« 14h35 », « 8h », « 19:50 »),
+   * dans l'ordre : elles disent si « deux heures trente-cinq » était 2 h 35 ou 14 h 35.
+   */
+  const heuresNotees = (brut) =>
+    [...String(brut ?? "").matchAll(/(?<![\d,.])(\d{1,2})\s?[hH:]\s?(\d{2})?(?!\d)/g)]
+      .map((m) => ({ h: Number(m[1]), m: Number(m[2] || 0) }))
+      .filter((t) => t.h <= 24 && t.m < 60);
+
+  /**
+   * `brut`, le texte du voyageur tel qu'il l'a noté : la page écrite avait mis
+   * les heures en lettres, et sur douze heures — sur le carnet de Gaëlle,
+   * « À deux heures trente-cinq » pour 14h35, « À huit heures, dîner-spectacle
+   * de fado » pour 20h. Une heure de la journée jusqu'à midi reprend l'heure
+   * notée qui a les mêmes minutes à douze heures près, dans l'ordre du texte ;
+   * sans heure notée qui lui corresponde, elle s'écrit telle qu'elle se dit.
+   */
+  function chiffresEnChiffres(texte, brut = "") {
+    let s = String(texte ?? "");
+    const notees = heuresNotees(brut);
+    const prises = new Set();
+    let derniere = -1;
+    /** L'heure notée qui correspond à `h:m` sur douze heures, ou null. */
+    const noteeDe = (h, m) => {
+      const ok = notees.map((t, i) => ({ ...t, i })).filter((t) => t.m === m && t.h % 12 === h % 12);
+      const choisie = ok.find((t) => !prises.has(t.i) && t.i > derniere) || ok.find((t) => !prises.has(t.i)) || ok[0];
+      if (!choisie) return null;
+      prises.add(choisie.i);
+      derniere = choisie.i;
+      return choisie.h;
+    };
+    const ecrire = (h, m) => (m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`);
+
+    // Midi et minuit et demi.
+    s = s.replace(new RegExp(`${AVANT_MOT}(midi|minuit)\\s+et\\s+demie?${APRES_MOT}`, "giu"), (_, m) => (m.toLowerCase() === "midi" ? "12h30" : "0h30"));
+
+    // Les heures : « neuf heures moins le quart », « dix heures et demie », « huit heures trente », « trois heures de bus ».
+    const heure = new RegExp(
+      `${AVANT_MOT}(${SUITE_NOMBRE})\\s+heures?(?:\\s+(et\\s+demie|et\\s+quart|moins\\s+le\\s+quart|moins\\s+(${SUITE_NOMBRE})|pile|(${SUITE_NOMBRE})(?:\\s+minutes?)?))?${APRES_MOT}`,
+      "giu",
+    );
+    s = s.replace(heure, (tout, nombre, suite, moins, minutes, decalage, chaine) => {
+      const h = lireNombre(nombre);
+      if (h === null || h > 24) return tout;
+      const avant = chaine.slice(Math.max(0, decalage - 20), decalage);
+      // Une heure de la journée : annoncée (« à », « vers », « dès »…) ou en tête de phrase.
+      // Sinon une durée : « une heure et demie à attendre », « une heure vingt de retard ».
+      const duJour = ANNONCE_HEURE.test(avant) || /(?:^|[.!?;:]\s*)$/.test(avant);
+      const motHeure = /heures?/iu.exec(tout);
+      const sansMinutes = () => {
+        const reste = tout.slice(motHeure.index + motHeure[0].length);
+        if (ANNONCE_HEURE.test(avant)) return `${noteeDe(h, 0) ?? h}h${reste}`;
+        return h === 1 ? tout : `${String(h)} ${motHeure[0]}${reste}`;
+      };
+      let m = 0;
+      let hh = h;
+      if (suite) {
+        const s2 = suite.toLowerCase().replace(/\s+/g, " ");
+        if (s2 === "et demie") m = 30;
+        else if (s2 === "et quart") m = 15;
+        else if (s2 === "moins le quart") [hh, m] = [h - 1, 45];
+        else if (s2 === "pile") m = 0;
+        else if (moins) {
+          const n = lireNombre(moins);
+          if (n === null || n >= 60) return tout;
+          [hh, m] = [h - 1, 60 - n];
+        } else if (minutes) {
+          // Des minutes qu'on dit (« trente », « quarante-cinq », « dix »), ou celles que le
+          // voyageur a notées (« quinze heures vingt-six »). Pas un « trois » quelconque,
+          // qui commence plus souvent la suite de la phrase (« à huit heures trois amis… »).
+          const n = lireNombre(minutes);
+          const notee = n !== null && n < 60 && notees.some((t) => t.m === n && t.h % 12 === h % 12);
+          if (n === null || n >= 60 || (!notee && (n < 5 || n % 5))) return sansMinutes();
+          m = n;
+        }
+        if (hh < 0) hh += 24;
+        if (duJour && hh <= 12) hh = noteeDe(hh, m) ?? hh;
+        return ecrire(hh, m);
+      }
+      return sansMinutes();
+    });
+
+    // Un nombre suivi de son unité : « trois jours », « vingt minutes », « deux ou trois heures ».
+    const quantite = new RegExp(`${AVANT_MOT}(${SUITE_NOMBRE})(\\s+)(${UNITES})${APRES_MOT}`, "giu");
+    s = s.replace(quantite, (tout, nombre, espace, unite, decalage, chaine) => {
+      // Le bout d'un nombre plus long qu'on ne sait pas lire : on n'en convertit pas la moitié.
+      if (new RegExp(`(?:${MOT_NOMBRE})[\\s-]+$`, "iu").test(chaine.slice(Math.max(0, decalage - 12), decalage))) return tout;
+      const enChiffres = suiteEnChiffres(nombre);
+      if (enChiffres === null || enChiffres === "1") return tout;
+      return `${enChiffres}${espace}${unite}`;
+    });
+    return s;
+  }
+
   /**
    * Combien de photos chaque gabarit **rend réellement**, d'après le catalogue de
    * `MemoBook Generator/templates/travel-journal/LAYOUT_KB.md`. Au-delà de ce
@@ -2472,15 +2649,63 @@
   }
 
   /**
+   * **Un fun fact ne redit jamais le récit** (Gaëlle, 21/12/2026 : « le
+   * "Le saviez-vous" de la page 35 répète un élément déjà dit dans le texte,
+   * cela ne doit jamais arriver »).
+   *
+   * Le validateur attrape la phrase recopiée — plus de quatre mots consécutifs
+   * repris —, pas la paraphrase : « Le code vestimentaire était rouge et noir
+   * lors du dîner du C Club show » passait sous un récit qui disait déjà le
+   * code rouge et noir du dîner. On compte donc aussi les mots de l'encart que
+   * le récit de l'étape emploie déjà, sans les noms propres — un encart parle
+   * forcément de la Torre Tavira ou de Gibraltar, c'est ce qu'il en dit qui
+   * compte. Sur les 22 fun facts du carnet de Gaëlle, les quatre qui redisent
+   * le récit (trois dress codes et « le belvédère offre une vue imprenable »)
+   * en reprennent de 67 à 86 % ; ceux qui apprennent quelque chose, 50 % au
+   * plus.
+   */
+  const MOTS_VIDES = new Set(
+    "avec dans pour par sur sous les des une est sont etait etaient ont leur leurs cette ces son ses aux plus mais tout tous tres bien entre apres avant depuis lors dont ainsi aussi alors elle elles ils nous vous lui etre avoir fait faire comme meme encore".split(" "),
+  );
+  const SEUIL_DEJA_DIT = 0.6;
+  const sansAccent = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const racineMot = (m) => m.replace(/(?:es|s|x)$/, "");
+
+  /** Les mots de l'encart que le récit emploie déjà, et combien l'encart en compte. */
+  function motsDejaDits(encart, recit) {
+    const duRecit = new Set((sansAccent(String(recit || "")).match(/[a-z]+/g) || []).map(racineMot));
+    // Les noms propres du récit — une majuscule en milieu de phrase : ce dont l'encart parle.
+    const propres = new Set(
+      (String(recit || "").match(/(?<=[^.!?…\s]\s+)\p{Lu}[\p{L}'’-]*/gu) || []).map((m) => racineMot(sansAccent(m))),
+    );
+    const contenu = [...String(encart || "").matchAll(/\p{L}+/gu)]
+      .map((m, i) => ({ mot: m[0], i }))
+      .filter(({ mot, i }) => {
+        const m = sansAccent(mot);
+        if (m.length < 4 || MOTS_VIDES.has(m)) return false;
+        return !(/^\p{Lu}/u.test(mot) && (i > 0 || propres.has(racineMot(m))));
+      });
+    const communs = contenu.filter(({ mot }) => duRecit.has(racineMot(sansAccent(mot)))).map(({ mot }) => mot);
+    return { communs, total: contenu.length };
+  }
+
+  /** L'encart redit-il le récit de son étape, même en d'autres mots ? */
+  function encartDejaDit(texte, recit) {
+    const { communs, total } = motsDejaDits(texte, recit);
+    return total >= 3 && communs.length / total >= SEUIL_DEJA_DIT;
+  }
+
+  /**
    * Les fun facts d'une étape, du mieux noté au moins bon : la liste
    * `funFacts` de l'analyse — ou l'unique `funFact` d'une analyse plus
-   * ancienne.
+   * ancienne. Sans le registre « vécu » : un épisode du récit résumé en une
+   * phrase, c'est le récit redit (Gaëlle, 21/12/2026).
    */
   function encartsDe(analyse) {
     const bruts = Array.isArray(analyse?.funFacts) ? analyse.funFacts : analyse?.funFact ? [analyse.funFact] : [];
     return bruts
       .map(lireEncart)
-      .filter((e) => e && e.pertinence >= SEUILS_PERTINENCE[SEUILS_PERTINENCE.length - 1])
+      .filter((e) => e && e.registre !== "vecu" && e.pertinence >= SEUILS_PERTINENCE[SEUILS_PERTINENCE.length - 1])
       .sort((a, b) => b.pertinence - a.pertinence);
   }
 
@@ -2728,6 +2953,10 @@
       body_html: paragraphesEnHtml(enParagraphes(etape?.recit || "")),
     }));
     const redit = (encart, plan) => {
+      if (encartDejaDit(encart.texte, etapes[plan.etape]?.recit)) {
+        ecartes.add(encart);
+        return true;
+      }
       if (MAX_REPRIS === undefined || !Validateur?.motsReprisAuRecit) return false;
       const recit = recits[plan.etape];
       if (!recit || Validateur.motsReprisAuRecit(encart.texte, recit) <= MAX_REPRIS) return false;
@@ -2820,7 +3049,8 @@
     if (ecartes.size) {
       journal(
         `${ecartes.size} encart(s) écarté(s) : ils redisaient le récit de leur étape ` +
-          `(plus de ${MAX_REPRIS} mots consécutifs). Un encart qui ne donne rien se retire.`,
+          `(plus de ${MAX_REPRIS} mots consécutifs, ou ${Math.round(SEUIL_DEJA_DIT * 100)} % de leurs mots). ` +
+          "Un encart qui ne donne rien se retire.",
       );
     }
     if (raisons.length) journal(`fun facts non imprimés — ${raisons.join(" ; ")}.`);
@@ -4952,6 +5182,9 @@
     corpsAmple,
     paragraphesEnHtml,
     typographie,
+    chiffresEnChiffres,
+    motsDejaDits,
+    encartDejaDit,
     rognage,
     layoutAvecEncart,
     bandeAjustee,

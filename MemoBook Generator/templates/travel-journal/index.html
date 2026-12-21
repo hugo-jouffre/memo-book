@@ -411,12 +411,27 @@
   </div>
   {% endmacro %}
 
+  <!-- ====================== TRANCHE DU CARNET ====================== -->
+  {# **Une tranche du carnet** (21/12/2026). Les photos d'un carnet entier, en
+     qualité d'impression, dépassent les 6 Mo qu'APITemplate accepte par
+     requête : l'atelier l'envoie alors en plusieurs morceaux, que
+     `merge-pdfs` recolle en un seul PDF. `tranche` dit quel morceau rendre :
+     `debut`, le rang de sa première page de journée dans les `days` du carnet
+     entier ; `tete`, s'il porte la couverture, le colophon et l'introduction ;
+     `fin`, s'il porte la page blanche finale et la quatrième. Sans `tranche`,
+     le carnet entier, comme avant. Les pages de gauche et le tracé se
+     comptent depuis le début du carnet, pas du morceau : mis bout à bout, les
+     morceaux font exactement les pages du carnet entier. #}
+  {% set tranche_tete = not tranche or tranche.tete %}
+  {% set tranche_fin = not tranche or tranche.fin %}
+  {% set tranche_debut = tranche.debut if (tranche and tranche.debut) else 0 %}
+
   <!-- ====================== COUVERTURE ====================== -->
   {# `sans_couvertures` : rendu pour l'imprimeur d'un livre relié. La couverture
      et la quatrième y sont imprimées à part, sur la couverture rigide
      (`couverture.js` de l'atelier) : laissées ici, elles le seraient une
      seconde fois à l'intérieur. Le livre s'ouvre alors sur le colophon. #}
-  {% if not sans_couvertures %}
+  {% if not sans_couvertures and tranche_tete %}
     {% if cover %}
       {{ plat('front', cover.front, cover.ornaments) }}
     {% else %}
@@ -446,6 +461,7 @@
   {# Marges miroir : le colophon est la page 1, une page de droite ; les
      pages paires sont des pages de gauche (`page--gauche`), le pli à leur
      droite. #}
+  {% if tranche_tete %}
   <div class="page page--colophon page--droite">
     <div class="page__content">
       <div class="mb-colophon__opening">Tout commence...</div>
@@ -461,8 +477,10 @@
     </div>
   </div>
 
+  {% endif %}
+
   <!-- ====================== INTRODUCTION ====================== -->
-  {% if intro_text %}
+  {% if intro_text and tranche_tete %}
     <div class="page page--intro page--gauche">
       <div class="page__content">
         {# Deux dispositions. Par défaut, une photo en largeur et une en hauteur.
@@ -488,7 +506,7 @@
      l'introduction font un nombre pair de pages, une page blanche les
      complète (`pages_libres_avant`, nom gardé pour les payloads existants). #}
   {% set avant_libres = 1 + (1 if intro_text else 0) %}
-  {% for _ in range(pages_libres_avant | default(0)) %}
+  {% for _ in range((pages_libres_avant | default(0)) if tranche_tete else 0) %}
     {{ mb_page_blanche((avant_libres + 1 + loop.index0) % 2 == 0) }}
   {% endfor %}
 
@@ -499,8 +517,9 @@
      page 1, à droite. #}
   {% set avant_etapes = 1 + (1 if intro_text else 0) + (pages_libres_avant | default(0)) %}
   {% for day in days %}
-    {% set gauche = ((avant_etapes + 1 + loop.index0) % 2 == 0) %}
-    {% set trace = day.trace if day.trace else (['a', 'b', 'c'][loop.index0 % 3] if gauche else 'aucun') %}
+    {% set rang = tranche_debut + loop.index0 %}
+    {% set gauche = ((avant_etapes + 1 + rang) % 2 == 0) %}
+    {% set trace = day.trace if day.trace else (['a', 'b', 'c'][rang % 3] if gauche else 'aucun') %}
     {% set cases = (day.photos | length) + (1 if day.case_fun_fact is defined else 0) %}
     {% if (day.layout_photo_page or day.layout_photo_wall_intro) and day.photos and day.photos | length >= 1 %}
       {# Page pleine de photos : ni récit, ni bandeau, ni décor. Quatre
@@ -1018,11 +1037,11 @@
   <!-- ====================== QUATRIÈME DE COUVERTURE ====================== -->
   {# Une page blanche en fin de livre quand l'intérieur compte un nombre impair
      de pages : un livre relié s'imprime en feuillets, recto et verso. #}
-  {% if page_blanche_finale %}
+  {% if page_blanche_finale and tranche_fin %}
     <div class="page page--blanche"></div>
   {% endif %}
 
-  {% if back_cover and not sans_couvertures %}
+  {% if back_cover and not sans_couvertures and tranche_fin %}
     {% if back_cover.image %}
       <div class="page page--back">
         <div class="mb-back__photo"><img src="{{ back_cover.image }}" alt="" /></div>
@@ -1070,7 +1089,7 @@
      « Le voyage continue » le précède et ne bouge pas — elle est la même pour
      tous les carnets (15/10/2026) et c'est la dernière page qu'on lit, pas le
      dos qu'on regarde. #}
-  {% if cover and not sans_couvertures %}
+  {% if cover and not sans_couvertures and tranche_fin %}
     {{ plat('back', cover.back, cover.ornaments) }}
   {% endif %}
 
