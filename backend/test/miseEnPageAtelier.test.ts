@@ -809,7 +809,14 @@ describe("mise en page de l'atelier", () => {
       const analyse = { photos: ids.map((id, i) => ({ id, paragraphe: Math.min(2, i), legende: id === "c" ? "Vue des tunnels" : "" })) };
       const jours = M.composerJours([etape(suite, ids.map((id) => photo(id)), analyse, "Gibraltar")], { pagesAvant: 1 });
       // Les pages de suite : sous un bandeau, une seule photo remplit la page.
-      const pages = jours.filter((j) => j["layout_recit_photo"] && !j["day_intro"]);
+      const recits = jours.filter((j) => (j["layout_recit_photo"] || j["layout_split_left"]) && !j["day_intro"]);
+      expect(recits.length).toBeGreaterThan(0);
+      // Contournées, ou côte à côte quand elles y sont plus grandes (21/12/2026) : deux photos.
+      for (const page of recits) expect(page.photos).toHaveLength(2);
+      const court = [paragrapheDe("Gibraltar", 2), paragrapheDe("le rocher", 2), paragrapheDe("les tunnels", 2)].join("\n\n");
+      const pages = [suite, court]
+        .flatMap((r) => M.composerJours([etape(r, ids.map((id, i) => photo(id, i === 2 ? 4 / 3 : 0.75)), analyse, "Gibraltar")], { pagesAvant: 1 }))
+        .filter((j) => j["layout_recit_photo"] && !j["day_intro"]);
       expect(pages.length).toBeGreaterThan(0);
       for (const page of pages) {
         expect(page.photos).toHaveLength(2);

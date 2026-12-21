@@ -89,7 +89,20 @@ function carnet(): Record<string, unknown>[] {
       });
     }
   }
-  return M.composerJours(etapes, { pagesAvant: 2, funFacts: true });
+  const jours = M.composerJours(etapes, { pagesAvant: 2, funFacts: true });
+  // Les deux photos en tête, sans post-it : le composeur ne les donne qu'à un
+  // récit assez long pour remplir la page sous elles (21/12/2026), que ce
+  // carnet n'a plus forcément. Une page posée à la main.
+  jours.push({
+    title: "",
+    layout_photos_en_tete: true,
+    body_html: `<p>${recit(700, 5).replace(/\n\n/g, "</p><p>")}</p>`,
+    photos: [{ url: image(901, 0.75), angle: 2 }, { url: image(902, 0.75), angle: -5 }],
+    fun_facts: [],
+    sticker_groups: [],
+    trace: "a",
+  });
+  return jours;
 }
 
 type Fil = {

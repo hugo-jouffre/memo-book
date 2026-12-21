@@ -1664,6 +1664,18 @@ photos ». Repère : le plus grand blanc du carnet de Maÿlis fait 12 % de la pa
   en hauteur, en haut à droite ; la seconde en bas à gauche, en diagonale. Leurs
   tailles se cherchent ensemble, d'après la longueur du récit. La seconde prend
   la place du post-it, qui va ailleurs.
+- **Sauf si, côte à côte sous le récit, elles s'impriment plus grandes**
+  (`contourneMieux`, Paul, 21/12/2026, devant le jour 7 : la salle du palais
+  de Queluz en bas de page, petite, un blanc à côté). Sous un récit de 550
+  signes et plus, la photo du bas d'une page contournée tombe à 8 % de la page ;
+  côte à côte, les deux en font 14 à 16 %. Le récit ne les contourne que si
+  elles y couvrent au moins autant de page, à 10 % près. Sur le carnet de
+  Gaëlle, 5 pages sur 7 passent côte à côte : leurs photos couvrent 30 % de la
+  page au lieu de 20 à 22 %, et la plus petite photo du carnet passe de 8,2 à
+  9,2 %.
+- **Deux photos en tête** (`layout_photos_en_tete`, quand le composeur varie une
+  double page) : seulement si le récit descend assez bas pour remplir la page
+  sous elles. Sous un récit court, elles laissaient jusqu'à 29 % de blanc.
 - **Le composeur va la chercher** : sur la page d'ouverture d'abord, que la carte
   ou le bandeau remplit avec une seule photo. Deux photos du même endroit ne se
   séparent alors que d'une page à celle d'en face.
