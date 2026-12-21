@@ -287,6 +287,7 @@ const etat = {
    * Les réglages de personnalisation de l'app, avec ses défauts
    * (`reglagesDuCarnet`) : `funFacts` (« Insérer des Fun facts »),
    * `ratioPhotos` (ratio photo / texte, en %), `reglure` (« Pointillés »),
+   * `contours` (« Contours des photos » : éteint par défaut, Gaëlle, 21/12/2026),
    * `decorations` (« Décorations & stickers » : le nombre de stickers par
    * étape, 2 par défaut — Hugo, 14/10/2026),
    * `zonesLibres` (« Zones libres » : trois pages réglées en fin de carnet),
@@ -319,6 +320,7 @@ const etat = {
     funFacts: true,
     ratioPhotos: 50,
     reglure: true,
+    contours: false,
     decorations: 2,
     zonesLibres: true,
     quiz: true,
@@ -1745,6 +1747,7 @@ function reglagesDuCarnet() {
     quizEnabled: c.quiz !== false,
     photoTextRatio: Number.isFinite(ratio) ? ratio : 50,
     rulesEnabled: c.reglure !== false,
+    photoFramesEnabled: c.contours === true,
     decorationQuota: Number.isFinite(quota) ? quota : 2,
     freeZonesEnabled: c.zonesLibres !== false,
     targetPageCount: pagesDuFormat(c),
@@ -1812,6 +1815,7 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
     // qu'elles illustrent, chapitres sur une carte, doubles pages variées.
     // Voir `mise-en-page.js` et LAYOUT_KB.
     rules_enabled: reglages.rulesEnabled,
+    photo_frames_enabled: reglages.photoFramesEnabled,
     decoration_quota: reglages.decorationQuota,
     // Plus de pages réglées pour écrire à la main en fin de carnet (Hugo,
     // 15/10/2026).
@@ -5178,6 +5182,7 @@ function resumePersonnalisation(c) {
     c.funFacts !== false ? "fun facts" : "sans fun facts",
     c.quiz !== false ? "quiz" : "sans quiz",
     c.reglure !== false ? "pointillés" : "sans pointillés",
+    c.contours === true ? "contours des photos" : null,
     (c.decorations ?? 2) ? `${c.decorations ?? 2} sticker(s) par étape` : "sans décor",
     c.zonesLibres !== false ? "zones libres" : null,
     `${pagesDuFormat(c)} pages visées`,
@@ -5247,6 +5252,11 @@ function panneauPersonnalisation() {
       "Pointillés",
       h("input", { type: "checkbox", checked: c.reglure !== false, onchange: poser("reglure") }),
       "La réglure sous le récit.",
+    ),
+    ligne(
+      "Contours des photos",
+      h("input", { type: "checkbox", checked: c.contours === true, onchange: poser("contours") }),
+      "Un trait dessiné à la main autour de chaque photo. Éteint par défaut, comme dans l'app.",
     ),
     ligne(
       "Décorations & stickers",

@@ -505,6 +505,7 @@ faire aujourd'hui.
 | Fun facts | ON | `fun_facts` — voir le dosage plus bas | Rendu |
 | Quiz | ON | `quiz` — environ un toutes les trois étapes, écrit par la rédaction (app) ou l'analyse d'étape (atelier), placé par le composeur (`placerQuiz`) | Rendu et rempli (15/10/2026) |
 | Pointillés | ON | La **réglure** du papier, `.mb-note__rules` — `rules_enabled: false` la retire (`body.sans-reglure`), le rythme vertical ne bouge pas | Rendu |
+| Contours des photos | **OFF** | Le trait dessiné à la main autour de chaque photo, `.mb-photo__cadre` — `photo_frames_enabled: true` le rallume ; absent ou `false`, il n'est pas dessiné (`body.sans-contours`). Rien d'autre ne bouge : le trait débordait sans occuper de place. Éteint par défaut, carnets existants compris : « les petits traits noirs autour des photos dégradent le style » (Gaëlle, 21/12/2026) | Rendu (21/12/2026) |
 | Décorations & stickers | 2 | Les **stickers** de la bibliothèque (au plus autant par étape que le réglage, 2 par défaut, et seulement ceux que leur double page appelle) et le **tracé pointillé** — `decoration_quota: 0` retire les deux (`body.sans-decor`). Le scotch n'en dépend plus : l'habillage des photos est toujours complet | Rendu ; bibliothèque de 44 dessins importée de Notion (`assets/stickers/`) |
 | Typographies (assortiment) | Carnet de voyage | Les quatre tokens ci-dessous d'un bloc | **À construire** — l'app n'expose plus quatre réglages mais **quatre assortiments** (`docs/reglages-utilisateur.md`) : Carnet de voyage, Éditorial, Moderne, Manuscrit. Le payload, lui, reste quatre champs |
 | ↳ titres | Playfair | `--mb-font-display` | **À construire** |
@@ -1156,8 +1157,14 @@ tournent davantage), pour que deux contours ne se croisent pas.
 
 **L'étiquette de titre : une par double page au plus**, sur la photo la mieux
 notée qui en a une. Celle que le voyageur écrit sous la photo dans l'atelier
-(30 signes) passe avant la `legende` de l'IA. Elle se pose en **sticker
-centré** en haut de la photo (Hugo, 15/10/2026, d'après la page « Tagaytay ») :
+(30 signes) passe avant la `legende` de l'IA. Elle se pose **sous la photo,
+dans son emplacement** (Gaëlle, 21/12/2026 : « trop d'éléments autour ou sur
+les photos […] au-dessus ou en dessous des photos plutôt que par-dessus ») :
+l'image remonte de 33 pt, la hauteur de l'étiquette, et rien d'autre ne bouge
+sur la page (`.mb-photo--etiquetee`). Une photo qu'on ne rogne pas — de
+groupe, ou imprimée entière — n'en porte pas. Jusque-là, elle se posait en
+sticker centré en haut de la photo (Hugo, 15/10/2026, d'après la page
+« Tagaytay »). Son dessin ne change pas :
 papier blanc aux coins arrondis, cerné d'un trait, liseré blanc d'autocollant
 découpé, Playfair Display Bold, un coup de feutre bleu sous le mot ; un cran
 plus petit et sur deux lignes au-delà de 18 signes.
@@ -1249,8 +1256,7 @@ hauteur étaient de celles-là. Mesuré à la place réelle des images et du pos
 
 Le post-it d'une page d'album à une photo se colle **sur** le bord de la photo —
 en bas quand il est en case 1, en haut en case 0 —, au milieu du bord, où il
-mord de 14 pt (8 pt en haut, où l'étiquette de titre de la photo descend pour
-lui laisser la place). Il est devant, comme partout (§ « La carte contre la
+mord de 14 pt (8 pt en haut). Il est devant, comme partout (§ « La carte contre la
 photo »). Tenu par `test/visual/planchesPleines.test.ts`.
 
 Depuis le 21/12/2026, ces pages ne portent plus qu'une **belle** photo
