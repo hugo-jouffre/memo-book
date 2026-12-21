@@ -587,9 +587,10 @@ private fun BookFontComboRow(combo: BookFontCombo, isSelected: Boolean, isEnable
 // MARK: - Extras
 
 /**
- * « Extras » — cinq interrupteurs (`3595:24049`) : les pointillés et les fun
+ * « Extras » — six interrupteurs (`3595:24049`) : les pointillés et les fun
  * facts, qui étaient deux lignes à feuille, rejoignent le quiz, les zones
- * libres et le mot fléché.
+ * libres et le mot fléché. Les contours des photos (21/12/2026) se rangent
+ * sous les pointillés : les deux disent à quoi ressemble la page.
  */
 @Composable
 internal fun BookExtrasPanel(model: BookCustomisationModel) {
@@ -619,6 +620,13 @@ internal fun BookExtrasPanel(model: BookCustomisationModel) {
                 tone = BrandNotice.Tone.Information,
             )
         }
+        // Allumés par défaut, carnets existants compris (21/12/2026) ; l'atelier les dessine toujours.
+        BrandToggleCard(
+            BookCopy.Customisation.photoFramesTitle,
+            BookCopy.Customisation.photoFramesDetail,
+            isOn = customisation?.photoFramesEnabled ?: true,
+            onIsOnChange = model::setPhotoFrames,
+        )
         BrandToggleCard(
             BookCopy.FunFacts.toggle,
             BookCopy.FunFacts.detail,

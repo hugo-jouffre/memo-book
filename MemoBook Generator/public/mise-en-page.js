@@ -1101,7 +1101,10 @@
         const coin = (k === 0 && COIN_IMPOSE[plan.layout]) || COINS_SCOTCH[(rangPage + k) % COINS_SCOTCH.length];
         objet.tape_corner = (plan.encart && COIN_SOUS_LE_POSTIT[plan.layout]?.[coin]) || coin;
       }
-      if (etiquetee && objet.url === etiquetee.src) objet.label = typographie(etiquetee.legende);
+      // L'étiquette va sous l'image, dans son emplacement (Gaëlle, 21/12/2026) : l'image y
+      // perd la hauteur de l'étiquette. Une photo qu'on ne rogne pas — de groupe, ou
+      // montrée entière — n'en porte donc pas.
+      if (etiquetee && objet.url === etiquetee.src && objet.fit !== "contain" && !objet.entiere) objet.label = typographie(etiquetee.legende);
       return objet;
     });
   }
@@ -3276,7 +3279,10 @@
     const n = signes(plan.texte);
     const titre = plan.bandeau?.titre || "";
     const avecTitre = ["layout_story_opener", "layout_story_facts", "layout_hero_top", "layout_split_left", "layout_collage", "layout_recit_photo", "layout_story_full"];
-    if (plan.bandeau && titre && titre.length <= MAX_SIGNES_TITRE_STICKER && avecTitre.includes(plan.layout)) {
+    // Pas à côté d'un titre que le post-it resserre : sur une page à deux photos et
+    // un post-it, la colonne se rétrécit, le titre passe à la ligne, et le sticker
+    // se posait sur son dernier mot (« Un bonnet à Savone », Gaëlle, 21/12/2026).
+    if (plan.bandeau && titre && titre.length <= MAX_SIGNES_TITRE_STICKER && avecTitre.includes(plan.layout) && !plan.encart) {
       // Au plus la hauteur de la ligne du titre et de la ligne vide qui la
       // suit, plus la marge au-dessus du bloc : un sticker plus haut mordrait
       // sur le récit.
@@ -3291,7 +3297,14 @@
       // À deux photos, le coin en bas à droite, que la diagonale laisse.
       if (plan.photos.length === 2) {
         if ((contourneADeux(plan.texte, plan.photos, plan)?.cadres[1].l ?? 999) <= 200) places.push({ place: "bottom-right", album: false, max: 100, maxH: 110 });
-      } else if (!plan.encart && n <= CAPACITE_PAGE.layout_recit_photo.postit[plan.sorte]) places.push({ place: "bottom-left", album: false });
+      } else if (!plan.encart && libre(CAPACITE_PAGE.layout_recit_photo[plan.sorte])) {
+        // La colonne contourne la photo : étroite, elle descend plus bas que ne
+        // le dit son nombre de signes. Sous la capacité du post-it (560 signes
+        // en page d'ouverture), le bateau du jour 6 de Gaëlle se posait sur
+        // « notre bateau, le Costa Fascinosa » à 477 signes (21/12/2026) : le
+        // sticker veut le bas libre, comme sur les autres pages de récit.
+        places.push({ place: "bottom-left", album: false });
+      }
     } else if (plan.layout === "layout_recit_deux_photos") {
       // La place du post-it, à gauche de la photo du bas, quand il n'y en a pas.
       if (!plan.encart) places.push({ place: "bottom-left", album: false, max: 110, maxH: 120 });
@@ -3299,9 +3312,14 @@
       if (!plan.encart && libre(CAPACITE_PAGE.layout_photos_en_tete.suite)) places.push({ place: `bottom-${ext}`, album: false });
     } else if (plan.layout === "layout_recit_encart_milieu") {
       // Le récit occupe le haut et le bas de la page : pas de place sûre.
-    } else if (plan.layout === "layout_story_full" || plan.layout === "layout_hero_top") {
-      const capacite = (plan.layout === "layout_hero_top" ? CAPACITE_PAGE.layout_hero_top : CAPACITE_PAGE.defaut)[plan.sorte];
-      if (!plan.encart && libre(capacite)) places.push({ place: `bottom-${ext}`, album: false });
+    } else if (plan.layout === "layout_story_full") {
+      if (!plan.encart && libre(CAPACITE_PAGE.defaut[plan.sorte])) places.push({ place: `bottom-${ext}`, album: false });
+    } else if (plan.layout === "layout_hero_top") {
+      // La photo du haut grandit quand le récit est court : le texte descend avec
+      // elle, et le bas de la page n'est libre que sous un récit très court, pour
+      // un petit sticker (un verre à cocktail de 90 pt sur la dernière ligne,
+      // 21/12/2026).
+      if (!plan.encart && n <= CAPACITE_PAGE.layout_hero_top[plan.sorte] * 0.35) places.push({ place: `bottom-${ext}`, album: false, max: 60, maxH: 55 });
     } else if (porteUnTrace(plan) && !plan.encart) {
       // Une bande de photos en bas de page : ses deux coins extérieurs, en bas
       // de la page et en haut de la bande.
@@ -3331,7 +3349,10 @@
       // du carnet de Gaëlle (Paul, 19/12/2026).
       const duCoin = ext === "left" ? plan.photos[0] : plan.photos.at(-1);
       if (!duCoin?.groupe) {
-        places.push({ place: `band-bottom-${ext}`, album: false, max: 78, maxH: 90 }, { place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
+        // Le coin du bas mord la photo là où son étiquette se pose désormais,
+        // sous l'image (Gaëlle, 21/12/2026) : seul le coin du haut reste.
+        if (plan.etiquette == null) places.push({ place: `band-bottom-${ext}`, album: false, max: 78, maxH: 90 });
+        places.push({ place: `band-top-${ext}`, album: false, max: 70, maxH: 80 });
       }
     }
     return places.slice(0, 2);
@@ -3622,10 +3643,15 @@
       // L'étiquette.
       let meilleure = null;
       for (const plan of double) {
-        if (plan.pleinePage) continue;
+        // L'étiquette prend le bas de l'emplacement de sa photo (Gaëlle, 21/12/2026) :
+        // pas sur une page de trois photos ou plus, où l'image n'en garderait que 70 à 75 %,
+        // et plutôt sur la page qui en a le moins. Pas non plus sur une page qui porte
+        // déjà un post-it : il se pose contre la photo, là où irait l'étiquette — et
+        // « il y a souvent trop d'éléments autour ou sur les photos ».
+        if (plan.pleinePage || plan.photos.length >= 3 || plan.encart) continue;
         for (const photo of plan.photos) {
           if (!photo.legende) continue;
-          const note = (photo.etiquetteVoyageur ? 100 : 0) + (Number.isFinite(photo.note) ? photo.note : 5);
+          const note = (photo.etiquetteVoyageur ? 100 : 0) + (Number.isFinite(photo.note) ? photo.note : 5) - (plan.photos.length - 1) * 1.5;
           if (!meilleure || note > meilleure.note) meilleure = { plan, photo, note };
         }
       }

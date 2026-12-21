@@ -402,6 +402,24 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(body["fontHand"] as? String, "Gloria Hallelujah")
     }
 
+    /// L'interrupteur des contours des photos n'envoie que sa colonne
+    /// (21/12/2026) : ni les pointillés ni rien d'autre ne sont réécrits.
+    func testThePhotoFramesSwitchSendsOnlyItsColumn() async throws {
+        let client = makeClient()
+        respond(status: 500, json: #"{"error":"Indisponible"}"#)
+
+        _ = try? await client.updateBookCustomisation(tripId: "trip-1", edit: .photoFrames(true))
+
+        let request = try XCTUnwrap(StubURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "PATCH")
+        XCTAssertEqual(request.url?.path, "/v1/trips/trip-1/settings")
+        let body = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: XCTUnwrap(StubURLProtocol.lastBody)) as? [String: Any]
+        )
+        XCTAssertEqual(Set(body.keys), ["photoFramesEnabled"])
+        XCTAssertEqual(body["photoFramesEnabled"] as? Bool, true)
+    }
+
     /// Le nouveau mot de passe répond comme une connexion : la session rendue
     /// est **gardée**, pour que l'app entre sans rien retaper.
     func testResetPasswordStoresTheNewSession() async throws {

@@ -149,13 +149,15 @@ class BookCustomisationPreviewTest {
 
     @Test
     fun settingsOutsideThePreviewLeaveItAlone() {
-        // Nombre de pages, quiz, zones libres, mots fléchés : aucun ne doit
-        // changer l'image — donc aucun ne doit la recharger.
+        // Nombre de pages, quiz, zones libres, mots fléchés, contours des
+        // photos : aucun ne doit changer l'image — donc aucun ne doit la
+        // recharger.
         val changes: List<Pair<String, (BookCustomisation) -> BookCustomisation>> = listOf(
             "targetPageCount" to { it.copy(targetPageCount = 120) },
             "quizEnabled" to { it.copy(quizEnabled = !it.quizEnabled) },
             "freeZonesEnabled" to { it.copy(freeZonesEnabled = !it.freeZonesEnabled) },
             "crosswordEnabled" to { it.copy(crosswordEnabled = !it.crosswordEnabled) },
+            "photoFramesEnabled" to { it.copy(photoFramesEnabled = !it.photoFramesEnabled) },
             "hasConfiguredCovers" to { it.copy(hasConfiguredCovers = !it.hasConfiguredCovers) },
         )
 
@@ -175,7 +177,7 @@ class BookCustomisationPreviewTest {
                 all = change(all)
                 assertEquals(reference, BookCustomisationPreview.fileName(one), property)
             }
-            assertEquals(reference, BookCustomisationPreview.fileName(all), "les cinq à la fois")
+            assertEquals(reference, BookCustomisationPreview.fileName(all), "les six à la fois")
         }
     }
 

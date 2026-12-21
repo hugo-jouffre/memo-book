@@ -9,7 +9,7 @@ Les visuels vivent dans `assets/illustrations/aperçu personnalisation/` :
 200 aperçus plus une image de repli. Chaque nom de fichier porte, en clair, la
 valeur des cinq propriétés qui l'ont produit.
 
-## Cinq propriétés décident de l'image, quatre n'y changent rien
+## Cinq propriétés décident de l'image, cinq n'y changent rien
 
 | Propriété du modèle (`BookCustomisation`) | Valeurs | Segment du nom de fichier |
 |---|---|---|
@@ -20,7 +20,8 @@ valeur des cinq propriétés qui l'ont produit.
 | Les quatre polices | 3 assortiments | `Typos=…` (table ci-dessous) |
 
 **Sans effet sur l'aperçu** — ils ne doivent déclencher aucun rechargement :
-`targetPageCount`, `quizEnabled`, `freeZonesEnabled`, `crosswordEnabled`.
+`targetPageCount`, `quizEnabled`, `freeZonesEnabled`, `crosswordEnabled`,
+`photoFramesEnabled` (les contours des photos, 21/12/2026).
 
 Les plages correspondent exactement à ce que les curseurs exposent déjà
 (`BookCustomisationPanels.swift` : ratio `0...100` par pas de 25, quota `0...4`).

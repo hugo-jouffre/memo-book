@@ -41,6 +41,10 @@ import kotlin.reflect.KProperty1
  * @property targetPageCount Nombre de pages visé. Pilote le niveau de détail de
  *   la rédaction et le regroupement des étapes.
  * @property rulesEnabled Les pointillés d'écriture, sur lesquels le récit se pose.
+ * @property photoFramesEnabled Le trait dessiné à la main autour de chaque
+ *   photo. **Allumé par défaut**, comme tous les carnets l'avaient ; le
+ *   voyageur le retire dans « Extras » (21/12/2026). Un serveur plus ancien ne
+ *   le sert pas, et le défaut le lit alors allumé.
  * @property decorationQuota Combien de stickers par étape du carnet, de 0 à 4.
  *   Zéro laisse la page nue : ni sticker ni tracé pointillé.
  * @property fontTitle Les quatre familles du carnet (`fontTitle`, `fontDisplay`,
@@ -59,6 +63,7 @@ data class BookCustomisation(
     // Décors
     val funFactsEnabled: Boolean = true,
     val rulesEnabled: Boolean = true,
+    val photoFramesEnabled: Boolean = true,
     val decorationQuota: Int = 2,
     // Typographies
     val fontTitle: String = "Hansley",
@@ -100,6 +105,9 @@ sealed interface BookCustomisationEdit {
     data class TargetPageCount(val value: Int) : BookCustomisationEdit
     data class FunFacts(val value: Boolean) : BookCustomisationEdit
     data class Rules(val value: Boolean) : BookCustomisationEdit
+
+    /** Les contours des photos, l'interrupteur d'« Extras ». */
+    data class PhotoFrames(val value: Boolean) : BookCustomisationEdit
     data class DecorationQuota(val value: Int) : BookCustomisationEdit
 
     /**

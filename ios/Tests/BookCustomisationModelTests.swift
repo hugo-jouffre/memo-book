@@ -333,6 +333,35 @@ final class BookCustomisationModelTests: XCTestCase {
         XCTAssertEqual(model.customisation?.rulesEnabled, true)
     }
 
+    // MARK: Les contours des photos
+
+    func testPhotoFramesStartOnAndTravelAlone() async throws {
+        // Allumés par défaut, carnets existants compris (21/12/2026). Les
+        // retirer n'envoie qu'eux : ni les pointillés ni l'aperçu ne bougent.
+        let (model, server, _) = await open(rules: true)
+        XCTAssertEqual(model.customisation?.photoFramesEnabled, true)
+        let preview = model.previewURL
+
+        try await act(model, server, edits: 1) { model.setPhotoFrames(false) }
+
+        XCTAssertEqual(server.received, [.photoFrames(false)])
+        XCTAssertEqual(model.customisation?.photoFramesEnabled, false)
+        XCTAssertEqual(model.customisation?.rulesEnabled, true)
+        XCTAssertEqual(model.previewURL, preview)
+    }
+
+    func testAFontComboDoesNotLockThePhotoFrames() async throws {
+        // Le verrou de *Manuscrit* et d'*Éditorial* ne vaut que pour les
+        // pointillés : les contours se retirent quel que soit l'assortiment.
+        let (model, server, _) = await open(rules: true)
+        try await act(model, server, edits: 1) { model.setFontCombo(.handwritten) }
+
+        try await act(model, server, edits: 2) { model.setPhotoFrames(false) }
+
+        XCTAssertEqual(server.received.last, .photoFrames(false))
+        XCTAssertEqual(model.customisation?.photoFramesEnabled, false)
+    }
+
     // MARK: La mémoire de l'app
 
     func testTheDeviceMemoryIsKeptPerTripAndForgotten() throws {
@@ -429,6 +458,7 @@ final class BookCustomisationModelTests: XCTestCase {
             case .targetPageCount(let value): customisation.targetPageCount = value
             case .funFacts(let isOn): customisation.funFactsEnabled = isOn
             case .rules(let isOn): customisation.rulesEnabled = isOn
+            case .photoFrames(let isOn): customisation.photoFramesEnabled = isOn
             case .decorationQuota(let value): customisation.decorationQuota = value
             case .fontDisplay(let value): customisation.fontDisplay = value
             case .fontTitle(let value): customisation.fontTitle = value

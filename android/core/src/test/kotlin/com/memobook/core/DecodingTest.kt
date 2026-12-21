@@ -119,4 +119,43 @@ class DecodingTest {
 
         assertEquals("r2", memo.latestRender?.id)
     }
+
+    // MARK: Les personnalisations
+
+    /**
+     * Les personnalisations telles que `serializeBookCustomisation` les sert,
+     * sans la colonne des contours : celles d'un serveur d'avant le 21/12/2026.
+     */
+    private val customisationWithoutPhotoFrames = """
+        "photoTextRatio": 50, "targetPageCount": 60, "funFactsEnabled": true,
+        "rulesEnabled": true, "decorationQuota": 2, "fontTitle": "Hansley",
+        "fontDisplay": "Playfair Display", "fontHand": "Gloria Hallelujah",
+        "fontFacts": "Playfair Display", "quizEnabled": true,
+        "freeZonesEnabled": true, "crosswordEnabled": true, "hasConfiguredCovers": false
+    """.trimIndent()
+
+    /**
+     * Un serveur plus ancien ne sert pas les contours des photos : l'écran des
+     * réglages doit s'ouvrir quand même, contours allumés — le défaut.
+     */
+    @Test
+    fun anOlderServerReadsPhotoFramesOn() {
+        val customisation = decoder.decodeFromString(
+            BookCustomisation.serializer(),
+            "{$customisationWithoutPhotoFrames}",
+        )
+
+        assertTrue(customisation.photoFramesEnabled)
+        assertEquals(BookCustomisation(), customisation)
+    }
+
+    @Test
+    fun photoFramesAreReadWhenServed() {
+        val customisation = decoder.decodeFromString(
+            BookCustomisation.serializer(),
+            "{$customisationWithoutPhotoFrames, \"photoFramesEnabled\": false}",
+        )
+
+        assertFalse(customisation.photoFramesEnabled)
+    }
 }

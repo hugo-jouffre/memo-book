@@ -377,6 +377,35 @@ class BookCustomisationModelTest {
         assertEquals(true, model.customisation?.rulesEnabled)
     }
 
+    // MARK: Les contours des photos
+
+    @Test fun photoFramesStartOnAndTravelAlone() = runTest {
+        // Allumés par défaut, carnets existants compris (21/12/2026). Les
+        // retirer n'envoie qu'eux : ni les pointillés ni l'aperçu ne bougent.
+        val (model, server, _) = open(rules = true)
+        assertEquals(true, model.customisation?.photoFramesEnabled)
+        val preview = model.previewURL
+
+        act(model, server, edits = 1) { model.setPhotoFrames(false) }
+
+        assertEquals(listOf<BookCustomisationEdit>(BookCustomisationEdit.PhotoFrames(false)), server.received)
+        assertEquals(false, model.customisation?.photoFramesEnabled)
+        assertEquals(true, model.customisation?.rulesEnabled)
+        assertEquals(preview, model.previewURL)
+    }
+
+    @Test fun aFontComboDoesNotLockThePhotoFrames() = runTest {
+        // Le verrou de *Manuscrit* et d'*Éditorial* ne vaut que pour les
+        // pointillés : les contours se retirent quel que soit l'assortiment.
+        val (model, server, _) = open(rules = true)
+        act(model, server, edits = 1) { model.setFontCombo(BookFontCombo.handwritten) }
+
+        act(model, server, edits = 2) { model.setPhotoFrames(false) }
+
+        assertEquals(BookCustomisationEdit.PhotoFrames(false), server.received.last())
+        assertEquals(false, model.customisation?.photoFramesEnabled)
+    }
+
     // MARK: La mémoire de l'app
 
     @Test fun theDeviceMemoryIsKeptPerTripAndForgotten() {
@@ -504,6 +533,7 @@ class BookCustomisationModelTest {
                 is BookCustomisationEdit.TargetPageCount -> current.copy(targetPageCount = edit.value)
                 is BookCustomisationEdit.FunFacts -> current.copy(funFactsEnabled = edit.value)
                 is BookCustomisationEdit.Rules -> current.copy(rulesEnabled = edit.value)
+                is BookCustomisationEdit.PhotoFrames -> current.copy(photoFramesEnabled = edit.value)
                 is BookCustomisationEdit.DecorationQuota -> current.copy(decorationQuota = edit.value)
                 is BookCustomisationEdit.FontDisplay -> current.copy(fontDisplay = edit.value)
                 is BookCustomisationEdit.FontTitle -> current.copy(fontTitle = edit.value)

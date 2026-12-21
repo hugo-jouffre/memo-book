@@ -55,6 +55,7 @@ Tous ne concernent pas les agents. Ceux qui les concernent :
 | **Nombre de page cible** | Compact · Par défaut · Détaillé · Personnalisé (30 à 180) | Par défaut — 60 pages sans date de fin, à 50 % | Rédaction — la taille des étapes (`services/pageTarget.ts`, ligne de consigne de `redaction.ts`) · Mise en page — les planches de photos (`recalerSurLaCible`, `mise-en-page.js`), la même dans l'atelier et l'app | Rendu : la rédaction règle la densité, deux changements par voyage une fois le récit commencé ; la composition recale le carnet sur la cible à ± 5 pages par ses planches de photos, quand les photos le permettent (15/10/2026) |
 | **Fun facts** | ON / OFF | ON | Rédaction les écrit, mise en page les place | Rendu (`fun_facts`) — OFF : aucun encart, dans l'atelier comme dans l'app |
 | **Pointillés** | ON / OFF | ON | Gabarit (`.mb-note__rules`) | Rendu : `rules_enabled` dans le payload |
+| **Contours des photos** | ON / OFF | ON, carnets existants compris | Gabarit — le trait dessiné à la main autour de chaque photo | Rendu par `photo_frames_enabled` dans le payload (`bookSettings.ts`), depuis le 21/12/2026 — l'atelier le dessine toujours ; voir plus bas |
 | **Décorations & stickers** | 0 · 1 · 2 · 3 · 4 par étape | 2 | Mise en page | Rendu : les stickers de la bibliothèque dessinée (44 dessins importés de Notion, `assets/stickers/`), liés au récit puis complétés par des dessins de voyage, **autant par étape que le réglage** (14/10/2026 ; le curseur de l'app le dit : « Quantité de décorations par étape »), et le tracé pointillé ; à 0, ni l'un ni l'autre. Le scotch des photos n'en dépend plus (12/10/2026) |
 | **Typographies** | Trois **assortiments** — voir plus bas | Carnet de voyage | Gabarit — `--mb-font-display`, `--mb-font-title`, `--mb-font-hand` | **V1 : « Carnet de voyage » seul** (Hugo, 09/10/2026) — Éditorial et Manuscrit restent sur la feuille, pâlis, « À venir ». Les sous-titres tombent sur Gloria Hallelujah tant que Hansley n'est pas inlinée (licence à vérifier) |
 | **Quiz intégrés à l'histoire** | ON / OFF | ON | Rédaction les écrit (app : `redaction.ts` ; atelier : l'analyse d'étape), le composeur les place (`placerQuiz`, `mise-en-page.js`) | Rendu (`quiz`) et rempli depuis le 15/10/2026 — OFF : aucun quiz, dans l'atelier comme dans l'app |
@@ -74,6 +75,14 @@ Tous ne concernent pas les agents. Ceux qui les concernent :
   assortiments n'ont pas d'aperçu avec pointillés, ils les éteignent. Un carnet
   « Personnalisé » n'est pas verrouillé. Voir `docs/apercu-personnalisation.md`
   § La contrainte.
+- **Contours des photos** (21/12/2026). Le petit trait noir dessiné à la main
+  autour de chaque photo. **Allumé par défaut, carnets existants compris**,
+  comme ils l'ont toujours eu ; Gaëlle trouvait que ces traits dégradaient le
+  style, et le voyageur peut donc le retirer dans « Extras », juste sous les
+  pointillés — les deux disent à quoi ressemble la page. Il n'est lié à aucun
+  assortiment. L'atelier, lui, le dessine toujours (Paul, 21/12/2026). Le gabarit le lit
+  dans `photo_frames_enabled` ; l'aperçu de personnalisation ne le montre pas
+  (aucune image ne dépend de lui).
 - **Nombre de pages cible** (Hugo, 15/10/2026, revu le 18/10/2026). Les
   paliers se calculent sur **la durée du voyage et le ratio photo / texte** :
   « Par défaut » vise une page par jour à 50 %, pondérée par le ratio — ×0,7 à

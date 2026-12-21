@@ -113,6 +113,13 @@ properties:
         description: >
           Réglage « Pointillés » de la personnalisation. `false` : pas de
           réglure sous le récit (`.mb-note__rules`). Absent : réglure.
+      photo_frames_enabled:
+        type: boolean
+        default: true
+        description: >
+          Réglage « Contours des photos » d'« Extras » dans l'app. `false` : pas
+          de trait dessiné à la main autour des photos (`.mb-photo__cadre`).
+          Absent ou `true` : le trait. L'atelier l'envoie toujours à `true`.
       tranche:
         type: object
         description: >

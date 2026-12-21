@@ -1814,6 +1814,9 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
     // qu'elles illustrent, chapitres sur une carte, doubles pages variées.
     // Voir `mise-en-page.js` et LAYOUT_KB.
     rules_enabled: reglages.rulesEnabled,
+    // Le trait autour des photos, **toujours** dans l'atelier (Paul, 21/12/2026) :
+    // seule l'app le laisse retirer, dans « Extras ».
+    photo_frames_enabled: true,
     decoration_quota: reglages.decorationQuota,
     // Plus de pages réglées pour écrire à la main en fin de carnet (Hugo,
     // 15/10/2026).

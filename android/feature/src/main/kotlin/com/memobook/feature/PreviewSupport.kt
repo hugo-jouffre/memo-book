@@ -1230,6 +1230,7 @@ private fun BookCustomisation.applying(edit: BookCustomisationEdit): BookCustomi
     is BookCustomisationEdit.TargetPageCount -> copy(targetPageCount = edit.value)
     is BookCustomisationEdit.FunFacts -> copy(funFactsEnabled = edit.value)
     is BookCustomisationEdit.Rules -> copy(rulesEnabled = edit.value)
+    is BookCustomisationEdit.PhotoFrames -> copy(photoFramesEnabled = edit.value)
     is BookCustomisationEdit.DecorationQuota -> copy(decorationQuota = edit.value)
     is BookCustomisationEdit.FontDisplay -> copy(fontDisplay = edit.value)
     is BookCustomisationEdit.FontTitle -> copy(fontTitle = edit.value)

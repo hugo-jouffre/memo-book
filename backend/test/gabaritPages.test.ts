@@ -402,3 +402,33 @@ describe("gabarit — le fil en bas de la feuille (09/12/2026)", () => {
     expect(deLaPage(page({ trace: "aucun", photos: [] }))).toBe(0);
   });
 });
+
+describe("les contours des photos et l'étiquette (Gaëlle, 21/12/2026)", () => {
+  const corps = (rendu: string) => /<body class="([^"]*)"/.exec(rendu)?.[1] ?? "";
+
+  it("dessine le contour des photos par défaut, et le retire seulement quand le réglage l'éteint", () => {
+    // L'atelier l'envoie toujours à `true` (Paul, 21/12/2026) ; l'app, selon « Extras ».
+    expect(corps(html({ book_title: "Carnet", days: [jour("01")] }))).not.toContain("sans-contours");
+    expect(corps(html({ book_title: "Carnet", photo_frames_enabled: true, days: [jour("01")] }))).not.toContain("sans-contours");
+    expect(corps(html({ book_title: "Carnet", photo_frames_enabled: false, days: [jour("01")] }))).toContain("sans-contours");
+  });
+
+  it("pose l'étiquette sous le cliché, hors de l'image, du contour et du scotch", () => {
+    const rendu = html({
+      book_title: "Carnet",
+      days: [{ ...jour("01"), photos: [{ url: photo, label: "Europa Point", tape_corner: "bottom-left" }] }],
+    });
+    const bloc = /<div class="mb-photo [^"]*mb-photo--etiquetee[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(rendu)?.[1] ?? "";
+    expect(bloc).toMatch(/^<span class="mb-photo__cliche">[\s\S]*<img[\s\S]*<\/span><span class="mb-photo__label/);
+    // Le scotch et le contour restent dans le cliché : ils suivent l'image.
+    const cliche = /<span class="mb-photo__cliche">([\s\S]*?)<\/span><span class="mb-photo__label/.exec(bloc)?.[1] ?? "";
+    expect(cliche).toContain("mb-photo__tape");
+    expect(cliche).toContain("mb-photo__cadre");
+    expect(bloc).toContain("Europa Point");
+  });
+
+  it("une photo sans étiquette garde sa forme", () => {
+    const rendu = html({ book_title: "Carnet", days: [jour("01")] });
+    expect(rendu).not.toContain(`<span class="mb-photo__cliche">`);
+  });
+});

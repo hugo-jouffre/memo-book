@@ -12,6 +12,7 @@
  * | Quiz coupé | aucun quiz (`structure.ts`, et le composeur n'en place aucun) |
  * | Ratio photo / texte | les cinq paliers, voir plus bas |
  * | Pointillés coupés | `rules_enabled: false` : pas de réglure sous le récit |
+ * | Contours des photos coupés | `photo_frames_enabled: false` : pas de trait dessiné autour des photos (21/12/2026) |
  * | Décorations à 0 | `decoration_quota: 0` : ni tracé pointillé, ni sticker (le scotch reste) |
  * | Zones libres | **sans effet depuis le 15/10/2026** : les pages réglées de fin de carnet sont retirées (`pages_libres: 0`), le réglage reste dans l'app en attendant d'en sortir |
  * | Nombre de pages cible | le carnet tient dans la cible à ± 5 pages, par ses planches de photos (`pageTarget.ts`) |
@@ -35,6 +36,12 @@ import type { BookPayload } from "./structuring.js";
 export interface BookSettings {
   photoTextRatio: number;
   rulesEnabled: boolean;
+  /**
+   * Le trait dessiné à la main autour de chaque photo. Absent : allumé, comme
+   * le défaut du carnet — tous les carnets l'avaient jusqu'au 21/12/2026, où il
+   * devient un interrupteur d'« Extras ».
+   */
+  photoFramesEnabled?: boolean;
   decorationQuota: number;
   freeZonesEnabled: boolean;
   /** Les fun facts du voyageur. Absent : allumés, comme le défaut du carnet. */
@@ -84,6 +91,7 @@ export function applyBookSettings(
   const regle: BookPayload = {
     ...payload,
     rules_enabled: settings.rulesEnabled,
+    photo_frames_enabled: settings.photoFramesEnabled !== false,
     decoration_quota: Math.max(0, Math.min(4, Math.round(settings.decorationQuota))),
     pages_libres: FREE_PAGES_AT_END,
     photo_ratio: ratio,

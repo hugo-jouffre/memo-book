@@ -2354,3 +2354,82 @@ describe("le fil pointillé", () => {
     expect(deux).toBeGreaterThan(10);
   });
 });
+
+/**
+ * **Rien sur le texte, l'étiquette sous la photo** (retours de Gaëlle,
+ * 21/12/2026 : « le sticker bateau est sur le texte à la page 18 » ; « il y a
+ * souvent trop d'éléments autour ou sur les photos. Les stickers des noms des
+ * lieux pourraient être au dessus ou en dessous des photos plutôt que par
+ * dessus »).
+ *
+ * Mesuré sur les pages rendues : sur son carnet, le bateau du jour 6 se posait
+ * sur « notre bateau, le Costa Fascinosa » ; sur 20 carnets au hasard, sept
+ * stickers touchaient du texte — un titre resserré par le post-it, une
+ * colonne qui contourne sa photo, une photo de tête qui pousse le récit en bas,
+ * une étiquette passée sous la photo. Après ces règles : aucun.
+ */
+describe("rien sur le texte, l'étiquette sous la photo", () => {
+  const bibliotheque = ["bateau", "cocktail", "phare", "plage", "appareil-photo"].map((famille) => ({
+    fichier: `${famille}.png`,
+    famille,
+    url: `https://exemple.test/${famille}.png`,
+    mots: [famille],
+  }));
+  const places = (j: Jour) => ((j["stickers"] as { place: string }[] | undefined) ?? []).map((s) => s.place);
+  const layout = (j: Jour) => Object.keys(j).find((k) => k.startsWith("layout_") && j[k]);
+  const signesDe = (j: Jour) => String(j.body_html ?? "").replace(/<[^>]+>/g, "").length;
+  const etiquetees = (j: Jour) => (j.photos as { label?: string }[]).filter((p) => typeof p === "object" && p.label);
+  const nomme = "le bateau, le cocktail, le phare, la plage et l'appareil photo";
+
+  it("une colonne qui contourne sa photo ne laisse le bas au sticker que sous un récit court", () => {
+    // Le jour 6 de Gaëlle : une photo en hauteur, 477 signes — sous la capacité
+    // du post-it (560), mais la colonne étroite descendait jusqu'au bateau.
+    const jours = M.composerJours(
+      Array.from({ length: 6 }, (_, e) =>
+        etape(paragrapheDe(`${nomme} ${e}`, e % 2 ? 2 : 3), [{ ...photo(`h${e}`, 0.62) }], null, `Escale ${e}`),
+      ),
+      { stickers: bibliotheque, decorations: 4 },
+    );
+    const contournees = jours.filter((j) => layout(j) === "layout_recit_photo" && j.photos.length === 1);
+    expect(contournees.length).toBeGreaterThan(0);
+    for (const j of contournees) {
+      if (places(j).includes("bottom-left")) expect(signesDe(j)).toBeLessThanOrEqual(560 * 0.6);
+    }
+  });
+
+  it("pas de sticker à côté d'un titre quand la page porte un post-it", () => {
+    const jours = M.composerJours(
+      Array.from({ length: 6 }, (_, e) =>
+        etape(paragrapheDe(`${nomme} ${e}`, 2), Array.from({ length: e % 3 }, (_, k) => photo(`a${e}-${k}`)), {
+          photos: [],
+          funFacts: [{ texte: `En ${1900 + e}, le port comptait trois cents habitants.`, registre: "histoire", paragraphe: 0, pertinence: 9 }],
+        }, `Escale ${e}`),
+      ),
+      { stickers: bibliotheque, decorations: 4, funFacts: true },
+    );
+    const avecPostit = jours.filter((j) => ((j["fun_facts"] as string[]) || []).length);
+    expect(avecPostit.length).toBeGreaterThan(0);
+    for (const j of avecPostit) expect(places(j)).not.toContain("title");
+  });
+
+  it("l'étiquette va sur une page d'une ou deux photos sans post-it, et le coin du bas de la bande lui reste", () => {
+    const jours = M.composerJours(
+      Array.from({ length: 8 }, (_, e) =>
+        etape(
+          paragrapheDe(`${nomme} ${e}`, 1 + (e % 4)),
+          Array.from({ length: 1 + (e % 5) }, (_, k) => ({ ...photo(`${e}-${k}`, [0.75, 1.33, 0.62][k % 3]), etiquette: "Vue sur le port" })),
+          { photos: [], funFacts: e % 2 ? [{ texte: "Le port comptait trois cents habitants en 1900.", registre: "histoire", paragraphe: 0, pertinence: 9 }] : [] },
+          `Escale ${e}`,
+        ),
+      ),
+      { stickers: bibliotheque, decorations: 4, funFacts: true },
+    );
+    const avecEtiquette = jours.filter((j) => etiquetees(j).length);
+    expect(avecEtiquette.length).toBeGreaterThan(0);
+    for (const j of avecEtiquette) {
+      expect(j.photos.length).toBeLessThanOrEqual(2);
+      expect((j["fun_facts"] as string[]) || []).toEqual([]);
+      expect(places(j).filter((p) => p.startsWith("band-bottom"))).toEqual([]);
+    }
+  });
+});

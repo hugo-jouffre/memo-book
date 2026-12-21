@@ -976,6 +976,7 @@ public actor MemoBookAPIClient: MemoBookAPI {
         var targetPageCount: Int?
         var funFactsEnabled: Bool?
         var rulesEnabled: Bool?
+        var photoFramesEnabled: Bool?
         var decorationQuota: Int?
         var fontDisplay: String?
         var fontTitle: String?
@@ -1019,6 +1020,7 @@ public actor MemoBookAPIClient: MemoBookAPI {
             case .targetPageCount(let value): targetPageCount = value
             case .funFacts(let isOn): funFactsEnabled = isOn
             case .rules(let isOn): rulesEnabled = isOn
+            case .photoFrames(let isOn): photoFramesEnabled = isOn
             case .decorationQuota(let value): decorationQuota = value
             case .fontDisplay(let value): fontDisplay = value
             case .fontTitle(let value): fontTitle = value
@@ -1039,7 +1041,7 @@ public actor MemoBookAPIClient: MemoBookAPI {
         private enum CodingKeys: String, CodingKey {
             case name, startDate, endDate, narrationPace, notificationsEnabled, notifications
             case theme, isPublicGallery
-            case photoTextRatio, targetPageCount, funFactsEnabled, rulesEnabled, decorationQuota
+            case photoTextRatio, targetPageCount, funFactsEnabled, rulesEnabled, photoFramesEnabled, decorationQuota
             case fontDisplay, fontTitle, fontHand, fontFacts
             case quizEnabled, freeZonesEnabled, crosswordEnabled
             case redactionManner, redactionNotes
@@ -1064,6 +1066,7 @@ public actor MemoBookAPIClient: MemoBookAPI {
             try container.encodeIfPresent(targetPageCount, forKey: .targetPageCount)
             try container.encodeIfPresent(funFactsEnabled, forKey: .funFactsEnabled)
             try container.encodeIfPresent(rulesEnabled, forKey: .rulesEnabled)
+            try container.encodeIfPresent(photoFramesEnabled, forKey: .photoFramesEnabled)
             try container.encodeIfPresent(decorationQuota, forKey: .decorationQuota)
             try container.encodeIfPresent(fontDisplay, forKey: .fontDisplay)
             try container.encodeIfPresent(fontTitle, forKey: .fontTitle)
