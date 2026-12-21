@@ -830,12 +830,19 @@
    * entre et que la photo y tient sans dépasser le plafond de rognage ; sinon la
    * photo passe en photo flottante (format 1,02) sous le récit.
    */
-  function layoutDeRecit(photosDeLaPage, texte, sorte, premiere) {
+  function layoutDeRecit(photosDeLaPage, texte, sorte, premiere, court = false) {
     const nbPhotos = photosDeLaPage.length;
     const trio = nbPhotos === 3 ? trioDe(photosDeLaPage, texte, sorte) : null;
     if (trio) return trio;
     const parDefaut = premiere ? "layout_story_opener" : "layout_story_facts";
     if (nbPhotos === 0) return parDefaut;
+    // **Une étape sous la taille S** (`court`, moins de 200 signes en tout) :
+    // la grande photo en tête tient la page, que le barème exige alors
+    // (`carriedByImage`, `payloadValidator.ts`). L'étape tient sur une page
+    // depuis qu'elle n'a plus à être paire (21/12/2026) : sa photo n'est plus
+    // reléguée sur une page à elle, elle est sur celle du récit — où, petite
+    // et flottante, elle laissait les trois quarts de la feuille blancs.
+    if (court && nbPhotos === 1) return "layout_hero_top";
     if (nbPhotos === 1) {
       const [photo] = photosDeLaPage;
       // Une photo en hauteur : le récit la contourne (maquette faite à la main).
@@ -1843,6 +1850,19 @@
   const MAX_PHOTOS_OUVERTURE = 4;
 
   /**
+   * **Une photo seule sur une page de photos est une belle photo** (Paul,
+   * 21/12/2026, devant un plat de raviolis en pleine page : « on veut bien une
+   * photo unique par page, mais il faut que ce soit une belle photo avec un
+   * paysage ou un groupe de personnes »). C'est la note « couverture » de
+   * l'analyse, 6 au moins : son barème met à 8 et plus un paysage marquant ou
+   * une belle photo des voyageurs, et sous 4 un plat, un document, un
+   * intérieur sombre ou un détail sans contexte (`partage.js`). Sans note, la
+   * photo ne tient pas la page seule.
+   */
+  const NOTE_PAGE_SEULE = 6;
+  const belleSeule = (photo) => Number(photo?.note) >= NOTE_PAGE_SEULE;
+
+  /**
    * La structure d'une étape (LAYOUT_KB § « Structure d'une étape ») :
    *
    * - le récit d'un seul tenant, sur ses pages qui se suivent ;
@@ -2041,12 +2061,22 @@
               r.fin.length * COUT_PHOTO_EN_FIN +
               tailles.reduce((c, t) => c + (t === 1 ? 8 : t === 2 ? 4 : 0), 0) +
               (d.plus && T > 1 ? ETIRER : 0);
+            // Les pages de photos qui ne porteraient qu'une photo, pas assez
+            // belle pour tenir la page seule (`belleSeule`).
+            let debutPlanche = 0;
+            const seules = tailles.filter((t) => {
+              const photo = r.fin[debutPlanche];
+              debutPlanche += t;
+              return t === 1 && !belleSeule(photo);
+            }).length;
             candidats.push({
               petites:
                 r.recit.filter((l, i) => photosTropPetites(l, d.pages[i], i === 0 ? "bandeau" : "suite", i === 0 && Boolean(chapitre))).length +
                 planchesSerrees(r.fin, tailles),
               pages: d.pages,
+              plus: d.plus,
               sansPhoto,
+              seules,
               recit: r.recit,
               fin: r.fin,
               tailles,
@@ -2066,18 +2096,31 @@
     // Six pages au plus, dont deux de photos (une double page) — à moins que
     // le récit seul n'en demande davantage. Quand les photos n'y tiennent pas,
     // on en écarte, la pire d'abord (`trierPourEcarter`), jusqu'à trouver une
-    // structure au nombre de pages pair.
+    // structure qui tient.
+    //
+    // **Le nombre pair ne vaut plus que pour une étape sans photo** (Paul,
+    // 21/12/2026). Une étape s'ouvrait toujours à gauche : ses pages allaient
+    // par deux, et ses photos de fin d'étape se partageaient pour y arriver.
+    // Chez Gaëlle, chaque journée avait cinq photos, trois avec le récit, et
+    // les deux autres finissaient chacune seule sur sa page — 19 pages sur 46,
+    // dont 11 pour une assiette, des raviolis ou des cartons de bingo. Paul :
+    // « quand tu as une page sans texte, c'est souvent 3, 4 ou 5 photos bien
+    // harmonieuses, et vraiment parfois une seule image si elle est belle et
+    // que ça fait sens ». Les photos qui restent se regroupent donc sur le
+    // moins de pages possible — un album —, et l'étape suivante s'ouvre à
+    // droite s'il le faut : c'est le prix qu'il a choisi.
     const maxPages = Math.max(MAX_PAGES_ETAPE, T + (T % 2));
     const admis = (c) => c.total <= maxPages && c.tailles.length <= MAX_PAGES_PHOTOS;
     const pair = (c) => c.total % 2 === 0;
+    const voulu = (c) => toutes.length > 0 || pair(c);
     let gardees = toutes;
     let candidats = candidatsPour(toutes).filter(admis);
-    if (!candidats.some(pair)) {
+    if (!candidats.some(voulu)) {
       let essai = toutes;
       for (const pire of trierPourEcarter(toutes)) {
         essai = essai.filter((p) => p !== pire);
         const c = candidatsPour(essai).filter(admis);
-        if (c.some(pair)) {
+        if (c.some(voulu)) {
           gardees = essai;
           candidats = c;
           break;
@@ -2090,8 +2133,8 @@
     }
     const ecartees = toutes.filter((p) => !gardees.includes(p));
 
-    const pairs = candidats.filter(pair);
-    let valides = pairs.length ? pairs : candidats;
+    const voulus = candidats.filter(voulu);
+    let valides = voulus.length ? voulus : candidats;
     // Le moins de pages à photo trop petite, avant le moins de pages : deux
     // pages de plus valent mieux qu'une photo qu'on ne voit pas.
     const moinsDePetites = (liste) => {
@@ -2099,13 +2142,14 @@
       return liste.filter((c) => c.petites === n);
     };
     if (valides.length) valides = moinsDePetites(valides);
-    // Le corps serré, s'il donne une étape paire plus courte que tout le reste.
+    // Le corps serré, s'il donne une étape plus courte que tout le reste (paire,
+    // pour une étape sans photo).
     if (serre) {
-      const serres = candidatsPour(gardees, [{ pages: serre, plus: false, serre: true }]).filter(admis).filter(pair);
+      const serres = candidatsPour(gardees, [{ pages: serre, plus: false, serre: true }]).filter(admis).filter(voulu);
       const plusCourt = Math.min(...valides.map((c) => c.total));
       const petites = Math.min(...valides.map((c) => c.petites));
       const admissibles = serres.filter((c) => c.petites <= petites);
-      if (admissibles.some((c) => c.total < plusCourt) || (!pairs.length && serres.length)) valides = admissibles.length ? admissibles : moinsDePetites(serres);
+      if (admissibles.some((c) => c.total < plusCourt) || (!voulus.length && serres.length)) valides = admissibles.length ? admissibles : moinsDePetites(serres);
     }
     const moins = Math.min(...valides.map((c) => c.total));
     let parmi = valides.filter((c) => c.total === moins);
@@ -2130,6 +2174,19 @@
     // de récit sans la moindre photo —, et le coût ne départage qu'ensuite.
     const moinsVides = Math.min(...parmi.map((c) => c.sansPhoto));
     parmi = parmi.filter((c) => c.sansPhoto === moinsVides);
+    // Une photo seule sur sa page de photos, quand elle n'est pas belle : à
+    // pagination égale, une autre répartition l'évite — une photo de la page
+    // de récit qui en a deux descend lui tenir compagnie, ou elle y monte
+    // (Paul, 21/12/2026 : « dommage cette grosse photo de ravioli »).
+    const moinsSeules = Math.min(...parmi.map((c) => c.seules));
+    parmi = parmi.filter((c) => c.seules === moinsSeules);
+    // Et le récit n'est pas étiré d'une page quand ses photos peuvent finir en
+    // album à la place, au même nombre de pages. Le récit étiré était le
+    // recours pour atteindre un nombre pair ; sans lui, il coûtait moins cher
+    // qu'un album de deux photos (10 contre 14) et l'emportait — chez Gaëlle,
+    // quatre journées en trois pages de récit « quand deux suffisent » (le
+    // barème le signale), et sans page où poser leur fun fact.
+    if (T > 1 && parmi.some((c) => !c.plus)) parmi = parmi.filter((c) => !c.plus);
     const meilleur = Math.min(...parmi.map((c) => c.cout));
     const comparables = parmi.filter((c) => c.cout < meilleur + COUT_SANS_PHOTO);
     if (comparables.some((c) => c.scenario === "A") && comparables.some((c) => c.scenario === "B")) {
@@ -2222,7 +2279,7 @@
 
   function recalculer(plan) {
     if (plan.genre !== "recit" || plan.layout === "layout_chapter_map") return;
-    plan.layout = layoutDeRecit(plan.photos, plan.texte, plan.sorte, plan.ouvreLeCarnet);
+    plan.layout = layoutDeRecit(plan.photos, plan.texte, plan.sorte, plan.ouvreLeCarnet, plan.recitCourt);
   }
 
   /**
@@ -2257,7 +2314,7 @@
       //    tête, récit qui contourne une photo en hauteur, photo flottante.
       let regle = false;
       for (const p of [b, a]) {
-        if (p.photos.length !== 1 || p.layout === "layout_chapter_map") continue;
+        if (p.photos.length !== 1 || p.layout === "layout_chapter_map" || p.recitCourt) continue;
         const avant = p.layout;
         const flottante = p.ouvreLeCarnet ? "layout_story_opener" : "layout_story_facts";
         const autres = [
@@ -2281,7 +2338,7 @@
       //    des maquettes du 15/10/2026 : photo contournée à l'ouverture,
       //    photos en tête sur une page de suite.
       for (const p of [b, a]) {
-        if (p.photos.length !== 2 || p.layout === "layout_chapter_map") continue;
+        if (p.photos.length !== 2 || p.layout === "layout_chapter_map" || p.recitCourt) continue;
         const avant = p.layout;
         const autres = [
           layoutADeuxPhotos(p),
@@ -2301,7 +2358,7 @@
       if (regle) continue;
 
       // 2. Une photo passe d'une page à l'autre, dans la même étape.
-      if (a.etape === b.etape && a.layout !== "layout_chapter_map" && b.layout !== "layout_chapter_map") {
+      if (a.etape === b.etape && a.layout !== "layout_chapter_map" && b.layout !== "layout_chapter_map" && !a.recitCourt && !b.recitCourt) {
         for (const [donne, recoit] of [[a, b], [b, a]]) {
           if (!donne.photos.length || recoit.photos.length >= recoit.capPhotos) continue;
           const scenes = new Set(recoit.photos.map((ph) => normaliser(ph.scene)).filter(Boolean));
@@ -2460,11 +2517,20 @@
   function placeEncart(plan) {
     if (plan.genre === "planche") {
       if (plan.ouverture) return "page";
+      // L'album de deux photos, en diagonale : le post-it se colle dans le
+      // coin qu'elles laissent, en bas à gauche, sans réduire ni l'une ni
+      // l'autre (`.mb-photowall--album-encart`). Les fun facts se posaient
+      // surtout sur les pages à une photo ; depuis qu'elles se regroupent en
+      // albums (Paul, 21/12/2026), c'est là qu'ils vont.
+      if (albumDeDeux(plan)) return "page";
       return caseLibre(plan) ? "case" : null;
     }
     if (plan.genre !== "recit" || !plan.texte.length) return null;
     // Le quiz a pris la zone flottante du bas : un seul bloc par page.
     if (plan.quiz) return null;
+    // Sous la taille S, la photo tient la page en tête (`layoutDeRecit`), et
+    // la grande photo en tête ne prend pas de post-it.
+    if (plan.recitCourt && plan.photos.length === 1) return null;
     const n = signes(plan.texte);
     if (plan.layout === "layout_chapter_map") return plan.photos.length === 2 && n <= 110 ? "page" : null;
     // À deux photos, la seconde tient le bas de la page, la place du post-it.
@@ -2597,6 +2663,10 @@
 
   /** La page a-t-elle un emplacement de photo libre pour le fun fact ? */
   const caseLibre = (plan) => photosAvecCase(plan) !== null;
+
+  /** Une page d'album à deux photos, en diagonale : son coin libre peut porter le post-it. */
+  const albumDeDeux = (plan) =>
+    plan.genre === "planche" && plan.photos.length === 2 && !plan.pleinePage && !plan.colonnes && !plan.ouverture && !plan.caseEncart;
 
   /**
    * Quels encarts s'impriment, et sur quelle page (LAYOUT_KB § « Les fun facts
@@ -3417,12 +3487,12 @@
    * sur les pages de récit, dont le ratio reste celui du réglage. Le chat a
    * prévenu que le carnet s'écarte un peu des réglages.
    *
-   * L'étape garde ses six pages au plus et un nombre pair de pages quand les
-   * photos le permettent ; ce qui ne tient pas rejoint les écartées, que le
-   * recalage peut encore reprendre. À 0 %, il n'y a pas de surplus : le
+   * L'étape garde ses six pages au plus ; ce qui ne tient pas rejoint les
+   * écartées, que le recalage peut encore reprendre. À 0 %, il n'y a pas de surplus : le
    * carnet n'a aucune photo.
    *
-   * Rend le nombre de pages ajoutées.
+   * Rend le nombre de pages ajoutées (zéro, voire moins, quand les photos se
+   * resserrent sur les pages de photos que l'étape avait déjà).
    */
   function ajouterSurplus(structure, surplus) {
     if (!surplus.length) return 0;
@@ -3434,18 +3504,19 @@
       structure.ecartees = [...(structure.ecartees || []), ...surplus];
       return 0;
     }
-    let ajout = Math.min(libres, Math.max(1, Math.ceil(surplus.length / PHOTOS_PAR_PAGE_SURPLUS)));
-    if ((recits + avant + ajout) % 2) {
-      if (ajout < libres && fin.length >= avant + ajout + 1) ajout += 1;
-      else if (ajout > 1) ajout -= 1;
-      else if ((recits + avant) % 2 === 0) {
-        // Une seule page de plus rendrait impaire une étape paire : le surplus
-        // attend avec les écartées, que le recalage peut reprendre.
-        structure.ecartees = [...(structure.ecartees || []), ...surplus];
-        return 0;
-      }
+    // Plus d'ajustement au nombre pair, mais deux photos par page au moins
+    // (Paul, 21/12/2026 — `structurerEtape`) : les pages de photos se
+    // resserrent jusque-là. Une photo seule n'a sa page que si elle est belle
+    // (`belleSeule`) ; sinon elle rejoint les écartées, comme le faisait la
+    // règle du nombre pair — sauf dans une étape sans récit, dont elle est
+    // toute la matière.
+    let q = avant + Math.min(libres, Math.max(1, Math.ceil(surplus.length / PHOTOS_PAR_PAGE_SURPLUS)));
+    while (q > 1 && fin.length < 2 * q) q -= 1;
+    if (recits > 0 && fin.length === 1 && !belleSeule(fin[0])) {
+      structure.ecartees = [...(structure.ecartees || []), ...surplus];
+      return 0;
     }
-    const q = avant + ajout;
+    const ajout = q - avant;
     const ouverture = recits === 0;
     const place = ouverture ? MAX_PHOTOS_OUVERTURE + (q - 1) * MAX_PAGE_PHOTOS : q * MAX_PAGE_PHOTOS;
     if (fin.length > place) {
@@ -3458,6 +3529,39 @@
     structure.tailles = ouverture ? [premiere, ...partsEgales(fin.length - premiere, q - 1)] : partsEgales(fin.length, q);
     structure.total = (structure.total || recits + avant) + ajout;
     return ajout;
+  }
+
+  /**
+   * **Une photo exceptionnelle sort de l'album pour sa pleine page**
+   * (21/12/2026). La pleine page (`pleinePageAdmise` : notée 9 au moins, pas
+   * de groupe, assez définie) ne se posait que sur une page de photos qui n'en
+   * portait qu'une — et c'était le nombre pair des étapes qui en créait. Depuis
+   * que les photos de fin d'étape se regroupent en album, la mieux notée en
+   * sort quand le palier ouvre une pleine page ici (`quotaPleinePage`) : c'est
+   * le « parfois une seule image, si elle est belle et que ça fait sens » de
+   * Paul, et les « pages entières dédiées à des photos » de Hugo (25/10/2026).
+   *
+   * Seulement si l'album garde deux photos (ou une, assez belle pour tenir sa
+   * page, `belleSeule`), et l'étape ses plafonds : six pages, deux planches
+   * après un récit. La photo passe en fin d'étape, où `planche` la met en
+   * pleine page.
+   */
+  function detacherPleinePage(structure, recits) {
+    const fin = structure.fin || [];
+    const avant = (structure.tailles || []).length;
+    if (fin.length < 2) return;
+    const dignes = fin.filter(pleinePageAdmise);
+    if (!dignes.length) return;
+    const elue = dignes.reduce((a, b) => (b.note > a.note ? b : a));
+    const reste = fin.filter((p) => p !== elue);
+    if (reste.length === 1 && !belleSeule(reste[0])) return;
+    const ouverture = recits === 0;
+    let q = Math.ceil(reste.length / MAX_PAGE_PHOTOS);
+    if (ouverture) while (partsEgales(reste.length, q)[0] > MAX_PHOTOS_OUVERTURE) q += 1;
+    if (recits + q + 1 > MAX_PAGES_ETAPE || (recits && q + 1 > Math.max(MAX_PAGES_PHOTOS, avant))) return;
+    structure.fin = [...reste, elue];
+    structure.tailles = [...partsEgales(reste.length, q), 1];
+    structure.total = (structure.total || recits + avant) - avant + q + 1;
   }
 
   /* ------------------------------------------- le nombre de pages cible --- */
@@ -3489,15 +3593,19 @@
    * - **trop court** : les photos de fin d'étape s'étalent sur deux planches de
    *   plus, celles que les six pages avaient fait écarter reviennent, et à
    *   50 % et au-delà une page de récit à plusieurs photos en cède à la fin de
-   *   l'étape — elle garde toujours la sienne. On commence par l'étape dont les
-   *   planches restent les plus fournies ;
+   *   l'étape — elle garde toujours la sienne. Chaque planche garde d'abord
+   *   deux photos au moins (Paul, 21/12/2026) ; une seule, seulement si ces
+   *   albums ne suffisent pas à tenir la cible. On commence par l'étape dont
+   *   les planches restent les plus fournies ;
    * - **trop long** : les photos de deux planches se resserrent sur les autres
    *   (cinq par planche, quatre sur celle qui ouvre une étape sans récit), ou
    *   remontent sur les pages de récit qui ont encore une place. On commence
    *   par l'étape qui a le moins de photos à resserrer.
    *
-   * Une étape garde un **nombre pair de pages** : on ajoute ou retire deux
-   * planches, ou une seule à une étape impaire, qui devient paire. Les pages
+   * Le recalage ajoute ou retire **une planche à la fois** : depuis le
+   * 21/12/2026, une étape qui finit sur un album peut être impaire
+   * (`structurerEtape`) ; avant, il en ajoutait ou retirait deux pour la garder
+   * paire. Les pages
    * hors des étapes (colophon, introduction, pages libres de fin) comptent
    * dans le total (`pagesFixes`) mais ne bougent pas.
    *
@@ -3529,20 +3637,25 @@
             .flatMap((p) => p.photos.slice(1).reverse().map((photo) => ({ plan: p, photo })))
         : [];
 
-    const allonger = (e) => {
+    const allonger = (e, parPlanche = 2) => {
       const { recits, planches } = pagesDe(e);
-      const delta = (recits.length + planches.length) % 2 ? 1 : 2;
+      // Une planche à la fois : l'étape n'a plus à rester paire (21/12/2026),
+      // et deux planches d'un coup demandaient quatre photos de plus.
+      const delta = 1;
       const q = planches.length + delta;
       if (recits.length + q > MAX_PAGES_ETAPE || (recits.length && q > MAX_PLANCHES_RECALAGE)) return null;
       const fin = planches.flatMap((p) => p.photos);
       const revenues = (ecarteesParEtape[e] || []).filter((p) => !defautDeQualite(p));
       const cedees = cedables(recits);
-      // Deux photos par planche si l'étape les a, une au moins.
-      const voulu = Math.max(q, Math.min(2 * q, fin.length + revenues.length + cedees.length));
+      // Deux photos par planche au moins : le carnet ne s'allonge d'une page à
+      // une seule photo (Paul, 21/12/2026 — `belleSeule`) que si les albums
+      // ne suffisent pas à tenir la cible (`parPlanche` à 1, voir plus bas).
+      // Alors, deux photos par planche si l'étape les a, une au moins.
+      const voulu = parPlanche > 1 ? 2 * q : Math.max(q, Math.min(2 * q, fin.length + revenues.length + cedees.length));
       const reprises = revenues.slice(0, Math.max(0, voulu - fin.length));
       const prises = cedees.slice(0, Math.max(0, voulu - fin.length - reprises.length));
       const n = fin.length + reprises.length + prises.length;
-      if (n < q) return null;
+      if (n < parPlanche * q) return null;
       return {
         e,
         delta,
@@ -3559,7 +3672,7 @@
     const raccourcir = (e) => {
       const { recits, planches } = pagesDe(e);
       if (!planches.length) return null;
-      const delta = (recits.length + planches.length) % 2 ? 1 : 2;
+      const delta = 1;
       const q = planches.length - delta;
       if (q < (recits.length ? 0 : 1)) return null;
       const fin = planches.flatMap((p) => p.photos);
@@ -3595,7 +3708,7 @@
       for (const { plan, photo } of prises) plan.photos = plan.photos.filter((p) => p !== photo);
       for (const { plan, photo } of remontees) plan.photos = [...plan.photos, photo];
       for (const plan of new Set([...prises, ...remontees].map((x) => x.plan))) {
-        plan.layout = plan.carte ? "layout_chapter_map" : layoutDeRecit(plan.photos, plan.texte, plan.sorte, plan.ouvreLeCarnet);
+        plan.layout = plan.carte ? "layout_chapter_map" : layoutDeRecit(plan.photos, plan.texte, plan.sorte, plan.ouvreLeCarnet, plan.recitCourt);
       }
       const nouvelles = [];
       let debut = 0;
@@ -3623,11 +3736,20 @@
       plans.splice(ou, 0, ...nouvelles);
     };
 
+    // **La cible passe avant l'album** (21/12/2026). Elle fait le format que
+    // le voyageur a choisi, et le prix qu'on lui a annoncé : quand les albums
+    // de deux photos et plus n'y suffisent pas, le carnet s'allonge comme
+    // avant, d'une photo par page s'il le faut — et le journal le dit.
+    let parPlanche = 2;
     for (let tour = 0; tour < 4 * plans.length + 8 && (total() < min || total() > max); tour += 1) {
       const court = total() < min;
-      // Deux pages à la fois au plus, dans une fourchette de onze : on ne saute
-      // jamais par-dessus.
-      const coups = etapes.map(court ? allonger : raccourcir).filter(Boolean);
+      // Une page à la fois, dans une fourchette de onze : on ne saute jamais
+      // par-dessus.
+      let coups = etapes.map(court ? (e) => allonger(e, parPlanche) : raccourcir).filter(Boolean);
+      if (!coups.length && court && parPlanche > 1) {
+        parPlanche = 1;
+        coups = etapes.map((e) => allonger(e, parPlanche)).filter(Boolean);
+      }
       if (!coups.length) break;
       coups.sort((a, b) => (court ? b.densite - a.densite : a.densite - b.densite) || a.e - b.e);
       coups[0].appliquer();
@@ -3641,7 +3763,8 @@
     if (bilan.atteinte) {
       journal(
         `pages cible : ${fourchette} — ${avant} composées, ${bilan.apres} après ` +
-          `${bilan.ajoutees ? `${bilan.ajoutees} page(s) de photos ajoutée(s)` : `${bilan.retirees} page(s) de photos retirée(s)`}.`,
+          `${bilan.ajoutees ? `${bilan.ajoutees} page(s) de photos ajoutée(s)` : `${bilan.retirees} page(s) de photos retirée(s)`}` +
+          `${parPlanche < 2 ? ", dont des pages à une seule photo : les albums n'y suffisaient pas" : ""}.`,
       );
     } else {
       const recit = pagesFixes + plans.filter((p) => p.genre === "recit").length;
@@ -4263,13 +4386,14 @@
       } else {
         // Que des photos : la première planche porte le bandeau, et quatre
         // photos au plus (`layout_photo_wall_intro`).
+        // Le moins de planches possible, sans viser un nombre pair : une
+        // planche de plus n'aurait fait que disperser l'album (Paul, 21/12/2026).
         let q = Math.ceil(photos.length / MAX_PAGE_PHOTOS);
         while (partsEgales(photos.length, q)[0] > MAX_PHOTOS_OUVERTURE) q += 1;
-        if (q % 2 && q < photos.length) q += 1;
         structure = { pages: [], recit: [], fin: photos, tailles: partsEgales(photos.length, q), chapitreDeux: false, total: q };
       }
       const ajoutees = ajouterSurplus(structure, surplus);
-      if (ajoutees) {
+      if (ajoutees > 0) {
         journal(`étape ${index + 1} : ${surplus.length} photo(s) au-delà du ratio, sur ${ajoutees} page(s) de photos de plus.`);
       }
       ecarteesParEtape[index] = structure.ecartees || [];
@@ -4279,7 +4403,7 @@
             "(les floues ou sombres d'abord, puis les doublons d'une scène, puis les moins bien notées).",
         );
       }
-      if (structure.total % 2) {
+      if (structure.total % 2 && !photos.length) {
         journal(`étape ${index + 1} : ${structure.total} page(s), un nombre impair — l'étape n'a pas de quoi en remplir une de plus.`);
       }
 
@@ -4402,6 +4526,13 @@
       const pageDuParagraphe = pageDeChaqueParagraphe(paragraphes, pagesEtape);
       pageDuParagraphe.forEach((p, i) => paragraphesDeLaPage[p]?.push(i));
 
+      // Une photo exceptionnelle de l'album en sort pour sa pleine page, quand
+      // le palier en ouvre une ici (`detacherPleinePage`).
+      const clePleine = clePleinePage(numeroChapitre, index);
+      if (clePleine !== null && (pleinesPagesIllimitees || !pleinesPages.has(clePleine))) {
+        detacherPleinePage(structure, pagesEtape.length);
+      }
+
       // Les pages de photos n'ont pas de légende (Hugo, 12/10/2026). Une
       // photo exceptionnelle, seule sur sa page, s'imprime en pleine page —
       // une fois par chapitre au plus.
@@ -4421,6 +4552,8 @@
         return plan;
       };
 
+      // Sous la taille S, l'étape doit tenir sa page par l'image (`layoutDeRecit`).
+      const recitCourt = pagesEtape.reduce((n, t) => n + signes(t), 0) < MIN_SIGNES_PAGE;
       pagesEtape.forEach((texte, p) => {
         const plan = {
           genre: "recit",
@@ -4435,12 +4568,13 @@
           bandeau: p === 0 ? etape : null,
           carte: p === 0 && chapitre ? carte : "",
           ...(structure.serre ? { taille: "serre" } : {}),
+          ...(recitCourt ? { recitCourt: true } : {}),
         };
         plan.layout = plan.carte
           ? "layout_chapter_map"
           : ratio === 0
             ? "layout_story_full"
-            : layoutDeRecit(plan.photos, texte, plan.sorte, plan.ouvreLeCarnet);
+            : layoutDeRecit(plan.photos, texte, plan.sorte, plan.ouvreLeCarnet, recitCourt);
         plans.push(plan);
       });
       // Les pages de photos seules, toujours après le récit. Sans récit, la

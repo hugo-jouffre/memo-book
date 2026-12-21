@@ -634,7 +634,7 @@ tranche : le premier actif l'emporte.
 | `layout_recit_deux_photos` | **Maquette du 15/10/2026 (« Trek vers Patpat »).** Ouverture d'étape : une photo en hauteur à gauche que le récit contourne, puis en bas le post-it du fun fact et la seconde photo | Une ouverture d'étape à deux photos qui reçoit un fun fact ; ou pour varier une double page | 2 | sous S, S — **340 en 2 paragraphes** |
 | `layout_photos_en_tete` | **Maquette du 15/10/2026 (« Après-midi à Manille »).** Page de suite : deux photos en tête, le récit pleine largeur, le post-it pincé en bas à droite | Une page de suite à deux photos qui reçoit un fun fact ; ou pour varier une double page | 2 | 780 en 3 paragraphes, **300 avec le post-it** |
 | `layout_recit_encart_milieu` | **Maquette du 15/10/2026 (« Tagaytay »).** Page de suite : le récit coupé par une bande — une photo inclinée et le post-it pincé côte à côte — puis la suite du récit (`body_html_apres`) | Une page de suite à une photo qui reçoit un fun fact, au récit d'au moins 260 signes | 1 | 260 à **800**, 4 paragraphes |
-| `layout_photo_page` | **Page de photos seules**, sans récit ni bandeau, **sans légende**. De 3 à 5, une planche bord à bord — à 5, en rangées ou en deux colonnes décalées (`planche_colonnes`), tour à tour ; 1 ou 2, une page d'album (tirages inclinés, tracé pointillé). Avec `pleine_page`, une seule photo bord à bord, sans cadre | **Toujours en fin d'étape**, après le récit — voir § « Structure d'une étape » | 1–5 | aucune — le récit n'est pas rendu |
+| `layout_photo_page` | **Page de photos seules**, sans récit ni bandeau, **sans légende**. De 3 à 5, une planche bord à bord — à 5, en rangées ou en deux colonnes décalées (`planche_colonnes`), tour à tour ; 1 ou 2, une page d'album (tirages inclinés, tracé pointillé) ; à deux, le fun fact se colle dans le coin que leur diagonale laisse (`mb-photowall--album-encart`, 21/12/2026). Avec `pleine_page`, une seule photo bord à bord, sans cadre | **Toujours en fin d'étape**, après le récit — voir § « Structure d'une étape » | 1–5 | aucune — le récit n'est pas rendu |
 | `layout_photo_wall_intro` | **La planche qui ouvre une étape** : bandeau en tête, photos sur le reste de la feuille, carte fun fact. Pas de légende non plus | Première page d'une étape à 100 % de photos | 1–4 | aucune — le récit n'est pas rendu |
 | `layout_story_full` | Récit pleine page, réglure jusqu'en bas, **aucune photo** | Palier 0 % du ratio texte / photo | 0 | jusqu'à 1140 (bandeau) / 1640 (suite) |
 | *(par défaut)* | Récit, puis carte info et photo flottantes en bas de page | Ouverture de journée, cas le plus courant | 0–1 | S, M |
@@ -969,10 +969,51 @@ de photos, page de texte » sur trois pages :
 1. **Le texte d'une étape n'est jamais séparé.** Ses pages de récit se suivent ;
    les pages de photos seules (`layout_photo_page`) viennent **toujours après le
    texte**, jamais entre deux de ses pages. Le validateur le refuse.
-2. **Chaque étape a un nombre de pages pair** — une étape tient sur des doubles
-   pages. Le validateur avertit d'une étape impaire ; l'atelier ne laisse une
-   étape impaire que s'il n'a pas de quoi remplir une page de plus sans inventer
-   (une seule phrase, aucune photo).
+2. **Les photos de fin d'étape font un album** (Paul, 21/12/2026). Une étape
+   avait toujours un nombre de pages pair, pour s'ouvrir à gauche, et ses
+   photos de fin d'étape se partageaient pour y arriver : chez Gaëlle (V7),
+   chaque journée avait cinq photos, trois avec le récit, et les deux autres
+   finissaient chacune seule sur sa page — 19 pages sur 46, dont 11 pour une
+   assiette, des raviolis ou des cartons de bingo. Paul : « on veut bien une
+   photo unique par page, mais il faut que ce soit une belle photo avec un
+   paysage ou un groupe de personnes […] quand tu as une page sans texte,
+   c'est souvent 3, 4 ou 5 photos bien harmonieuses, et vraiment parfois une
+   seule image si elle est belle et que ça fait sens ». Donc :
+
+   - les photos qui restent après le récit se regroupent sur **le moins de
+     pages possible**, cinq par page au plus ; l'étape suivante s'ouvre à
+     droite s'il le faut — c'est le prix que Paul a choisi ;
+   - une page de photos ne porte **une seule photo** que si elle est belle :
+     note `couverture` de 6 au moins (`belleSeule`, `mise-en-page.js` ; le
+     barème de l'analyse met à 8 et plus un paysage marquant ou une belle
+     photo des voyageurs, sous 4 un plat, un document, un détail). Sinon, à
+     pagination égale, une photo de la page de récit qui en a deux descend
+     lui tenir compagnie ; une photo faible au-delà du ratio reste au placard ;
+   - le recalage sur la cible ajoute ou retire **une planche à la fois**, de
+     deux photos au moins ; une page à une seule photo, seulement si ces
+     albums ne suffisent pas à tenir la cible — elle fait le format que le
+     voyageur a choisi, et le prix qu'on lui a annoncé. Le journal le dit
+     (« dont des pages à une seule photo ») ;
+   - une photo exceptionnelle (`pleinePageAdmise`) **sort de l'album** pour sa
+     pleine page quand le palier en ouvre une, si l'album garde deux photos ;
+   - le récit n'est plus étiré d'une page quand ses photos peuvent finir en
+     album au même nombre de pages : c'était le recours pour rendre l'étape
+     paire, et il l'emportait sur un album de deux.
+
+   **Une étape sans photo garde un nombre de pages pair** : rien ne s'y
+   regroupe. Le validateur n'avertit plus que d'elle ; l'atelier ne la laisse
+   impaire que s'il n'a pas de quoi remplir une page de plus sans inventer
+   (une seule phrase).
+
+   Mesuré sur le carnet de Gaëlle : 46 pages d'étapes → 35 ; 19 pages à une
+   photo → aucune ; 8 albums de deux photos, chacun avec son fun fact ; 59
+   photos sur 60 imprimées, contre 57 (la soixantième, notée 5 et au-delà du
+   ratio, reste au placard) ; pire blanc sous un récit 9 % (12 % avant) ; plus petite photo
+   8,2 % de la page, comme avant. Sur 60 carnets tirés au hasard : pages à une
+   photo 164 → 26 (une faible : 87 → 6), albums de trois à cinq 64 → 105,
+   aucune photo perdue, 16 % de pages en moins ; pages de récit au blanc de
+   plus de 15 % 82 → 48 ; tailles des photos inchangées (la plus petite 6,1 %,
+   le premier décile 9 %).
 3. **Deux scénarios, en alternance** quand les deux donnent le même nombre de
    pages :
    - **A** — toutes les photos avec le texte, réparti à parts égales sur ses
@@ -998,7 +1039,12 @@ de photos, page de texte » sur trois pages :
    partage sur **deux pages** (A) ; la fois suivante où la situation se
    reproduit, tout le texte sur une page avec une ou deux photos, puis une page
    « photos + stickers » (B) ; puis on alterne. Une étape courte sans photo
-   n'a que A.
+   n'a que A. **Depuis le 21/12/2026**, une étape courte dont les photos
+   tiennent toutes sur sa page tient sur **une page** : la seconde n'était là
+   que pour la rendre paire. Sous la taille S (moins de 200 signes), sa photo
+   y prend la **grande photo en tête** (`layout_hero_top`), sans post-it : le
+   barème exige que l'image tienne la page (`carriedByImage`), et une photo
+   flottante sous deux lignes la laissait aux trois quarts vide.
 
 **Plafonds.** Une étape tient sur **six pages au plus**, dont **deux pages de
 photos** (une double page) — à moins que le récit seul n'en demande
@@ -1011,9 +1057,11 @@ le dit.
 
 **Début d'étape à gauche.** Le colophon est la page 1, à droite : ce qui le
 suit avant la première étape (introduction) doit faire un nombre pair de
-pages. Sinon, une page blanche les complète (`pages_libres_avant: 1` ; elle n'est plus réglée depuis le 15/10/2026). Avec
-des étapes au nombre de pages pair, chacune commence alors à gauche. Le
-validateur avertit d'une première étape à droite.
+pages. Sinon, une page blanche les complète (`pages_libres_avant: 1` ; elle n'est plus réglée depuis le 15/10/2026). La
+première étape commence donc toujours à gauche ; les suivantes, quand
+l'étape d'avant est paire. Depuis le 21/12/2026, une étape qui finit sur un
+album peut être impaire, et la suivante s'ouvre alors à droite (§ ci-dessus,
+règle 2). Le validateur avertit d'une première étape à droite.
 
 **Photo en pleine page**, une fois par chapitre (une suite d'étapes au même
 lieu) au plus : sur une page de photos de fin d'étape qui n'en porte qu'une,
@@ -1205,10 +1253,25 @@ mord de 14 pt (8 pt en haut, où l'étiquette de titre de la photo descend pour
 lui laisser la place). Il est devant, comme partout (§ « La carte contre la
 photo »). Tenu par `test/visual/planchesPleines.test.ts`.
 
-**Ce qu'il faut éviter, par ordre de coût** : un nombre de pages impair ; une
-page de plus que nécessaire ; une page de récit sans photo quand l'étape en a ;
-une page de photos qui n'en porte qu'une (puis deux) ; un récit étiré d'une
-page pour une étape qui en a déjà deux ou plus — ce n'est qu'un recours.
+Depuis le 21/12/2026, ces pages ne portent plus qu'une **belle** photo
+(`belleSeule`) : les autres se regroupent en album (§ « Structure d'une
+étape », règle 2). **Deux photos et le fun fact** : les photos gardent leur
+diagonale, à 56 % de la largeur au lieu de 60 %, et le post-it se colle dans
+le coin qu'elles laissent, en bas à gauche, devant la photo du bas — à partir
+des marges de sécurité (12 mm côté pli, 6 mm au bord coupé), sans prendre
+d'emplacement : une case l'aurait mis à la place d'une photo et aurait réduit
+l'autre (137 pt, 19/12/2026). Mesuré sur les 6 albums du carnet de Gaëlle
+qui en portent un : il cache de 0,5 à 3,4 % de la photo du bas, rien de celle
+du haut, et chaque photo garde 16 à 27 % de la page. Tenu par
+`test/visual/retoursDeLecture.test.ts` (7).
+
+**Ce qu'il faut éviter, dans l'ordre** (depuis le 21/12/2026) : une photo
+trop petite ; une page de plus que nécessaire ; une page de récit sans photo
+quand l'étape en a ; une page de photos qui ne porte qu'une photo pas assez
+belle pour la tenir (`belleSeule`) ; un récit étiré d'une page quand un album
+fait aussi bien ; puis le coût (une page de photos à une ou deux photos, une
+photo reléguée en fin d'étape…). Le nombre de pages impair ne compte plus que
+pour une étape sans photo.
 
 ### Associer les photos au récit
 

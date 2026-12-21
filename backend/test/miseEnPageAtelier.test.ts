@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { validatePayload } from "../src/services/payloadValidator.js";
 import { croisiere, etapeA, trajet as trajetDe, villes } from "./croisiereDeGaelle.js";
 
 /**
@@ -195,7 +196,7 @@ describe("mise en page de l'atelier", () => {
     const estPlanche = (j: Jour) => Boolean(j["layout_photo_page"]);
     const toutesLesPhotos = (jours: Jour[]) => jours.flatMap((j) => j.photos.map(url));
 
-    it("ne coupe jamais le récit par une page de photos, et compte un nombre de pages pair", () => {
+    it("ne coupe jamais le récit par une page de photos, et regroupe celles de fin d'étape en album", () => {
       // L'étape 1 de Paros : ouverture sur la carte, ~770 signes, six photos.
       const recit = [paragrapheDe("le port", 2), paragrapheDe("la plage", 2), paragrapheDe("la ville", 2), paragrapheDe("le soir", 2)].join(" ");
       const photos = ["a", "b", "c", "d", "e", "f"].map((id) => photo(id));
@@ -204,7 +205,10 @@ describe("mise en page de l'atelier", () => {
         dessinerCarte: (r: unknown) => carte.renderMapDataUri(contours, r),
       });
       expect(jours[0]!["layout_chapter_map"]).toBe(true);
-      expect(jours.length % 2).toBe(0);
+      // Une page de photos en porte deux au moins : sans note, aucune n'est
+      // assez belle pour tenir la sienne seule (Paul, 21/12/2026). L'étape
+      // peut être impaire.
+      for (const j of jours.filter(estPlanche)) expect(j.photos.length).toBeGreaterThanOrEqual(2);
       const premiere = jours.findIndex(estPlanche);
       if (premiere >= 0) expect(jours.slice(premiere).every(estPlanche)).toBe(true);
       expect(toutesLesPhotos(jours).sort()).toEqual(photos.map((p) => p.src).sort());
@@ -252,9 +256,12 @@ describe("mise en page de l'atelier", () => {
       // reléguées resserre les coûts, et l'alternance A/B redevenait libre de
       // choisir une structure à page vide — le défaut de la p.25 de la V3.
       for (const j of avecRecit) expect(j.photos.length).toBeGreaterThan(0);
-      // Aucune photo perdue, pagination inchangée.
+      // Aucune photo perdue, et les trois qui restent font un album : trois
+      // pages, là où elles se partageaient deux planches pour rendre l'étape
+      // paire (Paul, 21/12/2026).
       expect(jours.flatMap((j) => j.photos)).toHaveLength(8);
-      expect(jours).toHaveLength(4);
+      expect(jours).toHaveLength(3);
+      expect(jours.filter(estPlanche).map((j) => j.photos.length)).toEqual([3]);
     });
 
     it("ne paie pas la variété d'une page de récit sans photo", () => {
@@ -285,7 +292,9 @@ describe("mise en page de l'atelier", () => {
         ],
       };
       const jours = M.composerJours([etape(recit, photos, analyse, "Lisbonne")]);
-      expect(jours).toHaveLength(4);
+      // Trois pages de récit, et la quatrième photo sur l'une d'elles plutôt
+      // que seule sur une planche pour rendre l'étape paire (Paul, 21/12/2026).
+      expect(jours).toHaveLength(3);
       // Aucune page de récit sans image.
       const recitPages = jours.filter((j) => !estPlanche(j));
       expect(recitPages.map((j) => j.photos.length).every((n) => n > 0)).toBe(true);
@@ -294,6 +303,23 @@ describe("mise en page de l'atelier", () => {
       expect(recitPages).toHaveLength(3);
       expect(Math.min(...signes)).toBeGreaterThan(400);
       expect(normal(texteDes(jours))).toBe(normal(recit.replace(/\n\n/g, " ")));
+    });
+
+    it("tient par la grande photo en tête la page d'une étape sous la taille S, que le barème accepte", () => {
+      // Le parcours complet de la CI : un vocal de 106 signes et une photo
+      // sans dimensions. L'étape tient sur une page depuis le 21/12/2026 ; sa
+      // photo, petite et flottante sous deux lignes, laissait la page aux
+      // trois quarts vide, et le barème refusait le carnet.
+      const recit = "On est arrivés à Bogotá ce matin, la ville est perchée dans les nuages et on manque d'air à chaque marche.";
+      for (const ratio of [25, 50, 75]) {
+        const jours = M.composerJours(
+          [etape(recit, [{ id: "candelaria", src: "https://exemple.test/candelaria.jpg", groupe: false } as unknown as ReturnType<typeof photo>])],
+          { ratio, funFacts: true },
+        );
+        expect(jours, `ratio ${ratio}`).toHaveLength(1);
+        expect(jours[0]!["layout_hero_top"], `ratio ${ratio}`).toBe(true);
+        expect(validatePayload({ book_title: "Carnet", days: jours }).errors, `ratio ${ratio}`).toEqual([]);
+      }
     });
 
     it("répartit le récit d'une étape courte sans photo sur deux pages", () => {
@@ -305,14 +331,15 @@ describe("mise en page de l'atelier", () => {
       expect(Math.abs(longueurs[0]! - longueurs[1]!)).toBeLessThan(120);
     });
 
-    it("garde un nombre de pages pair et les photos en fin d'étape, quelle que soit la matière", () => {
+    it("garde les photos en fin d'étape, en album, et un nombre de pages pair sans photo, quelle que soit la matière", () => {
       for (let n = 1; n <= 10; n += 1) {
         for (const nbPhotos of [0, 1, 2, 3, 5, 7, 9]) {
           const recit = Array.from({ length: n }, (_, i) => paragrapheDe(`le lieu ${i}`, 2)).join(" ");
           const photos = Array.from({ length: nbPhotos }, (_, i) => photo(`p${n}-${i}`, i % 3 ? 0.75 : 1.4));
           const jours = M.composerJours([etape(recit, photos)]);
           const cas = `${n} paragraphe(s), ${nbPhotos} photo(s)`;
-          expect(jours.length % 2, cas).toBe(0);
+          if (!nbPhotos) expect(jours.length % 2, cas).toBe(0);
+          for (const j of jours.filter(estPlanche)) expect(j.photos.length, cas).toBeGreaterThanOrEqual(2);
           const premiere = jours.findIndex(estPlanche);
           if (premiere >= 0) expect(jours.slice(premiere).every(estPlanche), cas).toBe(true);
           expect(toutesLesPhotos(jours).sort(), cas).toEqual(photos.map((p) => p.src).sort());
@@ -323,12 +350,6 @@ describe("mise en page de l'atelier", () => {
   });
 
   describe("plafonds d'une étape et photos écartées (décisions du 12/10/2026)", () => {
-    const etapesDe = (jours: Jour[]) =>
-      jours.reduce<Jour[][]>((liste, j) => {
-        if (j["day_intro"] || !liste.length) liste.push([j]);
-        else liste[liste.length - 1]!.push(j);
-        return liste;
-      }, []);
     const nette = { nettete: 600, luminance: 128, ecretage: 0.02 };
 
     it("ne dépasse jamais six pages, dont deux de photos, et écarte d'abord la floue, puis le doublon, puis la moins bien notée", () => {
@@ -347,7 +368,6 @@ describe("mise en page de l'atelier", () => {
       const lignes: string[] = [];
       const jours = M.composerJours([etape(recit, photos, analyse)], { journal: (t: string) => lignes.push(t) });
       expect(jours.length).toBeLessThanOrEqual(6);
-      expect(jours.length % 2).toBe(0);
       expect(jours.filter((j) => j["layout_photo_page"]).length).toBeLessThanOrEqual(2);
       const imprimees = new Set(jours.flatMap((j) => j.photos.map(url)));
       const ecartees = photos.filter((p) => !imprimees.has(p.src)).map((p) => p.id);
@@ -364,12 +384,14 @@ describe("mise en page de l'atelier", () => {
 
     it("imprime une photo exceptionnelle en pleine page, une fois par chapitre au plus", () => {
       const grande = (id: string) => ({ ...photo(id, 0.75), largeur: 3000, hauteur: 4000, mesure: nette });
+      // Trois photos par étape : le récit en porte deux, la troisième reste
+      // seule en fin d'étape — assez belle pour sa page (`belleSeule`).
       const etapePleine = (lieu: string) =>
-        etape(paragrapheDe(lieu, 2), [grande(`${lieu}-a`), grande(`${lieu}-b`)], {
-          photos: ["a", "b"].map((x) => ({ id: `${lieu}-${x}`, paragraphe: null, couverture: 10 })),
+        etape(paragrapheDe(lieu, 2), [grande(`${lieu}-a`), grande(`${lieu}-b`), grande(`${lieu}-c`)], {
+          photos: ["a", "b", "c"].map((x) => ({ id: `${lieu}-${x}`, paragraphe: null, couverture: 10 })),
         }, lieu);
       const pleines = (jours: Jour[]) => jours.filter((j) => j["pleine_page"]).length;
-      // Quatre étapes courtes au même lieu (A, B, A, B) : deux pages de photos
+      // Quatre étapes courtes au même lieu (A, B, A, B) : des pages de photos
       // à une photo, mais un seul chapitre, donc une seule pleine page.
       const memeLieu = M.composerJours(["Paros", "Paros", "Paros", "Paros"].map(etapePleine));
       expect(pleines(memeLieu)).toBe(1);
@@ -377,7 +399,6 @@ describe("mise en page de l'atelier", () => {
       const deuxLieux = M.composerJours(["Paros", "Paros", "Naxos", "Naxos"].map(etapePleine));
       expect(pleines(deuxLieux)).toBe(2);
       for (const j of memeLieu.filter((x) => x["pleine_page"])) expect(j.photos).toHaveLength(1);
-      expect(etapesDe(memeLieu).every((e) => e.length % 2 === 0)).toBe(true);
     });
 
     /**
@@ -392,8 +413,8 @@ describe("mise en page de l'atelier", () => {
     it("ouvre d'autant plus de pleines pages que le ratio est haut", () => {
       const grande = (id: string) => ({ ...photo(id, 0.75), largeur: 3000, hauteur: 4000, mesure: nette });
       const etapePleine = (lieu: string, index: number) =>
-        etape(paragrapheDe(lieu, 2), [grande(`${lieu}${index}-a`), grande(`${lieu}${index}-b`)], {
-          photos: ["a", "b"].map((x) => ({ id: `${lieu}${index}-${x}`, paragraphe: null, couverture: 10 })),
+        etape(paragrapheDe(lieu, 2), ["a", "b", "c"].map((x) => grande(`${lieu}${index}-${x}`)), {
+          photos: ["a", "b", "c"].map((x) => ({ id: `${lieu}${index}-${x}`, paragraphe: null, couverture: 10 })),
         }, lieu);
       // Quatre étapes au même lieu : un seul chapitre, quatre étapes.
       const quatre = ["Paros", "Paros", "Paros", "Paros"].map(etapePleine);
@@ -452,10 +473,24 @@ describe("mise en page de l'atelier", () => {
       // Jusqu'au 19/12/2026, elle était réduite dans une case de forme fixe.
       const groupe = { ...photo("groupe", 1.5), groupe: true };
       const jours = M.composerJours([etape(paragrapheDe("le marché", 2), [groupe])]);
-      const [seule] = jours.flatMap((j) => j.photos) as unknown as { cadre?: { l: number; h: number }; fit?: string }[];
-      expect(seule!.fit).toBeUndefined();
-      expect(seule!.cadre!.l / seule!.cadre!.h).toBeCloseTo(1.5, 1);
-      expect(seule!.cadre!.l).toBeGreaterThan(200);
+      const [seule] = jours.flatMap((j) => j.photos) as unknown as {
+        cadre?: { l: number; h: number };
+        fit?: string;
+        tirage?: [number, number];
+      }[];
+      if (seule!.cadre) {
+        expect(seule!.fit).toBeUndefined();
+        expect(seule!.cadre.l / seule!.cadre.h).toBeCloseTo(1.5, 1);
+        expect(seule!.cadre.l).toBeGreaterThan(200);
+      } else {
+        // L'étape tient sur une page depuis le 21/12/2026 : la photo y est en
+        // tête, sur toute la largeur, dans un tirage à son format.
+        expect(jours).toHaveLength(1);
+        expect(jours[0]!["layout_hero_top"]).toBe(true);
+        expect(seule!.fit).toBe("contain");
+        expect(seule!.tirage![0]).toBe(100);
+        expect(seule!.tirage![0] / seule!.tirage![1]).toBeCloseTo(1.5 / 1.31, 1);
+      }
     });
   });
 
@@ -706,11 +741,21 @@ describe("mise en page de l'atelier", () => {
           source,
         });
 
-        /** Quatre étapes, deux photos chacune, et le billet vient de la troisième. */
+        /**
+         * Quatre étapes, deux photos chacune, et le billet vient de la
+         * troisième. Deux paragraphes chacune : l'étape tient sur deux pages,
+         * dont une sans la photo du billet — une étape d'une page n'a nulle part
+         * où le poser (21/12/2026).
+         */
         const voyageAvecBillet = (source: string, decorations = 2) =>
           M.composerJours(
             [0, 1, 2, 3].map((n) =>
-              etape(paragrapheDe(`la plage de sable ${n}`, 2), [photo(`e${n}-a`), photo(`e${n}-b`)], null, `Lieu ${n}`),
+              etape(
+                [paragrapheDe(`la plage de sable ${n}`, 3), paragrapheDe(`le port ${n}`, 3)].join("\n\n"),
+                [photo(`e${n}-a`), photo(`e${n}-b`)],
+                null,
+                `Lieu ${n}`,
+              ),
             ),
             { stickers: [billet(source), ...bibliotheque], decorations },
           );
@@ -832,7 +877,10 @@ describe("mise en page de l'atelier", () => {
 
     it("ne contourne pas une photo seule quand le bas de la page resterait blanc : elle grandit sous le récit", () => {
       const analyse = { photos: [{ id: "riz", paragraphe: 0, scene: "rizières en terrasses", legende: "Rizières de Banaue" }] };
-      const jours = M.composerJours([etape(paragrapheDe("les rizières", 4), [photo("riz", 0.75)], analyse, "Banaue")]);
+      // Deux phrases, la moitié de ce que chacune des deux pages portait quand
+      // l'étape devait être paire : elle tient maintenant sur une page
+      // (21/12/2026), où ce récit court laisse toujours le bas libre.
+      const jours = M.composerJours([etape(paragrapheDe("les rizières", 2), [photo("riz", 0.75)], analyse, "Banaue")]);
       expect(jours.some((j) => j["layout_recit_photo"])).toBe(false);
       const page = jours.find((j) => j.photos.length)!;
       expect(page.photos[0]).toMatchObject({ label: "Rizières de Banaue" });
@@ -1320,40 +1368,42 @@ describe("mise en page de l'atelier", () => {
       // L'encart posé dans une case de planche se vérifie au-dessus
       // (« des photos seules peuvent porter un encart ») : dans un carnet aussi
       // chargé, les planches sont devenues trop rares pour qu'on l'exige ici.
-      // Ni photo perdue ni étape impaire.
+      // Aucune photo perdue. Les étapes peuvent être impaires : leurs photos
+      // de fin font un album (Paul, 21/12/2026).
       expect(jours.flatMap((j) => j.photos)).toHaveLength(90);
-      const tailles = jours.reduce<number[]>((t, j) => (j["day_intro"] ? [...t, 1] : [...t.slice(0, -1), (t.at(-1) ?? 0) + 1]), []);
-      expect(tailles.every((n) => n % 2 === 0)).toBe(true);
     });
 
-    it("met le fun fact à la place d'une photo, jamais par-dessus (14/10/2026)", () => {
-      // Des étapes chargées de photos : leurs pages de récit n'ont plus la
-      // place d'une carte, leurs planches ont un emplacement libre.
-      const lourdes = Array.from({ length: 6 }, (_, e) =>
+    it("met le fun fact d'une page de photos à la place d'une photo, ou dans le coin d'un album de deux (21/12/2026)", () => {
+      // Six photos par étape : les deux pages de récit en portent quatre, les
+      // deux autres font un album (Paul, 21/12/2026). Sa diagonale laisse un
+      // coin libre au post-it : aucune photo ne lui cède sa place ni ne
+      // rétrécit — dans une case, à deux photos et plus, il les réduisait à
+      // 137 pt (19/12/2026).
+      const etapes = Array.from({ length: 6 }, (_, e) =>
         etape(
           [paragrapheDe(`la ville ${e}`, 3), paragrapheDe(`le port ${e}`, 3)].join(" "),
-          Array.from({ length: 9 }, (_, k) => photo(`${e}-${k}`)),
+          Array.from({ length: 6 }, (_, k) => photo(`${e}-${k}`)),
           { photos: [], funFacts: [9, 8, 7].map((note, k) => ({ texte: `Fait ${e}.${k}.`, registre: ["vecu", "histoire", "cuisine"][k], paragraphe: 0, pertinence: note })) },
           `Lieu ${e}`,
         ),
       );
-      const jours = M.composerJours(lourdes, { funFacts: true });
-      const enCase = jours.filter((j) => j["case_fun_fact"] !== undefined);
-      expect(enCase.some((j) => j["layout_photo_page"])).toBe(true);
-      for (const j of enCase) {
-        // La page de k photos prend le gabarit de k + 1 : l'emplacement existe,
-        // et c'est l'encart de la page qui l'occupe.
-        const k = j.photos.length;
-        expect((j["fun_facts"] as string[]).length).toBe(1);
-        expect(k + 1).toBeLessThanOrEqual(j["layout_photo_page"] ? 5 : 3);
-        expect(j["case_fun_fact"]).toBeGreaterThanOrEqual(0);
-        expect(j["case_fun_fact"]).toBeLessThanOrEqual(k);
+      const jours = M.composerJours(etapes, { funFacts: true });
+      const planches = jours.filter((j) => j["layout_photo_page"] && (j["fun_facts"] as string[]).length);
+      expect(planches.length).toBeGreaterThan(0);
+      for (const j of planches) {
+        if (j.photos.length === 1) {
+          // Une photo et le fun fact : il prend la seconde case de l'album.
+          expect(j["case_fun_fact"]).toBeGreaterThanOrEqual(0);
+        } else {
+          expect(j.photos).toHaveLength(2);
+          expect(j["case_fun_fact"]).toBeUndefined();
+        }
         expect(j["planche_colonnes"] || j["pleine_page"]).toBeFalsy();
       }
       // Plus de post-it posé sur une bande de photos.
       expect(jours.some((j) => j["postit_bande"])).toBe(false);
       // Aucune photo perdue.
-      expect(jours.flatMap((j) => j.photos)).toHaveLength(54);
+      expect(jours.flatMap((j) => j.photos)).toHaveLength(36);
     });
 
     it("ne prend plus la place d'une photo dans une bande : à trois, elles ne font que 7 % de la page", () => {
@@ -1421,10 +1471,13 @@ describe("mise en page de l'atelier", () => {
     });
 
     it("ne prend jamais la place d'une photo, d'un fun fact ni d'une carte", () => {
+      // Une étape sur deux sans photo : c'est elle qui a une page libre. Une
+      // étape à une photo tient maintenant sur sa page (21/12/2026), photo
+      // comprise, et n'en a plus.
       const lourdes = Array.from({ length: 6 }, (_, e) =>
         etape(
           [paragrapheDe(`la ville ${e}`, 2), paragrapheDe(`le port ${e}`, 2)].join(" "),
-          Array.from({ length: e % 2 ? 6 : 1 }, (_, k) => photo(`${e}-${k}`)),
+          Array.from({ length: e % 2 ? 6 : 0 }, (_, k) => photo(`${e}-${k}`)),
           {
             photos: [],
             quiz: quizSur(e),
@@ -1439,9 +1492,9 @@ describe("mise en page de l'atelier", () => {
         expect(j.photos).toHaveLength(0);
         expect(j["fun_facts"]).toEqual([]);
         expect(j["map"] ?? j["map_svg"]).toBeUndefined();
-        expect(j["layout_story_opener"] || j["layout_story_facts"]).toBe(true);
+        expect(j["layout_story_opener"] || j["layout_story_facts"] || j["layout_story_full"]).toBe(true);
       }
-      expect(jours.flatMap((j) => j.photos)).toHaveLength(3 + 3 * 6);
+      expect(jours.flatMap((j) => j.photos)).toHaveLength(3 * 6);
     });
 
     it("ne se pose pas sur la page dont le récit donne la réponse", () => {
@@ -1478,8 +1531,6 @@ describe("mise en page de l'atelier", () => {
       Array.from({ length: 10 }, (_, e) =>
         etape(paragrapheDe(`le lieu ${e}`, 2), Array.from({ length: photos }, (_, k) => photo(`${e}-${k}`)), null, `Lieu ${e}`),
       );
-    const pagesParEtape = (jours: Jour[]) =>
-      jours.reduce<number[]>((n, j) => (j["day_intro"] ? [...n, 1] : [...n.slice(0, -1), (n.at(-1) ?? 0) + 1]), []);
     const photosDe = (jours: Jour[]) => jours.flatMap((j) => j.photos.map(url)).sort();
     const recalage = (jours: string[]) => jours.filter((t) => t.startsWith("pages cible"));
 
@@ -1495,18 +1546,38 @@ describe("mise en page de l'atelier", () => {
       expect(jours.filter((j) => j.body_html).length).toBe(sans.filter((j) => j.body_html).length);
       // Les mêmes photos, ni plus ni moins : le ratio en a dit le nombre.
       expect(photosDe(jours)).toEqual(photosDe(sans));
-      // Ce qui s'ajoute, ce sont des planches, en fin d'étape, et chaque étape reste paire.
+      // Ce qui s'ajoute, ce sont des planches, en fin d'étape, une à la fois,
+      // et jamais d'une seule photo (Paul, 21/12/2026).
       const ajoutees = jours.filter((j) => j["layout_photo_page"]).length - sans.filter((j) => j["layout_photo_page"]).length;
       expect(ajoutees).toBe(jours.length - sans.length);
-      for (const n of pagesParEtape(jours)) expect(n % 2).toBe(0);
+      for (const j of jours.filter((x) => x["layout_photo_page"])) expect(j.photos.length).toBeGreaterThanOrEqual(2);
       expect(recalage(journal)).toEqual([expect.stringContaining("35 après 10 page(s) de photos ajoutée(s)")]);
     });
 
     it("compte les pages libres de fin dans le carnet", () => {
-      const avecLibres = M.composerJours(voyage(), { ratio: 50, pagesFixes: 5, pagesCible: 40 });
-      const sansLibres = M.composerJours(voyage(), { ratio: 50, pagesFixes: 2, pagesCible: 40 });
+      // Huit photos par étape : de quoi trois pages de plus encore, à deux
+      // photos par planche au moins.
+      const avecLibres = M.composerJours(voyage(8), { ratio: 50, pagesFixes: 5, pagesCible: 40 });
+      const sansLibres = M.composerJours(voyage(8), { ratio: 50, pagesFixes: 2, pagesCible: 40 });
       expect(sansLibres.length).toBeGreaterThan(avecLibres.length);
       expect(sansLibres.length + 2).toBeGreaterThanOrEqual(35);
+    });
+
+    it("allonge d'abord par des albums, et ne passe à une photo par page que si la cible l'exige, en le disant", () => {
+      const pagesAUnePhoto = (jours: Jour[]) => jours.filter((j) => j["layout_photo_page"] && j.photos.length === 1).length;
+      // Huit photos par étape : des planches de deux suffisent.
+      const albums: string[] = [];
+      const assez = M.composerJours(voyage(8), { ratio: 50, pagesFixes: 2, pagesCible: 40, journal: (t: string) => albums.push(t) });
+      expect(assez.length + 2).toBeGreaterThanOrEqual(35);
+      expect(pagesAUnePhoto(assez)).toBe(0);
+      expect(recalage(albums).join(" ")).not.toContain("une seule photo");
+      // Six : les albums s'arrêtent à 32 pages. La cible fait le format choisi,
+      // et son prix : le carnet finit comme avant, une photo par page.
+      const journal: string[] = [];
+      const juste = M.composerJours(voyage(), { ratio: 50, pagesFixes: 2, pagesCible: 40, journal: (t: string) => journal.push(t) });
+      expect(juste.length + 2).toBeGreaterThanOrEqual(35);
+      expect(pagesAUnePhoto(juste)).toBeGreaterThan(0);
+      expect(recalage(journal)).toEqual([expect.stringContaining("dont des pages à une seule photo")]);
     });
 
     it("ne touche à rien quand le carnet est déjà dans sa fourchette", () => {
@@ -1518,13 +1589,14 @@ describe("mise en page de l'atelier", () => {
     });
 
     it("raccourcit en resserrant les planches, sans perdre une photo", () => {
-      // À 100 %, des étapes de quatre planches à deux ou trois photos : 45 pages.
+      // À 100 %, des étapes de trois planches de trois photos : 35 pages. Elles
+      // en faisaient quatre, à deux ou trois photos, pour rester paires (avant
+      // le 21/12/2026).
       const sans = M.composerJours(voyage(9), { ratio: 100, pagesFixes: 5 });
-      expect(sans.length + 5).toBe(45);
-      const jours = M.composerJours(voyage(9), { ratio: 100, pagesFixes: 5, pagesCible: 30 });
-      expect(jours.length + 5).toBe(35);
+      expect(sans.length + 5).toBe(35);
+      const jours = M.composerJours(voyage(9), { ratio: 100, pagesFixes: 5, pagesCible: 25 });
+      expect(jours.length + 5).toBe(30);
       expect(photosDe(jours)).toEqual(photosDe(sans));
-      for (const n of pagesParEtape(jours)) expect(n % 2).toBe(0);
       // La planche qui ouvre l'étape garde son bandeau et quatre photos au plus.
       for (const j of jours.filter((jour) => jour["day_intro"])) {
         expect(j["layout_photo_wall_intro"]).toBe(true);

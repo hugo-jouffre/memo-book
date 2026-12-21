@@ -166,10 +166,11 @@ describe("parcours complet : raconter → transcrire → générer", () => {
       where: { id: render.json<{ id: string }>().id },
     });
 
-    // Une seule étape, sur un nombre de pages pair, et la photo y est une
-    // fois — habillée par le composeur (scotch, contour).
+    // Une seule étape, et la photo y est une fois — habillée par le composeur
+    // (scotch, contour). L'étape peut tenir sur une page, photo comprise : le
+    // nombre pair ne vaut plus que pour une étape sans photo (21/12/2026).
     const payload = stored.payload as { days: { photos?: (string | { url: string })[] }[] };
-    expect(payload.days.length % 2).toBe(0);
+    expect(payload.days.length).toBeGreaterThanOrEqual(1);
     const photos = payload.days.flatMap((day) => day.photos ?? []).map((p) => (typeof p === "string" ? p : p.url));
     expect(photos).toHaveLength(1);
     // **L'adresse doit être servie pour de vrai** : sans CDN configuré, c'est

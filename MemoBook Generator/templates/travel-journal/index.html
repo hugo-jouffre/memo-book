@@ -553,10 +553,15 @@
           {# Une photo et le fun fact (`case_fun_fact`) : la photo prend la page,
              le post-it se colle sur un de ses coins — `encart-1` en bas,
              `encart-0` en haut. #}
-          <div class="mb-photowall mb-photowall--libre mb-photowall--{{ cases }}{% if day.album_paysage %} mb-photowall--paysage{% endif %}{% if cases == 2 and day.case_fun_fact is defined %} mb-photowall--encart-{{ day.case_fun_fact }}{% endif %}">
+          {# Deux photos et le fun fact (Paul, 21/12/2026) : les photos gardent
+             leur diagonale, le post-it se colle dans le coin qu'elles laissent,
+             en bas à gauche, en mordant le bord de celle du bas. #}
+          {% set album_encart = cases == 2 and day.case_fun_fact is not defined and day.fun_facts and day.fun_facts | length >= 1 %}
+          <div class="mb-photowall mb-photowall--libre mb-photowall--{{ cases }}{% if day.album_paysage %} mb-photowall--paysage{% endif %}{% if cases == 2 and day.case_fun_fact is defined %} mb-photowall--encart-{{ day.case_fun_fact }}{% endif %}{% if album_encart %} mb-photowall--album-encart{% endif %}">
             {{ mb_trace(trace) }}
             {{ mb_case(day, 0, 'libre-a') }}
             {% if cases == 2 %}{{ mb_case(day, 1, 'libre-b') }}{% endif %}
+            {% if album_encart %}{{ mb_encart(day, 'mb-card--album', 'scotch') }}{% endif %}
           </div>
         {% elif day.rangees and day.rangees | length >= 1 %}
           {# Trois à cinq photos en rangées, chacune à sa forme (`rangees` : les

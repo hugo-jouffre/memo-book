@@ -138,7 +138,7 @@ describe("validatePayload — règles éditoriales de LAYOUT_KB", () => {
     expect(corrige.warnings.map((w) => w.message).join(" ")).not.toContain("page de droite");
   });
 
-  it("refuse un récit coupé par une page de photos, et signale une étape au nombre de pages impair", () => {
+  it("refuse un récit coupé par une page de photos, et signale une étape sans photo au nombre de pages impair", () => {
     const photos = ["a", "b", "c"].map((id) => `https://exemple.test/${id}.jpg`);
     const page = (day: Record<string, unknown>) => ({ title: "", body_html: "<p>Un passage du récit.</p>", ...day });
     const coupe = validatePayload({
@@ -150,7 +150,19 @@ describe("validatePayload — règles éditoriales de LAYOUT_KB", () => {
       ],
     });
     expect(coupe.errors.map((e) => e.message).join(" ")).toContain("le récit est coupé");
-    expect(coupe.warnings.map((w) => w.message).join(" ")).toContain("nombre impair");
+    // Une étape qui a des photos peut être impaire : celles de fin d'étape
+    // font un album plutôt qu'une page chacune (Paul, 21/12/2026).
+    expect(coupe.warnings.map((w) => w.message).join(" ")).not.toContain("nombre impair");
+
+    const sansPhoto = validatePayload({
+      book_title: "Carnet",
+      days: [
+        page({ title: "Jour 1", day_intro: { day_number: "01" }, layout_story_opener: true }),
+        page({ layout_story_facts: true }),
+        page({ layout_story_facts: true }),
+      ],
+    });
+    expect(sansPhoto.warnings.map((w) => w.message).join(" ")).toContain("nombre impair");
 
     const enFin = validatePayload({
       book_title: "Carnet",

@@ -2335,6 +2335,29 @@ li { margin: 0; }
 .mb-photowall--encart-1 .mb-card--case,
 .mb-photowall--encart-0 .mb-card--case { width: 100%; max-width: 100%; transform: rotate(1.5deg); }
 .mb-photowall--encart-0 .mb-card--case { transform: rotate(-1.5deg); }
+/* **Deux photos et le fun fact** (Paul, 21/12/2026). Les photos qui restent
+   en fin d'étape se regroupent en album : chez Gaëlle, deux par page au lieu
+   d'une. Le post-it ne prend pas d'emplacement — il réduisait les photos à
+   137 pt (19/12/2026) : il se colle dans le coin que la diagonale laisse, en
+   bas à gauche, devant la photo du bas dont il mord le bord. Les photos y
+   passent de 60 % à 56 % de la largeur, à proportions égales, pour lui faire
+   la place.
+
+   L'album est posé sur la feuille coupée (`inset: var(--mb-bleed)`) : le
+   post-it part des marges de sécurité — 12 mm côté pli, sur une page de
+   droite, 6 mm au bord coupé, sur une page de gauche — et descend jusqu'à
+   celle du bas. */
+.mb-photowall--album-encart .mb-photo--libre-a { top: 6%; left: 7%; width: 56%; height: 41%; }
+.mb-photowall--album-encart .mb-photo--libre-b { bottom: 9%; right: 6%; width: 56%; height: 41%; }
+.mb-card--album {
+  position: absolute;
+  left: calc(var(--mb-safe-int) + 2pt);
+  bottom: calc(var(--mb-safe) + 4pt);
+  width: 140pt;
+  z-index: 2;
+  transform: rotate(-3deg);
+}
+.page--gauche .mb-card--album { left: calc(var(--mb-safe) + 6pt); }
 
 /* Photo héro en haut de page. Hauteur réglée par le ratio texte / photo
    (`--mb-band`) : 268 pt de conception, de 200 à 330 selon le ratio demandé.

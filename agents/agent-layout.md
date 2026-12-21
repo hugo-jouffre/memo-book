@@ -147,15 +147,19 @@ sans photo, sans encart ni carte pour combler. Sinon, rien : 12 pt.
   et les `layout_photo_page` viennent **toujours après le texte** — le
   validateur refuse une page de récit après une page de photos de la même
   étape ;
-- **chaque étape compte un nombre de pages pair** — le validateur avertit ;
+- **les photos de fin d'étape font un album** : le moins de pages de photos
+  possible, cinq photos par page au plus ; une page à une seule photo
+  seulement pour une belle photo (paysage marquant, voyageurs). L'étape peut
+  être impaire ; **une étape sans photo compte un nombre de pages pair** — le
+  validateur avertit ;
 - le récit se **répartit à parts égales** sur ses pages, pas une page pleine et
   une presque vide ;
 - deux scénarios, à **alterner** d'une étape à l'autre quand les deux donnent
   le même nombre de pages : **A**, toutes les photos avec le texte ; **B**, une
   ou deux photos par page de récit, puis une page de photos (une ou deux photos
   suffisent : page d'album) ;
-- **étape courte** (une page de récit) : la première fois, le récit sur deux
-  pages ; la suivante, le texte sur une page puis une page de photos ;
+- **étape courte** (une page de récit) : sans photo, le récit sur deux pages ;
+  avec des photos, une seule page quand elles y tiennent toutes ;
 - **six pages au plus** par étape, dont **deux de photos** ; les photos de trop
   s'écartent dans l'ordre : floues ou sombres, doublons d'une scène, moins
   bien notées ;

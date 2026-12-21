@@ -388,12 +388,15 @@ textes » et § « Structure d'une étape » :
    de 8 % au plus passe en 11 pt plutôt que de prendre une page de plus ; une
    étape trop courte pour ses pages, sans photo, passe en 13 pt. Le récit se répartit à parts égales sur ses pages, à la
    mesure de ce que chacune tient.
-2. **L'étape a un nombre de pages pair, et son texte n'est jamais coupé** :
-   les pages de photos seules viennent toujours après le récit. Deux
-   scénarios, en alternance d'une étape à l'autre : A, toutes les photos avec
-   le texte ; B, une ou deux photos par page de récit puis des pages de photos.
-   Une étape courte se partage sur deux pages la première fois (A), puis tient
-   sur une page suivie d'une page « photos + stickers » (B).
+2. **Le texte d'une étape n'est jamais coupé** : les pages de photos seules
+   viennent toujours après le récit. Deux scénarios, en alternance d'une
+   étape à l'autre : A, toutes les photos avec le texte ; B, une ou deux
+   photos par page de récit puis des pages de photos. **Les photos de fin
+   d'étape font un album** (21/12/2026) : le moins de pages possible, cinq
+   photos par page au plus, et une photo seule sur sa page seulement si elle
+   est belle (note `couverture` de 6 au moins). L'étape peut donc être
+   impaire, et la suivante s'ouvrir à droite ; une étape sans photo garde un
+   nombre de pages pair.
 3. **Les photos vont d'abord sur les pages de récit**, jusqu'à trois chacune,
    à parts égales. Le gabarit suit leur nombre :
 

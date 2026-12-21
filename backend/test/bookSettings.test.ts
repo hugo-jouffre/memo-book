@@ -45,12 +45,16 @@ const payload = {
 };
 
 /**
- * Une étape compte un nombre de pages pair — sauf celle qui n'a pas de quoi en
- * remplir une seconde : une seule page, sans photo (le composeur le signale).
+ * Une étape sans photo compte un nombre de pages pair — sauf celle qui n'a pas
+ * de quoi en remplir une seconde : une seule page (le composeur le signale).
+ * Une étape qui a des photos peut être impaire : celles de fin d'étape se
+ * regroupent en album plutôt que de se disperser une par page pour la rendre
+ * paire (Paul, 21/12/2026).
  */
 const paire = (etape: { days: Record<string, unknown>[] }): boolean =>
+  etape.days.some((jour) => ((jour["photos"] as unknown[] | undefined)?.length ?? 0) > 0) ||
   etape.days.length % 2 === 0 ||
-  (etape.days.length === 1 && !((etape.days[0]!["photos"] as unknown[] | undefined)?.length ?? 0));
+  etape.days.length === 1;
 
 /** Le récit d'une étape, bout à bout — ce qui ne doit jamais changer. */
 const recitDesEtapes = (days: Record<string, unknown>[]): string[] =>
@@ -145,10 +149,15 @@ describe("réglages du carnet de l'app", () => {
     }
   });
 
-  it("garde un nombre de pages pair à chaque étape, et les photos seules après le récit", () => {
+  it("garde un nombre de pages pair aux étapes sans photo, les albums d'au moins deux photos, et les photos seules après le récit", () => {
     for (const ratio of PHOTO_RATIOS) {
       for (const etape of groupSteps(joursDe(ratio))) {
         expect(paire(etape), `ratio ${ratio}`).toBe(true);
+        // Une page de photos n'en porte jamais une seule faible : sans note,
+        // aucune n'est assez belle pour tenir sa page (`belleSeule`).
+        for (const jour of etape.days.filter((j) => j["layout_photo_page"])) {
+          expect((jour["photos"] as unknown[]).length, `ratio ${ratio}`).toBeGreaterThanOrEqual(2);
+        }
         const recit = etape.days.map((jour) => Boolean(jour["body_html"]));
         // Une page de récit ne vient jamais après une page sans récit.
         expect(recit.indexOf(false) < 0 || !recit.slice(recit.indexOf(false)).includes(true), `ratio ${ratio}`).toBe(true);
@@ -223,7 +232,6 @@ describe("réglages du carnet de l'app", () => {
     const avec = applyBookSettings(voyage, { ...reglages, targetPageCount: 12 }, (t) => journal.push(t))["days"] as unknown[];
     expect(sans.length + 4).toBeLessThan(7);
     expect(avec.length + 4).toBeGreaterThanOrEqual(7);
-    expect(avec.length % 2).toBe(0);
     expect(recitDesEtapes(avec as Record<string, unknown>[])).toEqual(recitDesEtapes(sans as Record<string, unknown>[]));
     expect(journal.filter((t) => t.startsWith("pages cible"))).toHaveLength(1);
   });
