@@ -2471,8 +2471,14 @@ Deux limites à garder en tête avant la production :
   (voir « Règles d'images »), une photo pèse ~0,6 à 1,2 Mo, donc ~0,8 à 1,6 Mo
   encodée : une trentaine de photos suffisent à porter le corps de requête à
   plusieurs dizaines de mégaoctets.
-- **À VÉRIFIER** : la taille maximale de corps acceptée par APITemplate n'a
-  jamais été mesurée. Tant qu'elle est inconnue, un carnet dense reste un pari.
+- APITemplate refuse une requête de plus de **6 Mo** sur ses endpoints
+  `rest-alt` (4 Mo sur les autres, 30 s de délai contre 100). L'atelier envoie
+  ses photos en 1600 px, JPEG 0,85, et coupe le carnet en morceaux de 4,5 Mo au
+  plus quand il ne tient pas dans une requête ; `merge-pdfs` les recolle. Le
+  gabarit rend un morceau avec `tranche` (`debut`, `tete`, `fin`) : la
+  couverture, le colophon et l'introduction ne vont qu'au premier, la quatrième
+  qu'au dernier, et les pages de gauche se comptent depuis le début du carnet
+  (21/12/2026, `MemoBook Generator/README.md` § « Générer le carnet »).
 
 Au delà d'une trentaine de photos, basculer sur des URLs publiques et durables
 — Supabase Storage, ou le CDN Webflow que `WebflowAssetPublisher`

@@ -113,6 +113,20 @@ properties:
         description: >
           Réglage « Pointillés » de la personnalisation. `false` : pas de
           réglure sous le récit (`.mb-note__rules`). Absent : réglure.
+      tranche:
+        type: object
+        description: >
+          Un morceau du carnet, quand l'atelier le coupe pour tenir dans les 6 Mo
+          d'une requête APITemplate (`merge-pdfs` recolle les morceaux). `debut` :
+          le rang, dans les `days` du carnet entier, de la première page de
+          journée du morceau — il fixe les pages de gauche et le tracé. `tete` :
+          le morceau porte la couverture, le colophon et l'introduction. `fin` :
+          il porte la page blanche finale et la quatrième. Absent : le carnet
+          entier.
+        properties:
+          debut: { type: integer, minimum: 0 }
+          tete: { type: boolean }
+          fin: { type: boolean }
       photo_ratio:
         type: integer
         enum: [0, 25, 50, 75, 100]
