@@ -526,12 +526,17 @@ function checkStep(
         "Les pages de photos seules vont à la fin de l'étape.",
     });
   }
-  if (step.days.length % 2 === 1) {
+  // Une étape sans photo garde un nombre de pages pair. Une étape qui en a
+  // peut être impaire : ses photos de fin d'étape se regroupent en album
+  // plutôt que de se disperser une par page pour la rendre paire (Paul,
+  // 21/12/2026 — LAYOUT_KB § « Structure d'une étape »).
+  const sansPhoto = step.days.every((day) => !(Array.isArray(day["photos"]) && day["photos"].length > 0));
+  if (step.days.length % 2 === 1 && sansPhoto) {
     warnings.push({
       path: at,
       message:
-        `${step.days.length} page(s) pour cette étape, un nombre impair. Une étape compte un nombre de ` +
-        "pages pair : répartis le récit sur une page de plus, ou ajoute une page de photos à la fin.",
+        `${step.days.length} page(s) pour cette étape sans photo, un nombre impair. Une étape sans photo ` +
+        "compte un nombre de pages pair : répartis le récit sur une page de plus.",
     });
   }
 

@@ -18,7 +18,11 @@ import { installOfflineRouting, renderTemplateToHtml, settle } from "../../src/s
  *    « toujours être au-dessus de la photo et non en dessous » ;
  * 6. la salle du palais de Queluz en bas de page, petite, un grand blanc à
  *    côté (jour 7) : deux photos se mettent côte à côte quand elles y sont
- *    plus grandes.
+ *    plus grandes ;
+ * 7. un plat de raviolis seul en pleine page (jour 12) : « on veut bien une
+ *    photo unique par page, mais il faut que ce soit une belle photo […] ; une
+ *    page sans texte, c'est souvent 3, 4 ou 5 photos bien harmonieuses ». Les
+ *    photos de fin d'étape font un album, et le post-it se colle dans son coin.
  */
 const require = createRequire(import.meta.url);
 const M = require("../../../MemoBook Generator/public/mise-en-page.js") as {
@@ -269,5 +273,84 @@ describe.runIf(disponible)("les défauts relevés à la lecture", () => {
     }
     // Quand la page contournée tient ses deux photos en grand, elle reste.
     expect(M.contourneMieux!(gibraltar, [haute, { format: 4 / 3, groupe: false }], "suite")).toBe(true);
+  });
+
+  /** Une étape comme une journée de Gaëlle : deux paragraphes, cinq photos notées par l'analyse. */
+  const journee = (e: number, notes: number[]) => {
+    const phrase = "On rentre au bateau à sept heures et quart, juste le temps de boire un verre. ";
+    const photos = notes.map((_, i) => ({ id: `j${e}-${i}`, src: image(300, 400), format: 0.75, groupe: false }));
+    return {
+      titre: "Un bonnet à Savone",
+      lieu: `Port ${e}`,
+      destination: "Méditerranée",
+      numero: String(e + 1),
+      lieuComplet: `Port ${e}`,
+      dateLongue: "15 novembre 2026",
+      recit: [phrase.repeat(6).trim(), phrase.repeat(6).trim()].join("\n\n"),
+      photos,
+      analyse: {
+        photos: photos.map((p, i) => ({ id: p.id, paragraphe: i % 2, scene: `scène ${i}`, couverture: notes[i] })),
+      },
+    };
+  };
+  const planches = (days: Record<string, unknown>[]) =>
+    days.filter((j) => j["layout_photo_page"]) as { photos: { url: string }[]; fun_facts?: string[] }[];
+
+  it("7. une photo seule sur une page de photos est une belle photo ; les autres font un album", () => {
+    // Le jour 3 de Gaëlle : le port, la machine à sous, le salon, puis deux
+    // assiettes notées 2 — elles finissaient chacune seule sur sa page.
+    const days = M.composerJours([journee(0, [6, 4, 5, 2, 2]), journee(1, [7, 5, 6, 3, 4])], { pagesAvant: 1 });
+    expect(planches(days).length).toBeGreaterThan(0);
+    for (const p of planches(days)) expect(p.photos.length).toBeGreaterThanOrEqual(2);
+    expect(days.flatMap((j) => j["photos"] as unknown[])).toHaveLength(10);
+    // La photo au-delà du ratio (la moins bien notée) : belle, elle a sa page
+    // à elle ; faible, elle n'en a pas et reste au placard.
+    const belle = M.composerJours([journee(0, [9, 8, 7, 7, 6])], { pagesAvant: 1, budgetPhotos: () => 4 });
+    expect(planches(belle).map((p) => p.photos.length)).toEqual([1]);
+    const faible = M.composerJours([journee(0, [9, 8, 7, 7, 3])], { pagesAvant: 1, budgetPhotos: () => 4 });
+    expect(planches(faible)).toEqual([]);
+    expect(faible.flatMap((j) => j["photos"] as unknown[])).toHaveLength(4);
+  });
+
+  it("7. le post-it d'un album de deux photos se colle dans son coin, devant, sans les réduire", async () => {
+    // Le composeur pose le fun fact sur l'album de deux quand la cadence l'y
+    // amène (testé dans `miseEnPageAtelier`) ; ici, chaque album en porte un,
+    // et c'est sa place sur la page qu'on mesure.
+    const days = M.composerJours(
+      Array.from({ length: 3 }, (_, e) => journee(e, [6, 4, 5, 2, 2])),
+      { pagesAvant: 1 },
+    ).map((j) =>
+      j["layout_photo_page"] && (j["photos"] as unknown[]).length === 2
+        ? { ...j, fun_facts: ["Le Costa Fascinosa peut accueillir jusqu'à 3 800 passagers."], fun_facts_title: "Fun fact" }
+        : j,
+    );
+    const albums = planches(days).filter((p) => p.photos.length === 2 && p.fun_facts?.length);
+    expect(albums.length).toBe(3);
+    await rendre(days);
+    const mesures = await page.evaluate<{ cachee: number[]; aires: number[]; bord: number[]; marges: [number, number] }[]>(`[...document.querySelectorAll(".mb-photowall--album-encart")].map((w) => {
+      const pg = w.closest(".page"); pg.scrollIntoView({ block: "start" });
+      const p = pg.getBoundingClientRect(), PT = 72 / 96, carte = w.querySelector(".mb-card--album"), c = carte.getBoundingClientRect();
+      const s = getComputedStyle(pg), marge = (v) => parseFloat(s.getPropertyValue(v));
+      const photos = [...w.querySelectorAll(".mb-photo")].map((ph) => (ph.querySelector(".mb-photo__tirage") || ph).getBoundingClientRect());
+      return {
+        cachee: photos.map((r) => { let n = 0, sous = 0; for (let x = r.left + 1; x < r.right; x += 3) for (let y = r.top + 1; y < r.bottom; y += 3) { n++; const e = document.elementFromPoint(x, y); if (e && carte.contains(e)) sous++; } return sous / n; }),
+        aires: photos.map((r) => (r.width * r.height) / (p.width * p.height)),
+        // Gauche, bas : la distance du post-it au bord coupé, en points.
+        bord: [(c.left - p.left) * PT - marge("--mb-bleed"), (p.bottom - c.bottom) * PT - marge("--mb-bleed")],
+        marges: [pg.classList.contains("page--gauche") ? marge("--mb-safe") : marge("--mb-safe-int"), marge("--mb-safe")],
+      };
+    })`);
+    expect(mesures).toHaveLength(albums.length);
+    for (const m of mesures) {
+      // Il mord la photo du bas comme les post-it du carnet de référence
+      // (3 % en médiane), et ne touche pas celle du haut.
+      expect(m.cachee[0]).toBe(0);
+      expect(m.cachee[1]).toBeLessThan(0.045);
+      // Les deux photos restent grandes : 15 % de la page au moins.
+      for (const a of m.aires) expect(a).toBeGreaterThan(0.15);
+      // Dans les marges de sécurité, au coin près que l'inclinaison avance.
+      expect(m.bord[0]).toBeGreaterThanOrEqual(m.marges[0] - 4);
+      expect(m.bord[1]).toBeGreaterThanOrEqual(m.marges[1] - 4);
+    }
   });
 });
