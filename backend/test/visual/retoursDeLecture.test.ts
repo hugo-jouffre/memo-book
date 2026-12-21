@@ -15,13 +15,20 @@ import { installOfflineRouting, renderTemplateToHtml, settle } from "../../src/s
  * 4. un tiers de page blanc sous un récit qui contourne une seule photo
  *    (jour 6) : « dans ce cas de figure je veux toujours deux photos » ;
  * 5. un post-it recouvert par la photo, son scotch caché (jour 6) : il doit
- *    « toujours être au-dessus de la photo et non en dessous ».
+ *    « toujours être au-dessus de la photo et non en dessous » ;
+ * 6. la salle du palais de Queluz en bas de page, petite, un grand blanc à
+ *    côté (jour 7) : deux photos se mettent côte à côte quand elles y sont
+ *    plus grandes.
  */
 const require = createRequire(import.meta.url);
 const M = require("../../../MemoBook Generator/public/mise-en-page.js") as {
   paragraphesEnHtml: (p: string[]) => string;
   composerJours: (etapes: unknown[], options: Record<string, unknown>) => Record<string, unknown>[];
   bandeAjustee: (p: unknown[]) => { poids: number[]; bandeMax: number; entieres: ({ format: number; hauteur: number } | null)[] } | null;
+  contourneADeux?: (t: string[], p: unknown[]) => { cadres: { l: number; h: number }[] } | null;
+  contourneMieux?: (t: string[], p: unknown[], sorte: string) => boolean;
+  rangeeSurMesure?: (p: unknown[], largeur: number, hauteurMax: number) => { aires: number[] };
+  SURFACE_PAGE?: number;
 };
 
 async function lancer(): Promise<Browser | null> {
@@ -235,5 +242,32 @@ describe.runIf(disponible)("les défauts relevés à la lecture", () => {
       expect(v.scotch, nom).toBe(true);
       expect(v.coins, nom).toBe(0);
     }
+  });
+
+  it("6. deux photos sous un récit long se mettent côte à côte, plus grandes que contournées", () => {
+    // Le jour 7 de Gaëlle : 571 signes, la salle du palais (un groupe) et le jardin, en hauteur.
+    const jour7 = [
+      "Rendez-vous à dix heures pour notre excursion.",
+      "Le bus nous emmène d'abord au palais royal de Queluz, surnommé le « Petit Versailles » : très beau. On déjeune ensuite dans un restaurant typique de la région de Sintra, puis on prend les navettes de la ville pour rejoindre le centre et le visiter. À quatre heures, on part pour Cascais. On s'y promène en bord de mer et on goûte des douceurs portugaises.",
+      "Sur la route du retour, le soleil se couche sur la mer. Dernier arrêt à Belém, avec le monastère des Hiéronymites et le passage obligé par la fabrique du pastel de Belém.",
+    ];
+    // Gibraltar, tel que Paul l'a relevé : 460 signes, une photo en hauteur et une en largeur.
+    const gibraltar = [
+      "On s'arrête d'abord à Europa Point, juste à temps pour voir le lever du soleil.",
+      "Plus haut sur le rocher, on croise les macaques, avec une belle vue panoramique sur Gibraltar et sur notre bateau, le Costa Fascinosa. La troisième halte nous mène aux Great Siege Tunnels. On fait ensuite un tour panoramique de la ville en bus, puis on repart à pied faire quelques emplettes dans le centre.",
+      "On s'offre une pause gourmandise au passage : un cinnamon roll pour moi.",
+    ];
+    const haute = { format: 0.75, groupe: false };
+    for (const groupe of [false, true]) {
+      const photos = [haute, { format: 0.75, groupe }];
+      // Contournée, la plus petite fait 8 à 10 % de la page ; côte à côte, chacune 14 % et plus.
+      const contournees = M.contourneADeux!(jour7, photos)!.cadres.map(({ l, h }) => (l * h) / M.SURFACE_PAGE!);
+      const rangee = M.rangeeSurMesure!(photos, 325, 270);
+      expect(Math.min(...contournees), `groupe : ${groupe}`).toBeLessThan(0.11);
+      expect(Math.min(...rangee.aires), `groupe : ${groupe}`).toBeGreaterThan(0.14);
+      expect(M.contourneMieux!(jour7, photos, "suite"), `groupe : ${groupe}`).toBe(false);
+    }
+    // Quand la page contournée tient ses deux photos en grand, elle reste.
+    expect(M.contourneMieux!(gibraltar, [haute, { format: 4 / 3, groupe: false }], "suite")).toBe(true);
   });
 });

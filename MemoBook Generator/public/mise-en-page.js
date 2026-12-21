@@ -392,9 +392,10 @@
 
   /**
    * Les photos d'une rangée, toutes à la même hauteur : `{ cadres, hauteur,
-   * min, rapport, rogne, bonne }` — le format de chaque case, la hauteur où
-   * elles remplissent `largeur` (bornée par `hauteurMax`), la part de page de
-   * la plus petite et le rapport de la plus grande à la plus petite.
+   * min, rapport, rogne, bonne, aires }` — le format de chaque case, la hauteur
+   * où elles remplissent `largeur` (bornée par `hauteurMax`), la part de page
+   * de la plus petite, le rapport de la plus grande à la plus petite, et la
+   * part de page de chacune.
    *
    * À format égal au leur, une photo étroite à côté d'un panorama n'a plus de
    * place. On rapproche donc les formats les uns des autres, dans ce que le
@@ -427,7 +428,7 @@
         const rogne = cadres.reduce((a, c, i) => a + rognage(f[i], c), 0);
         const bonne = min >= TAILLE_MIN && rapport <= RAPPORT_MAX;
         const note = bonne ? 1 - rogne : min - 1 - Math.max(0, rapport - RAPPORT_MAX) * 0.01;
-        if (!choix || note > choix.note + 1e-9) choix = { cadres, hauteur, min, rapport, rogne, bonne, note };
+        if (!choix || note > choix.note + 1e-9) choix = { cadres, hauteur, min, rapport, rogne, bonne, note, aires };
       }
     }
     return choix;
@@ -564,6 +565,27 @@
       }
     }
     return choix;
+  }
+
+  /**
+   * **Deux photos : contournées, ou côte à côte ?** (Paul, 21/12/2026, devant
+   * le jour 7 : la salle du palais de Queluz en bas de page, petite, un grand
+   * blanc à côté.) Contourner le récit, c'est donner à la photo du bas la
+   * place qu'il laisse : sur un récit de 550 signes et plus, 8 % de la page,
+   * le plancher. Côte à côte sous le récit, les deux en font 14 à 16 %.
+   *
+   * Le récit contourne donc ses deux photos quand elles y couvrent au moins
+   * autant de page — à 10 % près, pour que la page contournée, plus vivante,
+   * l'emporte à surface presque égale. Mesuré sur le carnet de Gaëlle : 5 pages
+   * sur 7 passent côte à côte, leurs photos de 20-22 % à 30 % de la page.
+   */
+  const AVANTAGE_CONTOURNE = 1.1;
+  function contourneMieux(texte, photos, sorte) {
+    const deux = contourneADeux(texte, photos, { sorte });
+    if (!deux) return false;
+    const contournees = deux.cadres.reduce((a, { l, h }) => a + (l * h) / SURFACE_PAGE, 0);
+    const rangee = rangeeSurMesure(photos, LARGEUR_COLONNE - ECART_BANDE - JEU_BANDE, hauteurDeBande(texte, sorte));
+    return !rangee.bonne || rangee.aires.reduce((a, b) => a + b, 0) <= contournees * AVANTAGE_CONTOURNE;
   }
 
   /** La place qu'un récit laisse sous lui, en points : la ligne vide, le fil et le coin que l'inclinaison lève déduits. */
@@ -823,8 +845,9 @@
       return heroLisible && signes(texte) <= CAPACITE_PAGE.layout_hero_top[sorte] && heroRemplit(texte, sorte) ? "layout_hero_top" : parDefaut;
     }
     // Deux photos sur une page de suite, dont une en hauteur : le récit la
-    // contourne, la seconde tient le bas (Paul, 19/12/2026).
-    if (nbPhotos === 2) return sorte === "suite" && contourneADeux(texte, photosDeLaPage, { sorte }) ? "layout_recit_photo" : "layout_split_left";
+    // contourne, la seconde tient le bas (Paul, 19/12/2026) — sauf si, côte à
+    // côte sous le récit, elles s'impriment plus grandes.
+    if (nbPhotos === 2) return sorte === "suite" && contourneMieux(texte, photosDeLaPage, sorte) ? "layout_recit_photo" : "layout_split_left";
     return "layout_collage";
   }
 
@@ -2504,13 +2527,19 @@
    * Le gabarit à deux photos des maquettes du 15/10/2026, **sans** fun fact :
    * il varie une double page dont les deux côtés ont deux photos en bande
    * (`varierDoublesPages`). L'ouverture d'étape garde la photo contournée et
-   * la photo du bas ; la page de suite, les deux photos en tête.
+   * la photo du bas ; la page de suite, les deux photos en tête — si le récit
+   * descend assez bas pour remplir la page sous elles : sous un récit court,
+   * elles laissaient jusqu'à 29 % de blanc en bas (mesuré le 21/12/2026).
    */
+  /** La hauteur des deux photos en tête, marges comprises (`.mb-tete`). */
+  const HAUT_PHOTOS_EN_TETE = 250;
   function layoutADeuxPhotos(plan) {
     if (plan.genre !== "recit" || plan.photos.length !== 2 || plan.layout === "layout_chapter_map") return null;
     const l = plan.sorte === "bandeau" ? "layout_recit_deux_photos" : "layout_photos_en_tete";
     const cap = CAPACITE_PAGE[l];
-    return signes(plan.texte) <= cap[plan.sorte] && plan.texte.length <= cap.paragraphes && photosAdmises(l, plan.photos) ? l : null;
+    // Une ligne de marge : `finDuRecit` estime à une ligne près.
+    const remplit = l !== "layout_photos_en_tete" || HAUT_PHOTOS_EN_TETE + finDuRecit(plan.texte, { taille: plan.taille }) >= hauteurDeColonne("suite") - VIDE_TOLERE + LIGNE;
+    return remplit && signes(plan.texte) <= cap[plan.sorte] && plan.texte.length <= cap.paragraphes && photosAdmises(l, plan.photos) ? l : null;
   }
 
   /**
@@ -4725,6 +4754,7 @@
     placerPhotos,
     cadreSurMesure,
     contourneADeux,
+    contourneMieux,
     contourneSeule,
     finDuRecit,
     rangeeSurMesure,
