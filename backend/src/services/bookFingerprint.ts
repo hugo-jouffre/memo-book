@@ -109,8 +109,9 @@ type FingerprintMemo = Prisma.MemoGetPayload<{ select: typeof FINGERPRINT_MEMO_S
  * Ce que le gabarit dessine autrement, lui, se dit par `BOOK_LAYOUT_VERSION`.
  */
 const SILENT_AT: Partial<Record<keyof FingerprintMemo, unknown>> = {
-  // Les contours des photos (21/12/2026) : éteints par défaut.
-  photoFramesEnabled: false,
+  // Les contours des photos (21/12/2026) : allumés, comme tous les carnets
+  // composés avant que la colonne existe.
+  photoFramesEnabled: true,
 };
 
 type Db = Pick<PrismaClient, "memo" | "entry" | "memoStep" | "coverPhoto"> | Prisma.TransactionClient;

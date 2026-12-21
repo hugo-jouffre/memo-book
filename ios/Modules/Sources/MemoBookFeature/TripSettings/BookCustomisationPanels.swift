@@ -628,7 +628,7 @@ struct BookExtrasPanel: View {
                     .id(Self.lockedNoticeAnchor)
                     .transition(.opacity)
             }
-            // Éteints par défaut, carnets existants compris (21/12/2026).
+            // Allumés par défaut, carnets existants compris (21/12/2026) ; l'atelier les dessine toujours.
             BrandToggleCard(
                 title: BookCopy.Customisation.photoFramesTitle,
                 detail: BookCopy.Customisation.photoFramesDetail,

@@ -379,31 +379,31 @@ class BookCustomisationModelTest {
 
     // MARK: Les contours des photos
 
-    @Test fun photoFramesStartOffAndTravelAlone() = runTest {
-        // Éteints par défaut, carnets existants compris (21/12/2026). Les
-        // rallumer n'envoie qu'eux : ni les pointillés ni l'aperçu ne bougent.
+    @Test fun photoFramesStartOnAndTravelAlone() = runTest {
+        // Allumés par défaut, carnets existants compris (21/12/2026). Les
+        // retirer n'envoie qu'eux : ni les pointillés ni l'aperçu ne bougent.
         val (model, server, _) = open(rules = true)
-        assertEquals(false, model.customisation?.photoFramesEnabled)
+        assertEquals(true, model.customisation?.photoFramesEnabled)
         val preview = model.previewURL
 
-        act(model, server, edits = 1) { model.setPhotoFrames(true) }
+        act(model, server, edits = 1) { model.setPhotoFrames(false) }
 
-        assertEquals(listOf<BookCustomisationEdit>(BookCustomisationEdit.PhotoFrames(true)), server.received)
-        assertEquals(true, model.customisation?.photoFramesEnabled)
+        assertEquals(listOf<BookCustomisationEdit>(BookCustomisationEdit.PhotoFrames(false)), server.received)
+        assertEquals(false, model.customisation?.photoFramesEnabled)
         assertEquals(true, model.customisation?.rulesEnabled)
         assertEquals(preview, model.previewURL)
     }
 
     @Test fun aFontComboDoesNotLockThePhotoFrames() = runTest {
         // Le verrou de *Manuscrit* et d'*Éditorial* ne vaut que pour les
-        // pointillés : les contours se rallument quel que soit l'assortiment.
+        // pointillés : les contours se retirent quel que soit l'assortiment.
         val (model, server, _) = open(rules = true)
         act(model, server, edits = 1) { model.setFontCombo(BookFontCombo.handwritten) }
 
-        act(model, server, edits = 2) { model.setPhotoFrames(true) }
+        act(model, server, edits = 2) { model.setPhotoFrames(false) }
 
-        assertEquals(BookCustomisationEdit.PhotoFrames(true), server.received.last())
-        assertEquals(true, model.customisation?.photoFramesEnabled)
+        assertEquals(BookCustomisationEdit.PhotoFrames(false), server.received.last())
+        assertEquals(false, model.customisation?.photoFramesEnabled)
     }
 
     // MARK: La mémoire de l'app

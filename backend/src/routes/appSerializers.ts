@@ -1203,10 +1203,10 @@ function styleSummaryOf(memo: Memo): string {
   // le verrou des pointillés, un carnet *Manuscrit* — sans pointillés —
   // s'annonçait « Pointillés, … » sur la ligne « Style du carnet ».
   // Les contours des photos ne sont pas les cadres non plus : c'est le trait
-  // autour de chaque photo, éteint par défaut — il ne se dit qu'allumé.
+  // autour de chaque photo, allumé par défaut comme il l'a toujours été — il
+  // n'est pas un décor qu'on ajoute, la ligne ne le dit pas.
   const active = [
     memo.rulesEnabled ? "Pointillés" : null,
-    memo.photoFramesEnabled ? "contours des photos" : null,
     memo.freeZonesEnabled ? "cadres" : null,
     memo.funFactsEnabled ? "anecdotes" : null,
     memo.quizEnabled ? "quiz" : null,

@@ -36,7 +36,7 @@ const carnet: Entree["memo"] = {
   funFactsEnabled: true,
   quizEnabled: true,
   rulesEnabled: true,
-  photoFramesEnabled: false,
+  photoFramesEnabled: true,
   freeZonesEnabled: true,
   crosswordEnabled: true,
   decorationQuota: 2,
@@ -70,18 +70,18 @@ function empreinteDAvant(memo: Entree["memo"]): string {
 }
 
 describe("l'empreinte du carnet et les contours des photos", () => {
-  it("garde, contours éteints, l'empreinte qu'avait le carnet avant la colonne", () => {
+  it("garde, contours allumés comme avant, l'empreinte qu'avait le carnet avant la colonne", () => {
     expect(fingerprintOf({ memo: carnet, ...lignes })).toBe(empreinteDAvant(carnet));
   });
 
-  it("change quand on rallume les contours, et revient quand on les éteint", () => {
-    const eteints = fingerprintOf({ memo: carnet, ...lignes });
-    const allumes = fingerprintOf({ memo: { ...carnet, photoFramesEnabled: true }, ...lignes });
-    expect(allumes).not.toBe(eteints);
-    expect(fingerprintOf({ memo: { ...carnet, photoFramesEnabled: false }, ...lignes })).toBe(eteints);
+  it("change quand on retire les contours, et revient quand on les remet", () => {
+    const allumes = fingerprintOf({ memo: carnet, ...lignes });
+    const eteints = fingerprintOf({ memo: { ...carnet, photoFramesEnabled: false }, ...lignes });
+    expect(eteints).not.toBe(allumes);
+    expect(fingerprintOf({ memo: { ...carnet, photoFramesEnabled: true }, ...lignes })).toBe(allumes);
   });
 
-  it("suit toujours les autres réglages, contours éteints", () => {
+  it("suit toujours les autres réglages, contours allumés", () => {
     const avant = fingerprintOf({ memo: carnet, ...lignes });
     expect(fingerprintOf({ memo: { ...carnet, rulesEnabled: false }, ...lignes })).not.toBe(avant);
   });

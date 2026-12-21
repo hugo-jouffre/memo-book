@@ -19,7 +19,7 @@ final class BookCustomisationPreviewLoaderTests: XCTestCase {
         model.setFreeZones(false)
         model.setCrossword(false)
         // Les contours des photos n'ont pas d'aperçu à eux (21/12/2026).
-        model.setPhotoFrames(true)
+        model.setPhotoFrames(false)
 
         XCTAssertEqual(model.previewURL, opening, "l’image se rechargerait pour un réglage qu’elle ne montre pas")
     }

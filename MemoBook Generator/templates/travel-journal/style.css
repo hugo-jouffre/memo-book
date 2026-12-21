@@ -120,10 +120,10 @@ body.sans-reglure .mb-note__rules,
 body.sans-reglure .mb-note__texte::after { display: none; }
 
 /* **Les contours des photos**, réglage « Contours des photos » d'« Extras »
-   (`photo_frames_enabled`), **éteint par défaut** : « les petits traits noirs
-   autour des photos dégradent le style » (Gaëlle, 21/12/2026). Sans le
-   réglage, ni trait autour des photos, ni rien d'autre qui bouge : le trait
-   débordait de 3,5 pt sans occuper de place. */
+   dans l'app (21/12/2026) : `photo_frames_enabled: false` retire le trait
+   autour des photos, et rien d'autre ne bouge — il débordait de 3,5 pt sans
+   occuper de place. Absent ou `true` : le trait. L'atelier le dessine
+   toujours (Paul, 21/12/2026). */
 body.sans-contours .mb-photo__cadre { display: none; }
 
 /* Version imprimeur : 3 mm de fond perdu sur les quatre bords (feuille de

@@ -406,10 +406,11 @@ describe("gabarit — le fil en bas de la feuille (09/12/2026)", () => {
 describe("les contours des photos et l'étiquette (Gaëlle, 21/12/2026)", () => {
   const corps = (rendu: string) => /<body class="([^"]*)"/.exec(rendu)?.[1] ?? "";
 
-  it("ne dessine pas le contour des photos par défaut, seulement quand le réglage l'allume", () => {
-    expect(corps(html({ book_title: "Carnet", days: [jour("01")] }))).toContain("sans-contours");
-    expect(corps(html({ book_title: "Carnet", photo_frames_enabled: false, days: [jour("01")] }))).toContain("sans-contours");
+  it("dessine le contour des photos par défaut, et le retire seulement quand le réglage l'éteint", () => {
+    // L'atelier l'envoie toujours à `true` (Paul, 21/12/2026) ; l'app, selon « Extras ».
+    expect(corps(html({ book_title: "Carnet", days: [jour("01")] }))).not.toContain("sans-contours");
     expect(corps(html({ book_title: "Carnet", photo_frames_enabled: true, days: [jour("01")] }))).not.toContain("sans-contours");
+    expect(corps(html({ book_title: "Carnet", photo_frames_enabled: false, days: [jour("01")] }))).toContain("sans-contours");
   });
 
   it("pose l'étiquette sous le cliché, hors de l'image, du contour et du scotch", () => {

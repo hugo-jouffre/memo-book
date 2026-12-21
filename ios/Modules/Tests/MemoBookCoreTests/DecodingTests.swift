@@ -123,24 +123,24 @@ final class DecodingTests: XCTestCase {
         """
 
     /// Un serveur plus ancien ne sert pas les contours des photos : l'écran
-    /// des réglages doit s'ouvrir quand même, contours éteints — le défaut.
-    func testAnOlderServerReadsPhotoFramesOff() throws {
+    /// des réglages doit s'ouvrir quand même, contours allumés — le défaut.
+    func testAnOlderServerReadsPhotoFramesOn() throws {
         let json = Data("{\(Self.customisationWithoutPhotoFrames)}".utf8)
 
         let customisation = try decoder.decode(BookCustomisation.self, from: json)
 
-        XCTAssertFalse(customisation.photoFramesEnabled)
+        XCTAssertTrue(customisation.photoFramesEnabled)
         XCTAssertEqual(customisation, BookCustomisation())
     }
 
     func testPhotoFramesAreReadWhenServed() throws {
-        let json = Data("{\(Self.customisationWithoutPhotoFrames), \"photoFramesEnabled\": true}".utf8)
+        let json = Data("{\(Self.customisationWithoutPhotoFrames), \"photoFramesEnabled\": false}".utf8)
 
-        XCTAssertTrue(try decoder.decode(BookCustomisation.self, from: json).photoFramesEnabled)
+        XCTAssertFalse(try decoder.decode(BookCustomisation.self, from: json).photoFramesEnabled)
     }
 
     func testCustomisationRoundTrips() throws {
-        let customisation = BookCustomisation(rulesEnabled: false, photoFramesEnabled: true, decorationQuota: 0)
+        let customisation = BookCustomisation(rulesEnabled: false, photoFramesEnabled: false, decorationQuota: 0)
         let encoded = try JSONEncoder().encode(customisation)
         XCTAssertEqual(try JSONDecoder().decode(BookCustomisation.self, from: encoded), customisation)
     }

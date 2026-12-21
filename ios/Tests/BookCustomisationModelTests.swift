@@ -335,31 +335,31 @@ final class BookCustomisationModelTests: XCTestCase {
 
     // MARK: Les contours des photos
 
-    func testPhotoFramesStartOffAndTravelAlone() async throws {
-        // Éteints par défaut, carnets existants compris (21/12/2026). Les
-        // rallumer n'envoie qu'eux : ni les pointillés ni l'aperçu ne bougent.
+    func testPhotoFramesStartOnAndTravelAlone() async throws {
+        // Allumés par défaut, carnets existants compris (21/12/2026). Les
+        // retirer n'envoie qu'eux : ni les pointillés ni l'aperçu ne bougent.
         let (model, server, _) = await open(rules: true)
-        XCTAssertEqual(model.customisation?.photoFramesEnabled, false)
+        XCTAssertEqual(model.customisation?.photoFramesEnabled, true)
         let preview = model.previewURL
 
-        try await act(model, server, edits: 1) { model.setPhotoFrames(true) }
+        try await act(model, server, edits: 1) { model.setPhotoFrames(false) }
 
-        XCTAssertEqual(server.received, [.photoFrames(true)])
-        XCTAssertEqual(model.customisation?.photoFramesEnabled, true)
+        XCTAssertEqual(server.received, [.photoFrames(false)])
+        XCTAssertEqual(model.customisation?.photoFramesEnabled, false)
         XCTAssertEqual(model.customisation?.rulesEnabled, true)
         XCTAssertEqual(model.previewURL, preview)
     }
 
     func testAFontComboDoesNotLockThePhotoFrames() async throws {
         // Le verrou de *Manuscrit* et d'*Éditorial* ne vaut que pour les
-        // pointillés : les contours se rallument quel que soit l'assortiment.
+        // pointillés : les contours se retirent quel que soit l'assortiment.
         let (model, server, _) = await open(rules: true)
         try await act(model, server, edits: 1) { model.setFontCombo(.handwritten) }
 
-        try await act(model, server, edits: 2) { model.setPhotoFrames(true) }
+        try await act(model, server, edits: 2) { model.setPhotoFrames(false) }
 
-        XCTAssertEqual(server.received.last, .photoFrames(true))
-        XCTAssertEqual(model.customisation?.photoFramesEnabled, true)
+        XCTAssertEqual(server.received.last, .photoFrames(false))
+        XCTAssertEqual(model.customisation?.photoFramesEnabled, false)
     }
 
     // MARK: La mémoire de l'app

@@ -7,7 +7,7 @@
 
 <!-- `render_profile` vaut « print » (fond blanc pour l'imprimeur) ou « preview »
      (fond crème granulé pour l'aperçu in-app). Voir LAYOUT_KB.md. -->
-<body class="profile-{{ render_profile | default('preview') }}{% if rules_enabled == false %} sans-reglure{% endif %}{% if not photo_frames_enabled %} sans-contours{% endif %}{% if decoration_quota == 0 %} sans-decor{% endif %}{% if fond_perdu %} fond-perdu{% endif %}">
+<body class="profile-{{ render_profile | default('preview') }}{% if rules_enabled == false %} sans-reglure{% endif %}{% if photo_frames_enabled == false %} sans-contours{% endif %}{% if decoration_quota == 0 %} sans-decor{% endif %}{% if fond_perdu %} fond-perdu{% endif %}">
 
   <!-- ======================================================================
        Bibliothèque de formes. Dessinées en SVG plutôt qu'importées : le

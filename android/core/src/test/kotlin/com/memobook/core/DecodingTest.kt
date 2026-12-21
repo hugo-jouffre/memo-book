@@ -136,16 +136,16 @@ class DecodingTest {
 
     /**
      * Un serveur plus ancien ne sert pas les contours des photos : l'écran des
-     * réglages doit s'ouvrir quand même, contours éteints — le défaut.
+     * réglages doit s'ouvrir quand même, contours allumés — le défaut.
      */
     @Test
-    fun anOlderServerReadsPhotoFramesOff() {
+    fun anOlderServerReadsPhotoFramesOn() {
         val customisation = decoder.decodeFromString(
             BookCustomisation.serializer(),
             "{$customisationWithoutPhotoFrames}",
         )
 
-        assertFalse(customisation.photoFramesEnabled)
+        assertTrue(customisation.photoFramesEnabled)
         assertEquals(BookCustomisation(), customisation)
     }
 
@@ -153,9 +153,9 @@ class DecodingTest {
     fun photoFramesAreReadWhenServed() {
         val customisation = decoder.decodeFromString(
             BookCustomisation.serializer(),
-            "{$customisationWithoutPhotoFrames, \"photoFramesEnabled\": true}",
+            "{$customisationWithoutPhotoFrames, \"photoFramesEnabled\": false}",
         )
 
-        assertTrue(customisation.photoFramesEnabled)
+        assertFalse(customisation.photoFramesEnabled)
     }
 }

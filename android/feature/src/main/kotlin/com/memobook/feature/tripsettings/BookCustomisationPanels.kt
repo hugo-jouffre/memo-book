@@ -620,11 +620,11 @@ internal fun BookExtrasPanel(model: BookCustomisationModel) {
                 tone = BrandNotice.Tone.Information,
             )
         }
-        // Éteints par défaut, carnets existants compris (21/12/2026).
+        // Allumés par défaut, carnets existants compris (21/12/2026) ; l'atelier les dessine toujours.
         BrandToggleCard(
             BookCopy.Customisation.photoFramesTitle,
             BookCopy.Customisation.photoFramesDetail,
-            isOn = customisation?.photoFramesEnabled ?: false,
+            isOn = customisation?.photoFramesEnabled ?: true,
             onIsOnChange = model::setPhotoFrames,
         )
         BrandToggleCard(

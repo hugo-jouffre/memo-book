@@ -115,11 +115,11 @@ properties:
           réglure sous le récit (`.mb-note__rules`). Absent : réglure.
       photo_frames_enabled:
         type: boolean
-        default: false
+        default: true
         description: >
-          Réglage « Contours des photos » d'« Extras ». `true` : un trait
-          dessiné à la main autour de chaque photo (`.mb-photo__cadre`).
-          Absent ou `false` : pas de trait (Gaëlle, 21/12/2026).
+          Réglage « Contours des photos » d'« Extras » dans l'app. `false` : pas
+          de trait dessiné à la main autour des photos (`.mb-photo__cadre`).
+          Absent ou `true` : le trait. L'atelier l'envoie toujours à `true`.
       photo_ratio:
         type: integer
         enum: [0, 25, 50, 75, 100]

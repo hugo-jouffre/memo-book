@@ -90,7 +90,7 @@ extension BookCustomisation {
             targetPageCount: 60,
             funFactsEnabled: true,
             rulesEnabled: true,
-            photoFramesEnabled: false,
+            photoFramesEnabled: true,
             decorationQuota: 2,
             fontTitle: "Hansley",
             fontDisplay: "Playfair Display",

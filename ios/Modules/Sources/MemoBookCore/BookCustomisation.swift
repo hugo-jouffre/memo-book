@@ -29,9 +29,9 @@ public struct BookCustomisation: Codable, Sendable, Hashable {
     public var funFactsEnabled: Bool
     /// Les pointillés d'écriture, sur lesquels le récit se pose.
     public var rulesEnabled: Bool
-    /// Le trait dessiné à la main autour de chaque photo. **Éteint par
-    /// défaut**, carnets existants compris : ces petits traits noirs
-    /// dégradaient le style (retour de Gaëlle, 21/12/2026).
+    /// Le trait dessiné à la main autour de chaque photo. **Allumé par
+    /// défaut**, comme tous les carnets l'avaient ; le voyageur le retire dans
+    /// « Extras » (21/12/2026).
     public var photoFramesEnabled: Bool
     /// Combien de stickers par étape du carnet, de 0 à 4. Zéro laisse la page
     /// nue : ni sticker ni tracé pointillé.
@@ -66,7 +66,7 @@ public struct BookCustomisation: Codable, Sendable, Hashable {
         targetPageCount: Int = 60,
         funFactsEnabled: Bool = true,
         rulesEnabled: Bool = true,
-        photoFramesEnabled: Bool = false,
+        photoFramesEnabled: Bool = true,
         decorationQuota: Int = 2,
         fontTitle: String = "Hansley",
         fontDisplay: String = "Playfair Display",
@@ -119,8 +119,9 @@ extension BookCustomisation {
             targetPageCount: container.decode(Int.self, forKey: .targetPageCount),
             funFactsEnabled: container.decode(Bool.self, forKey: .funFactsEnabled),
             rulesEnabled: container.decode(Bool.self, forKey: .rulesEnabled),
-            // Les contours des photos (21/12/2026).
-            photoFramesEnabled: container.decodeIfPresent(Bool.self, forKey: .photoFramesEnabled) ?? false,
+            // Les contours des photos (21/12/2026) : allumés quand un serveur plus
+            // ancien ne les sert pas, comme le gabarit les dessinait.
+            photoFramesEnabled: container.decodeIfPresent(Bool.self, forKey: .photoFramesEnabled) ?? true,
             decorationQuota: container.decode(Int.self, forKey: .decorationQuota),
             fontTitle: container.decode(String.self, forKey: .fontTitle),
             fontDisplay: container.decode(String.self, forKey: .fontDisplay),

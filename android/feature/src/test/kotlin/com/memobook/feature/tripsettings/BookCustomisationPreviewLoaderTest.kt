@@ -60,7 +60,7 @@ class BookCustomisationPreviewLoaderTest {
         model.setFreeZones(false)
         model.setCrossword(false)
         // Les contours des photos n'ont pas d'aperçu à eux (21/12/2026).
-        model.setPhotoFrames(true)
+        model.setPhotoFrames(false)
 
         assertEquals(opening, model.previewURL, "l’image se rechargerait pour un réglage qu’elle ne montre pas")
     }

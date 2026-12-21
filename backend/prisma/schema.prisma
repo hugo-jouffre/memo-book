@@ -845,11 +845,11 @@ model Memo {
   /// récit ; le rythme vertical, lui, ne change pas.
   rulesEnabled Boolean @default(true)
 
-  /// Le trait dessiné à la main autour de chaque photo. **Éteint par défaut**,
-  /// carnets existants compris : ces petits traits noirs dégradaient le style
-  /// (retour de Gaëlle, 21/12/2026). Il se rallume dans « Extras » ; le
-  /// gabarit le lit dans `photo_frames_enabled` (`services/bookSettings.ts`).
-  photoFramesEnabled Boolean @default(false)
+  /// Le trait dessiné à la main autour de chaque photo. **Allumé par défaut**,
+  /// comme tous les carnets l'avaient jusqu'ici ; il se retire dans « Extras »
+  /// (21/12/2026). Le gabarit le lit dans `photo_frames_enabled`
+  /// (`services/bookSettings.ts`).
+  photoFramesEnabled Boolean @default(true)
 
   /// Une zone blanche à la fin de chaque étape, et trois pages blanches à la
   /// fin du carnet.
