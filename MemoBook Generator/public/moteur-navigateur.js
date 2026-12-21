@@ -78,7 +78,72 @@
    * coupée en route. `surAttente(secondes, raison)` est prévenu avant chaque
    * attente, pour que l'écran le dise.
    */
-  async function demander(anthropic, url, init, surAttente = () => {}) {
+  /**
+   * La réponse d'une requête Anthropic diffusée (`stream: true`), remise dans
+   * la forme d'une réponse simple : `content` (le texte) et `stop_reason`. Une
+   * diffusion qui s'arrête sans dire pourquoi, ou sur un événement `error`,
+   * est une réponse coupée en route : `demander` la réessaie.
+   */
+  async function lireDiffusion(reponse) {
+    const lecteur = reponse.body.getReader();
+    const decodeur = new TextDecoder();
+    const textes = [];
+    let tampon = "";
+    let stopReason = null;
+    let erreur = null;
+    const traiter = (bloc) => {
+      const donnees = bloc
+        .split("\n")
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).trim())
+        .join("");
+      if (!donnees) return;
+      let ev;
+      try {
+        ev = JSON.parse(donnees);
+      } catch {
+        return;
+      }
+      if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") textes.push(ev.delta.text);
+      else if (ev.type === "message_delta" && ev.delta?.stop_reason) stopReason = ev.delta.stop_reason;
+      else if (ev.type === "error") erreur = ev.error?.message || "erreur pendant la réponse du modèle";
+    };
+    for (;;) {
+      const { value, done } = await lecteur.read();
+      if (value) tampon += decodeur.decode(value, { stream: true });
+      tampon = tampon.replace(/\r\n/g, "\n");
+      let fin;
+      while ((fin = tampon.indexOf("\n\n")) >= 0) {
+        traiter(tampon.slice(0, fin));
+        tampon = tampon.slice(fin + 2);
+      }
+      if (done) break;
+    }
+    tampon += decodeur.decode();
+    if (tampon.trim()) traiter(tampon);
+    if (erreur) throw new Error(erreur);
+    if (!stopReason) throw new Error("la réponse du modèle s'est interrompue en route");
+    return { stop_reason: stopReason, content: [{ type: "text", text: textes.join("") }] };
+  }
+
+  /**
+   * Le plafond de sortie d'une rédaction ou d'une analyse chez Anthropic.
+   *
+   * **La réflexion du modèle se compte dedans**, avec le texte produit, et
+   * `claude-opus-5` réfléchit par défaut. À 16 000, elle absorbait le budget :
+   * le jour 8 du carnet de Gaëlle (19 vocaux, 1 750 signes) sortait « coupé
+   * avant la fin » à chaque génération, et l'atelier refusait d'envoyer le
+   * carnet (Paul, 21/12/2026). Le back-end a buté sur le même mur le
+   * 17/11/2026 et est passé à 64 000 (`RECIT_MAX_TOKENS`, `redaction.ts`) :
+   * même valeur ici. Un plafond large ne coûte rien en soi — seuls les jetons
+   * produits sont facturés.
+   *
+   * Il impose la **diffusion** (`stream: true`, `lireDiffusion`) : une réponse
+   * aussi longue ne doit pas dépendre d'un délai de requête.
+   */
+  const MAX_TOKENS_ANTHROPIC = 64000;
+
+  async function demander(anthropic, url, init, surAttente = () => {}, diffusion = false) {
     for (let essai = 0; ; essai += 1) {
       let erreur;
       let annonce = 0;
@@ -92,7 +157,7 @@
         });
         if (reponse.ok) {
           essais = 2;
-          const donnees = await reponse.json();
+          const donnees = diffusion ? await lireDiffusion(reponse) : await reponse.json();
           const coupee = (anthropic ? donnees.stop_reason === "max_tokens" : donnees.choices?.[0]?.finish_reason === "length");
           if (coupee) throw new Error("la réponse du modèle est coupée avant la fin");
           return globalThis.extraireJson(
@@ -301,9 +366,11 @@
           },
           body: JSON.stringify({
             model: modele,
-            // La lecture du vocal compte dans ce plafond : un texte coupé au
-            // milieu d'une phrase est pire qu'une erreur franche.
-            max_tokens: 16000,
+            // La réflexion et la lecture du vocal comptent dans ce plafond : un
+            // texte coupé au milieu d'une phrase est pire qu'une erreur franche
+            // (`MAX_TOKENS_ANTHROPIC`).
+            max_tokens: MAX_TOKENS_ANTHROPIC,
+            stream: true,
             system: [
               { type: "text", text: corps.systeme, cache_control: { type: "ephemeral" } },
             ],
@@ -322,7 +389,7 @@
             response_format: { type: "json_object" },
           }),
         }];
-    return demander(anthropic, url, init, corps.surAttente);
+    return demander(anthropic, url, init, corps.surAttente, anthropic);
   }
 
   /**
@@ -347,7 +414,7 @@
             "anthropic-dangerous-direct-browser-access": "true",
             "content-type": "application/json",
           },
-          body: JSON.stringify({ model: modele, max_tokens: 8000, messages: [{ role: "user", content: contenu }] }),
+          body: JSON.stringify({ model: modele, max_tokens: MAX_TOKENS_ANTHROPIC, stream: true, messages: [{ role: "user", content: contenu }] }),
         }]
       : [`${BASE_OPENAI}/chat/completions`, {
           method: "POST",
@@ -358,7 +425,7 @@
             response_format: { type: "json_object" },
           }),
         }];
-    return demander(anthropic, url, init, corps.surAttente);
+    return demander(anthropic, url, init, corps.surAttente, anthropic);
   }
 
   /** Une illustration de couverture, directement depuis la page (`genererImage`, `partage.js`). */
@@ -374,5 +441,5 @@
     });
   }
 
-  globalThis.MoteurNavigateur = { transcrire, decouper, rediger, analyser, image, PATIENCE };
+  globalThis.MoteurNavigateur = { transcrire, decouper, rediger, analyser, image, PATIENCE, MAX_TOKENS_ANTHROPIC };
 })();

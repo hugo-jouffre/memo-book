@@ -55,6 +55,25 @@ const ecrite = (lieu: string): Reponse => ({
 });
 const refus: Reponse = { status: 429, body: { error: { message: "Number of request tokens has exceeded your per-minute rate limit" } } };
 
+/**
+ * La même réponse, diffusée comme l'API le fait quand la requête demande
+ * `stream: true` : la rédaction et l'analyse de l'atelier le demandent depuis
+ * qu'elles ont 64 000 jetons (`MAX_TOKENS_ANTHROPIC`, `moteur-navigateur.js`).
+ * Une erreur (statut autre que 200) arrive toujours en JSON, avant toute
+ * diffusion.
+ */
+const diffusee = (message: { stop_reason: string; content: { type: string; text: string }[] }): string =>
+  [
+    { type: "message_start", message: { id: "msg_test", type: "message" } },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: message.content.map((b) => b.text).join("") } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: message.stop_reason }, usage: { output_tokens: 1 } },
+    { type: "message_stop" },
+  ]
+    .map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`)
+    .join("");
+
 describe.runIf(disponible)("la rédaction des pages dans l'atelier", () => {
   let browser: Browser;
   beforeAll(async () => {
@@ -78,17 +97,20 @@ describe.runIf(disponible)("la rédaction des pages dans l'atelier", () => {
       const entetes = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
       if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: entetes });
       if (u.host === "api.anthropic.com") {
-        const corps = route.request().postDataJSON() as { system?: unknown; messages: { content: unknown }[] };
+        const corps = route.request().postDataJSON() as { system?: unknown; stream?: boolean; messages: { content: unknown }[] };
         const texte = JSON.stringify(corps.messages);
+        const repondreAvec = (r: Reponse) =>
+          r.status === 200 && corps.stream && typeof r.body !== "string"
+            ? route.fulfill({ status: 200, headers: { ...entetes, ...r.headers }, contentType: "text/event-stream", body: diffusee(r.body as Parameters<typeof diffusee>[0]) })
+            : route.fulfill({ status: r.status, headers: { ...entetes, ...r.headers }, contentType: "application/json", body: typeof r.body === "string" ? r.body : JSON.stringify(r.body) });
         // La page d'une étape cite son texte brut ; l'intro et l'analyse, non.
         const lieu = LIEUX.filter((l) => texte.includes(`BRUT ${l}`)).at(-1);
         if (corps.system && lieu) {
           vu.redactions.push(lieu);
-          const r = repondre(lieu, vu.redactions.filter((x) => x === lieu).length);
-          return route.fulfill({ status: r.status, headers: { ...entetes, ...r.headers }, contentType: "application/json", body: typeof r.body === "string" ? r.body : JSON.stringify(r.body) });
+          return repondreAvec(repondre(lieu, vu.redactions.filter((x) => x === lieu).length));
         }
         vu.analyses += 1;
-        return route.fulfill({ status: 200, headers: entetes, contentType: "application/json", body: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text: '{"photos":[],"paragraphes":["Intro."]}' }] }) });
+        return repondreAvec({ status: 200, body: { stop_reason: "end_turn", content: [{ type: "text", text: '{"photos":[],"paragraphes":["Intro."]}' }] } });
       }
       if (u.pathname.endsWith("/create-pdf")) vu.pdf += 1;
       if (u.host.endsWith("apitemplate.io")) return route.fulfill({ status: 200, headers: entetes, contentType: "application/json", body: JSON.stringify({ status: "success", download_url: "https://atelier.test/logo-memobook.svg" }) });
