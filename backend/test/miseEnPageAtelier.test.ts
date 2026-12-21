@@ -14,6 +14,7 @@ const require = createRequire(import.meta.url);
 type Jour = Record<string, unknown> & { photos: (string | { url: string })[]; body_html: string };
 const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   composerJours: (etapes: unknown[], options?: Record<string, unknown>) => Jour[];
+  encartDejaDit: (texte: string, recit: string) => boolean;
   famillesDeLaPage: (page: string, enFace: string, etape: unknown, bibliotheque: unknown[]) => Map<string, { force: number }>;
   passagesEnMer: (de: unknown, vers: unknown, terres: unknown) => [number, number][] | null;
   cadreDuVoyage: (lieux: unknown[], pays: string, contours: unknown) => [number, number, number, number] | null;
@@ -1311,7 +1312,7 @@ describe("mise en page de l'atelier", () => {
 
     it("en met un toutes les trois pages, pile à sa place quand un fun fact y tient", () => {
       const jours = M.composerJours(
-        etapes([[7, "histoire"], [9, "vecu"], [7, "cuisine"], [7, "record"], [8, "usage-local"]]),
+        etapes([[7, "histoire"], [9, "echelle"], [7, "cuisine"], [7, "record"], [8, "usage-local"]]),
         { funFacts: true },
       );
       // La promesse est une fréquence : le 7 de la page visée passe devant le
@@ -1322,7 +1323,7 @@ describe("mise en page de l'atelier", () => {
     });
 
     it("évite deux encarts du même registre à la suite quand il y a mieux", () => {
-      const jours = M.composerJours(etapes([[8, "histoire"], [7, "vecu"], [7, "cuisine"], [7, "histoire"]]), {
+      const jours = M.composerJours(etapes([[8, "histoire"], [7, "echelle"], [7, "cuisine"], [7, "histoire"]]), {
         funFacts: true,
       });
       // À la page visée, un fun fact du même registre que le précédent ; une
@@ -1339,7 +1340,7 @@ describe("mise en page de l'atelier", () => {
           Array.from({ length: 9 }, (_, k) => photo(`${e}-${k}`)),
           {
             photos: [],
-            funFacts: [9, 7, 5].map((note, k) => ({ texte: `Fait ${e}.${k}.`, registre: ["vecu", "histoire", "cuisine"][k], paragraphe: 0, pertinence: note })),
+            funFacts: [9, 7, 5].map((note, k) => ({ texte: `Fait ${e}.${k}.`, registre: ["record", "histoire", "cuisine"][k], paragraphe: 0, pertinence: note })),
           },
           `Lieu ${e}`,
         ),
@@ -1383,7 +1384,7 @@ describe("mise en page de l'atelier", () => {
         etape(
           [paragrapheDe(`la ville ${e}`, 3), paragrapheDe(`le port ${e}`, 3)].join(" "),
           Array.from({ length: 6 }, (_, k) => photo(`${e}-${k}`)),
-          { photos: [], funFacts: [9, 8, 7].map((note, k) => ({ texte: `Fait ${e}.${k}.`, registre: ["vecu", "histoire", "cuisine"][k], paragraphe: 0, pertinence: note })) },
+          { photos: [], funFacts: [9, 8, 7].map((note, k) => ({ texte: `Fait ${e}.${k}.`, registre: ["record", "histoire", "cuisine"][k], paragraphe: 0, pertinence: note })) },
           `Lieu ${e}`,
         ),
       );
@@ -1672,7 +1673,7 @@ describe("mise en page de l'atelier", () => {
           }),
           etape(paragrapheDe("Naxos", 2), [photo("n1"), photo("n2")], {
             photos: [],
-            funFacts: [{ texte: "Un autre.", registre: "vecu", paragraphe: 0, pertinence: 9 }],
+            funFacts: [{ texte: "Un autre.", registre: "litterature-cinema", paragraphe: 0, pertinence: 9 }],
           }, "Naxos"),
         ],
         { funFacts: true, pagesAvant: 1 },
@@ -1831,6 +1832,52 @@ describe("un encart ne redit pas le récit de sa page", () => {
     const lignes: string[] = [];
     composer("Le matin nous sommes allés voir, dit la légende locale.", (t) => lignes.push(t));
     expect(lignes.join(" ")).toMatch(/1 encart\(s\) écarté\(s\)/);
+  });
+
+  /**
+   * **Ni en d'autres mots** (Gaëlle, 21/12/2026 : « le "Le saviez-vous" de la
+   * page 35 répète un élément déjà dit dans le texte, cela ne doit jamais
+   * arriver »). Les quatre mots consécutifs ne voient pas la paraphrase : sur
+   * son carnet, « Le code vestimentaire était rouge et noir lors du dîner du C
+   * Club show » passait sous un récit qui le disait déjà.
+   */
+  describe("ni en d'autres mots", () => {
+    const SOIREE =
+      "Le soir, dîner au restaurant du bord, puis le C Club show : un spectacle de tubes. " +
+      "Le code vestimentaire de la soirée : rouge et noir, et tout le monde a joué le jeu. " +
+      "Au belvédère de Santa Luzia, la vue est belle sur la ville et sur notre navire, qui nous offre un dernier regard. " +
+      "On salue les macaques de Gibraltar, puis on prend le dessert après la Torre Tavira.";
+    const composerSoiree = (texte: string, registre = "usage-local") =>
+      M.composerJours(
+        [
+          etape(SOIREE, [], {
+            photos: [],
+            funFacts: [{ texte, registre, paragraphe: 0, pertinence: 9 }],
+          }),
+        ],
+        { funFacts: true },
+      );
+
+    it.each([
+      "Le code vestimentaire était rouge et noir lors du dîner du C Club show.",
+      "Le belvédère de Santa Luzia offre une vue imprenable.",
+    ])("écarte « %s »", (texte) => {
+      expect(M.encartDejaDit(texte, SOIREE)).toBe(true);
+      expect(encarts(composerSoiree(texte))).toHaveLength(0);
+    });
+
+    it.each([
+      "Gibraltar abrite la seule population sauvage de macaques en Europe.",
+      "La Torre Tavira est la tour la plus haute de Cadix.",
+    ])("garde « %s » : il parle de ce que le récit nomme, et apprend quelque chose", (texte) => {
+      expect(M.encartDejaDit(texte, SOIREE)).toBe(false);
+      expect(encarts(composerSoiree(texte, "histoire"))).not.toHaveLength(0);
+    });
+
+    it("écarte le registre « vécu » : un épisode du récit résumé, c'est le récit redit", () => {
+      expect(encarts(composerSoiree("Un fait que le récit ne dit nulle part, sur un sujet lointain.", "vecu"))).toHaveLength(0);
+      expect(encarts(composerSoiree("Un fait que le récit ne dit nulle part, sur un sujet lointain.", "histoire"))).not.toHaveLength(0);
+    });
   });
 });
 
