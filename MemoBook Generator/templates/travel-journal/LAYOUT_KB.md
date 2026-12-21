@@ -1041,7 +1041,10 @@ de photos, page de texte » sur trois pages :
    « photos + stickers » (B) ; puis on alterne. Une étape courte sans photo
    n'a que A. **Depuis le 21/12/2026**, une étape courte dont les photos
    tiennent toutes sur sa page tient sur **une page** : la seconde n'était là
-   que pour la rendre paire.
+   que pour la rendre paire. Sous la taille S (moins de 200 signes), sa photo
+   y prend la **grande photo en tête** (`layout_hero_top`), sans post-it : le
+   barème exige que l'image tienne la page (`carriedByImage`), et une photo
+   flottante sous deux lignes la laissait aux trois quarts vide.
 
 **Plafonds.** Une étape tient sur **six pages au plus**, dont **deux pages de
 photos** (une double page) — à moins que le récit seul n'en demande

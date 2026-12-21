@@ -830,12 +830,19 @@
    * entre et que la photo y tient sans dépasser le plafond de rognage ; sinon la
    * photo passe en photo flottante (format 1,02) sous le récit.
    */
-  function layoutDeRecit(photosDeLaPage, texte, sorte, premiere) {
+  function layoutDeRecit(photosDeLaPage, texte, sorte, premiere, court = false) {
     const nbPhotos = photosDeLaPage.length;
     const trio = nbPhotos === 3 ? trioDe(photosDeLaPage, texte, sorte) : null;
     if (trio) return trio;
     const parDefaut = premiere ? "layout_story_opener" : "layout_story_facts";
     if (nbPhotos === 0) return parDefaut;
+    // **Une étape sous la taille S** (`court`, moins de 200 signes en tout) :
+    // la grande photo en tête tient la page, que le barème exige alors
+    // (`carriedByImage`, `payloadValidator.ts`). L'étape tient sur une page
+    // depuis qu'elle n'a plus à être paire (21/12/2026) : sa photo n'est plus
+    // reléguée sur une page à elle, elle est sur celle du récit — où, petite
+    // et flottante, elle laissait les trois quarts de la feuille blancs.
+    if (court && nbPhotos === 1) return "layout_hero_top";
     if (nbPhotos === 1) {
       const [photo] = photosDeLaPage;
       // Une photo en hauteur : le récit la contourne (maquette faite à la main).
@@ -2272,7 +2279,7 @@
 
   function recalculer(plan) {
     if (plan.genre !== "recit" || plan.layout === "layout_chapter_map") return;
-    plan.layout = layoutDeRecit(plan.photos, plan.texte, plan.sorte, plan.ouvreLeCarnet);
+    plan.layout = layoutDeRecit(plan.photos, plan.texte, plan.sorte, plan.ouvreLeCarnet, plan.recitCourt);
   }
 
   /**
@@ -2307,7 +2314,7 @@
       //    tête, récit qui contourne une photo en hauteur, photo flottante.
       let regle = false;
       for (const p of [b, a]) {
-        if (p.photos.length !== 1 || p.layout === "layout_chapter_map") continue;
+        if (p.photos.length !== 1 || p.layout === "layout_chapter_map" || p.recitCourt) continue;
         const avant = p.layout;
         const flottante = p.ouvreLeCarnet ? "layout_story_opener" : "layout_story_facts";
         const autres = [
@@ -2331,7 +2338,7 @@
       //    des maquettes du 15/10/2026 : photo contournée à l'ouverture,
       //    photos en tête sur une page de suite.
       for (const p of [b, a]) {
-        if (p.photos.length !== 2 || p.layout === "layout_chapter_map") continue;
+        if (p.photos.length !== 2 || p.layout === "layout_chapter_map" || p.recitCourt) continue;
         const avant = p.layout;
         const autres = [
           layoutADeuxPhotos(p),
@@ -2351,7 +2358,7 @@
       if (regle) continue;
 
       // 2. Une photo passe d'une page à l'autre, dans la même étape.
-      if (a.etape === b.etape && a.layout !== "layout_chapter_map" && b.layout !== "layout_chapter_map") {
+      if (a.etape === b.etape && a.layout !== "layout_chapter_map" && b.layout !== "layout_chapter_map" && !a.recitCourt && !b.recitCourt) {
         for (const [donne, recoit] of [[a, b], [b, a]]) {
           if (!donne.photos.length || recoit.photos.length >= recoit.capPhotos) continue;
           const scenes = new Set(recoit.photos.map((ph) => normaliser(ph.scene)).filter(Boolean));
@@ -2521,6 +2528,9 @@
     if (plan.genre !== "recit" || !plan.texte.length) return null;
     // Le quiz a pris la zone flottante du bas : un seul bloc par page.
     if (plan.quiz) return null;
+    // Sous la taille S, la photo tient la page en tête (`layoutDeRecit`), et
+    // la grande photo en tête ne prend pas de post-it.
+    if (plan.recitCourt && plan.photos.length === 1) return null;
     const n = signes(plan.texte);
     if (plan.layout === "layout_chapter_map") return plan.photos.length === 2 && n <= 110 ? "page" : null;
     // À deux photos, la seconde tient le bas de la page, la place du post-it.
@@ -3698,7 +3708,7 @@
       for (const { plan, photo } of prises) plan.photos = plan.photos.filter((p) => p !== photo);
       for (const { plan, photo } of remontees) plan.photos = [...plan.photos, photo];
       for (const plan of new Set([...prises, ...remontees].map((x) => x.plan))) {
-        plan.layout = plan.carte ? "layout_chapter_map" : layoutDeRecit(plan.photos, plan.texte, plan.sorte, plan.ouvreLeCarnet);
+        plan.layout = plan.carte ? "layout_chapter_map" : layoutDeRecit(plan.photos, plan.texte, plan.sorte, plan.ouvreLeCarnet, plan.recitCourt);
       }
       const nouvelles = [];
       let debut = 0;
@@ -4542,6 +4552,8 @@
         return plan;
       };
 
+      // Sous la taille S, l'étape doit tenir sa page par l'image (`layoutDeRecit`).
+      const recitCourt = pagesEtape.reduce((n, t) => n + signes(t), 0) < MIN_SIGNES_PAGE;
       pagesEtape.forEach((texte, p) => {
         const plan = {
           genre: "recit",
@@ -4556,12 +4568,13 @@
           bandeau: p === 0 ? etape : null,
           carte: p === 0 && chapitre ? carte : "",
           ...(structure.serre ? { taille: "serre" } : {}),
+          ...(recitCourt ? { recitCourt: true } : {}),
         };
         plan.layout = plan.carte
           ? "layout_chapter_map"
           : ratio === 0
             ? "layout_story_full"
-            : layoutDeRecit(plan.photos, texte, plan.sorte, plan.ouvreLeCarnet);
+            : layoutDeRecit(plan.photos, texte, plan.sorte, plan.ouvreLeCarnet, recitCourt);
         plans.push(plan);
       });
       // Les pages de photos seules, toujours après le récit. Sans récit, la

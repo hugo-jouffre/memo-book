@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { validatePayload } from "../src/services/payloadValidator.js";
 import { croisiere, etapeA, trajet as trajetDe, villes } from "./croisiereDeGaelle.js";
 
 /**
@@ -302,6 +303,23 @@ describe("mise en page de l'atelier", () => {
       expect(recitPages).toHaveLength(3);
       expect(Math.min(...signes)).toBeGreaterThan(400);
       expect(normal(texteDes(jours))).toBe(normal(recit.replace(/\n\n/g, " ")));
+    });
+
+    it("tient par la grande photo en tête la page d'une étape sous la taille S, que le barème accepte", () => {
+      // Le parcours complet de la CI : un vocal de 106 signes et une photo
+      // sans dimensions. L'étape tient sur une page depuis le 21/12/2026 ; sa
+      // photo, petite et flottante sous deux lignes, laissait la page aux
+      // trois quarts vide, et le barème refusait le carnet.
+      const recit = "On est arrivés à Bogotá ce matin, la ville est perchée dans les nuages et on manque d'air à chaque marche.";
+      for (const ratio of [25, 50, 75]) {
+        const jours = M.composerJours(
+          [etape(recit, [{ id: "candelaria", src: "https://exemple.test/candelaria.jpg", groupe: false } as unknown as ReturnType<typeof photo>])],
+          { ratio, funFacts: true },
+        );
+        expect(jours, `ratio ${ratio}`).toHaveLength(1);
+        expect(jours[0]!["layout_hero_top"], `ratio ${ratio}`).toBe(true);
+        expect(validatePayload({ book_title: "Carnet", days: jours }).errors, `ratio ${ratio}`).toEqual([]);
+      }
     });
 
     it("répartit le récit d'une étape courte sans photo sur deux pages", () => {
