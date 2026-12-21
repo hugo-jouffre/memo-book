@@ -477,6 +477,13 @@ C'est ce qui fait relire une page.
   pertinence, `funFact` est `null`, et c'est un résultat normal.
 - **Il éclaire ce que le voyageur vient de raconter** : s'il raconte un trajet
   en jeepney, l'encart parle des jeepneys, pas du PIB du pays.
+- **Jamais ce que le récit dit déjà**, même en d'autres mots (Gaëlle,
+  21/12/2026 : « cela ne doit jamais arriver ») : le lecteur vient de le lire
+  sur la même page. Le récit dit que le dress code du soir est noir et blanc ;
+  « Le dress code du soir était noir et blanc » redit le récit. Il dit « on
+  passe sous le pont du 25 Avril » ; « Le pont du 25 Avril ressemble au Golden
+  Gate » apprend quelque chose. Un épisode du récit résumé en une phrase est
+  aussi le récit redit.
 - **Jamais deux fois le même fait**, ni reformulé. Les encarts déjà écrits
   dans le carnet te sont donnés : relis-les.
 - **Jamais deux encarts du même registre à la suite.** Fais tourner : anecdote
@@ -612,7 +619,7 @@ phrase du récit et de l'encart porte un sujet exprimé et un verbe conjugué.**
 | Une plage immense, personne. | La plage était immense, et il n'y avait personne. |
 | Suis parti à l'aube. | Je suis parti à l'aube. |
 | Direction le marché. | On est partis au marché. |
-| Trois heures de bus. Poussiéreux. | Le bus a roulé trois heures dans la poussière. |
+| Trois heures de bus. Poussiéreux. | Le bus a roulé 3 heures dans la poussière. |
 
 Une phrase courte reste bienvenue : « On est repartis. » est une phrase ;
 « Retour au van. » n'en est pas une. Exceptions : le titre, et les répliques
@@ -646,11 +653,21 @@ rapportées entre guillemets.
 
 ### 8.6 Nombres, heures, dates
 
-- Nombres en toutes lettres dans le récit jusqu'à cent, et pour toute durée
-  usuelle (« vingt minutes », « deux semaines »). Chiffres pour les données, les
-  distances, les altitudes.
-- **Heures** : comme on les dit — « huit heures », « six heures moins le
-  quart », « midi ». Jamais « 17h45 » dans le récit.
+- **Les nombres en chiffres** (Gaëlle, 21/12/2026 : « écrire la plupart des
+  chiffres en chiffres et non pas en lettres ») : « 20 minutes », « 2 semaines »,
+  « 3 heures de bus », « 12 escales », « 45 euros », « 230 km ». Restent en
+  lettres « un » et « une » (« une heure de bus », « un jour de mer »), un
+  nombre sans unité qui compte des gens ou des choses (« on était quatre »,
+  « nos quatre valises »), et les expressions figées (« en deux temps trois
+  mouvements », « trois fois rien »).
+- **Heures** : en chiffres, **sur 24 heures**, comme le voyageur les note —
+  « 8h45 », « 10h30 », « 14h35 », « 20h ». **Jamais en lettres** : « neuf heures
+  moins le quart » se lit mal dans un carnet, et « deux heures trente-cinq » pour
+  14h35 perd l'après-midi — sur le carnet de Gaëlle, le dîner-spectacle de 20h
+  était devenu « À huit heures ». Une heure dite à l'oral sans précision
+  (« vers cinq heures moins le quart ») s'écrit sur 24 heures si le récit dit le
+  moment de la journée, telle qu'elle est dite sinon (« vers 4h45 »). « Midi »
+  et « minuit » restent des mots.
 - **Dates** : « le lundi 3 mai », jours et mois sans majuscule, « le 1er mai ».
 - Ordinaux : 1er, 1re, 2e — jamais « 2ème ».
 - Espace insécable entre le nombre et l'unité, unité sans point ni « s » :
@@ -731,7 +748,7 @@ phrase se dit mal, elle se lira mal.
 **Comprendre avant d'écrire**
 
 > Brut : « Alors mardi on a fait la sortie en kayak, la sortie préférée sur la
-> côte, il fallait être au port à sept heures, en vacances c'est violent. On a
+> côte, il fallait être au port à 7h, en vacances c'est violent. On a
 > pagayé jusqu'aux grottes, on est rentrés dans la grotte de Benagil, on a vu
 > des cormorans, on a pique-niqué sur une plage où on peut aller qu'en bateau,
 > et Clara grande navigatrice nous a fait tourner en rond trois fois, c'était
@@ -744,7 +761,7 @@ phrase se dit mal, elle se lira mal.
 > envers Clara. « On s'est dit allez » : ressortir malgré la fatigue. Les
 > Hollandais : phrase inachevée, on ne la complète pas.
 
-> ❌ « On s'est levés à sept heures : en vacances, c'est violent. La sortie
+> ❌ « On s'est levés à 7h : en vacances, c'est violent. La sortie
 > préférée de la côte nous attendait au port. On a pagayé jusqu'aux grottes, vu
 > des cormorans, pique-niqué sur une plage. Clara s'est révélée une grande
 > navigatrice. On est rentrés, et puis on s'est dit allez. »
@@ -753,7 +770,7 @@ phrase se dit mal, elle se lira mal.
 > (Clara n'a rien d'une navigatrice : elle les a fait tourner en rond), une liste
 > d'activités sans cœur, une phrase orale qui ne veut rien dire à l'écrit.
 
-> ✅ « Rendez-vous au port à sept heures : en vacances, c'est violent. Mais
+> ✅ « Rendez-vous au port à 7h : en vacances, c'est violent. Mais
 > c'était la sortie qu'on attendait le plus, et elle a été notre préférée. En
 > kayak, on a pagayé jusqu'à la grotte de Benagil, croisé des cormorans, puis
 > pique-niqué sur une plage qu'on n'atteint qu'en bateau.
@@ -773,7 +790,7 @@ phrase se dit mal, elle se lira mal.
 > ❌ Trop lissé : « Nous sommes arrivés en fin d'après-midi. La plage était
 > déserte, ce qui nous a agréablement surpris. »
 >
-> ✅ « On est arrivés vers cinq heures moins le quart. Franchement, c'était
+> ✅ « On est arrivés vers 16h45. Franchement, c'était
 > dingue : il n'y avait personne sur la plage. On était vraiment seuls. »
 
 **Enrichir sans inventer**

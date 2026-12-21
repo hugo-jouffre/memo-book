@@ -1606,7 +1606,9 @@ function etapesPourMiseEnPage(photoDe) {
     numero: String(index + 1).padStart(2, "0"),
     lieuComplet: lieuComplet(etape.lieu, etat.carnet.destination),
     dateLongue: dateLongue(etape.dateDebut),
-    recit: recitDe(etape),
+    // Les heures et les quantités en chiffres, sur 24 heures d'après les notes
+    // du voyageur (Gaëlle, 21/12/2026) — y compris dans les pages déjà écrites.
+    recit: MiseEnPage.chiffresEnChiffres(recitDe(etape), brutDe(etape)),
     photos: etape.photos
       .filter((p) => p.data)
       .map((p) => ({
@@ -1769,7 +1771,7 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
   // Le colophon, puis l'introduction (`redigerIntro`) — et ses deux photos,
   // jamais celle de la couverture. Ratio à 0 % : pas de photo là non plus.
   const paragraphesIntro = introDuCarnet();
-  const intro = paragraphesIntro ? MiseEnPage.paragraphesEnHtml(paragraphesIntro) : "";
+  const intro = paragraphesIntro ? MiseEnPage.paragraphesEnHtml(paragraphesIntro.map(MiseEnPage.chiffresEnChiffres)) : "";
   const photosIntro =
     intro && reglages.photoTextRatio > 0
       ? MiseEnPage.choisirPhotosIntro(photosPourCouverture(), { exclure: [couverture?.id] })

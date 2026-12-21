@@ -443,7 +443,16 @@ mettre, déjà écrit dans le bandeau.
    la fiche du carnet est cochée (par défaut, comme dans l'app). La même
    analyse propose un encart par étape, noté sur 10. Seuls les mieux notés
    s'impriment, un toutes les trois pages au plus, sur une page où ils ne
-   coûtent aucune ligne de récit.
+   coûtent aucune ligne de récit. **Un fun fact ne redit jamais le récit** (Gaëlle,
+   21/12/2026) : ni phrase reprise (plus de quatre mots d'affilée), ni
+   paraphrase (60 % de ses mots, noms propres à part, déjà dans le récit de
+   l'étape), ni épisode du récit résumé (registre « vécu »).
+11. **Les heures et les quantités en chiffres** (Gaëlle, 21/12/2026) : « 8h45 »,
+   « 14h35 », « 3 jours », « 20 minutes ». La règle d'écriture le demande
+   (`agents/agent-transcription.md` § 8.6) ; les pages déjà écrites passent par
+   `chiffresEnChiffres` avant la mise en page, qui reprend l'heure sur
+   24 heures dans les notes du voyageur — la page écrite disait « À deux heures
+   trente-cinq » pour 14h35.
 
 La case **« Version imprimeur »**, dans les réglages, produit l'intérieur du
 livre relié : sans couverture ni quatrième (imprimées sur la couverture
