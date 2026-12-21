@@ -765,7 +765,9 @@ li { margin: 0; }
   gap: 6pt;
   width: 148pt;
   padding: 10pt;
-  background-color: var(--mb-card-bg);
+  /* Opaque : devant une photo, les 4 % de transparence de `--mb-card-bg` la
+     laissaient deviner sous le texte (20/12/2026). */
+  background-color: #ffffff;
   /* Un post-it « Infos », partout (Hugo, 12/10/2026) : du papier, un morceau
      de scotch, plus de pince ni de bord pointillé. */
   border: none;
@@ -945,13 +947,13 @@ li { margin: 0; }
 .mb-gallery > .mb-path { z-index: 0; }
 .mb-gallery > .mb-photo { z-index: 1; }
 /* Le tracé derrière la photo et le post-it de la zone flottante, et derrière
-   les deux photos en tête (Hugo, 09/12/2026 : le fil rouvert). Ils gardent
-   entre eux l'ordre du document : la photo passe sur la carte. */
+   les deux photos en tête (Hugo, 09/12/2026 : le fil rouvert). Le post-it,
+   lui, est devant la photo (Paul, 20/12/2026, voir `.mb-card--contre`). */
 .mb-day__floats > .mb-path,
 .mb-tete > .mb-path { z-index: 0; }
-.mb-day__floats > .mb-card,
 .mb-day__floats > .mb-photo,
 .mb-tete > .mb-photo { z-index: 1; }
+.mb-day__floats > .mb-card { z-index: 2; }
 .mb-tete { position: relative; }
 /* Où passe la ligne dans chaque zone (09/12/2026). Dans le carnet de référence
    le fil croise ses blocs à 71 % de leur hauteur ; il s'y voit parce qu'une
@@ -1976,27 +1978,26 @@ li { margin: 0; }
    largeur de la page. Les nôtres en faisaient 35 %, à 26 pt de la photo —
    deux blocs posés côte à côte, pas un groupe.
 
-   La carte s'élargit donc jusque sous la photo, qu'elle dépasse de 8 pt : la
-   photo, posée après elle, passe par-dessus. Rien de la photo n'est caché —
-   on ne sait pas où sont les visages —, et la carte ne perd que du papier :
-   sa marge de ce côté passe à 20 pt, parce que les deux penchent en sens
-   opposés et que le coin de la carte entre de 5 à 9 pt de plus sous la photo
-   (mesuré : à 10 pt, le bout du bandeau du titre passait dessous ; à 18 pt
-   encore, sous la plus grande photo et le plus long fun fact —
-   `carteContreLaPhoto.test.ts` le tient). Sa largeur suit celle de la photo
-   (`--mb-band`). */
+   La carte s'élargit donc jusque sur la photo, dont elle mord le bord de
+   8 pt. **Elle est devant, toujours** (Paul, 20/12/2026 : « l'étiquette fun
+   fact doit toujours être au-dessus de la photo et non en dessous ») : comme
+   un post-it qu'on colle, avec son scotch. Glissée dessous, comme du 09/12 au
+   20/12/2026, elle avait l'air recouverte par erreur. On ne sait toujours pas
+   où sont les visages : elle ne cache donc que le bord de la photo, 7 % au
+   plus, et jamais son étiquette (`carteContreLaPhoto.test.ts`). Sa largeur
+   suit celle de la photo (`--mb-band`). */
 .mb-day__floats .mb-card--contre {
   width: calc(100% - var(--mb-flottante, 165pt) * var(--mb-band, 1) + 4pt);
   min-width: 140pt;
   max-width: 236pt;
-  padding-right: 20pt;
+  padding-right: 12pt;
 }
 /* Élargie, la carte garde le même texte sur moins de lignes et s'aplatit : son
    corps passe de 10,5 à 11,5 pt. Celles de la référence, à largeur égale, sont
    moitié plus hautes que les nôtres, pour un texte aussi court. À côté d'une
    photo agrandie (`--mb-band` 1,2 et plus), la carte est revenue à sa largeur
    d'avant, et son corps aussi : mesuré, un long fun fact y montait à 162 pt
-   et son coin passait sous la photo. */
+   et son coin entrait trop dans la photo. */
 .mb-card--contre .mb-card__body { font-size: max(10.5pt, min(11.5pt, calc(10.5pt + (1.2 - var(--mb-band, 1)) * 5pt))); }
 .mb-card--bas .mb-card__body,
 .mb-card--milieu .mb-card__body { font-size: 11.5pt; }
@@ -2315,23 +2316,25 @@ li { margin: 0; }
 .mb-photowall--2 .mb-photo--libre-a { top: 7%; left: 7%; width: 60%; height: 44%; transform: rotate(-4deg); }
 .mb-photowall--2 .mb-photo--libre-b { bottom: 9%; right: 7%; width: 60%; height: 44%; transform: rotate(3.5deg); }
 /* **Une photo et le fun fact** : la photo prend la page, et le post-it se
-   glisse sous son bord, au milieu — sous le bas de la photo quand il est
-   en case 1, sous son haut en case 0. Avant, chacun avait la moitié de la
+   colle sur son bord, au milieu — sur le bas de la photo quand il est en
+   case 1, sur son haut en case 0. Avant, chacun avait la moitié de la
    page : la photo 60 % × 44 %, le post-it de 150 pt seul au milieu de
    l'autre moitié, et un blanc de 22 % sous lui.
 
-   **La photo reste dessus** : le fun fact ne se pose jamais par-dessus une
-   photo (Hugo, 14/10/2026), et la carte glisse sous la photo comme sur les
-   pages de récit (09/12/2026). Il s'y engage de 4 pt, au milieu du bord, là
-   où l'inclinaison de la photo ne bouge pas son bord ; aux extrémités du
-   post-it, à 5° d'inclinaison, le bord monte ou descend de 8 pt au plus :
-   jamais jusqu'au titre, sous 10 pt de marge. */
+   **Le post-it est devant** (Paul, 20/12/2026 ; dessous, du 10/12 au
+   20/12/2026, la photo lui mangeait son scotch). Il mord la photo de 14 pt,
+   de quoi se lire comme un papier collé dessus, et n'en cache que le milieu
+   du bord : 3 % de la photo, la médiane du carnet de référence. En haut, où
+   la photo porte son étiquette de titre, 8 pt seulement, et l'étiquette
+   descend pour rester entière. */
 .mb-photowall--encart-1 .mb-photo--libre-a { top: 6%; left: 6%; width: 82%; height: 62%; }
-.mb-photowall--encart-1 .mb-photo--libre-b { top: calc(68% - 4pt); left: 22%; right: auto; bottom: auto; width: 50%; height: 24%; transform: none; align-items: flex-start; z-index: 0; }
-.mb-photowall--encart-0 .mb-photo--libre-a { top: 4%; left: 28%; width: 50%; height: calc(26% + 4pt); transform: none; align-items: flex-end; z-index: 0; }
+.mb-photowall--encart-1 .mb-photo--libre-b { top: calc(68% - 14pt); left: 22%; right: auto; bottom: auto; width: 50%; height: 24%; transform: none; align-items: flex-start; z-index: 2; }
+.mb-photowall--encart-0 .mb-photo--libre-a { top: 4%; left: 28%; width: 50%; height: calc(26% + 8pt); transform: none; align-items: flex-end; z-index: 2; }
+.mb-photowall--encart-0 .mb-photo__label { top: 28pt; }
 .mb-photowall--encart-0 .mb-photo--libre-b { top: 30%; bottom: auto; right: 6%; width: 82%; height: 62%; }
 .mb-photowall--encart-1 .mb-card--case,
-.mb-photowall--encart-0 .mb-card--case { width: 100%; max-width: 100%; transform: none; }
+.mb-photowall--encart-0 .mb-card--case { width: 100%; max-width: 100%; transform: rotate(1.5deg); }
+.mb-photowall--encart-0 .mb-card--case { transform: rotate(-1.5deg); }
 
 /* Photo héro en haut de page. Hauteur réglée par le ratio texte / photo
    (`--mb-band`) : 268 pt de conception, de 200 à 330 selon le ratio demandé.
@@ -2707,6 +2710,7 @@ li { margin: 0; }
    post-it « Infos » s'y pose à sa taille, centré. Pas de contour dessiné ni
    d'image : ce n'est pas une photo, et aucune photo n'est dessous. */
 .mb-photo--fun-fact {
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2755,12 +2759,12 @@ li { margin: 0; }
   padding: 16pt 6pt 2pt;
 }
 .mb-bas > .mb-path { z-index: 0; }
-.mb-bas > .mb-photo,
-.mb-bas > .mb-card { z-index: 1; }
-/* La carte du bas passe sous la photo posée à sa droite, de 8 pt (09/12/2026,
-   voir `.mb-card--contre`) : 219 pt, la moitié de la page, comme les cartes
-   de bas de page de la référence (56 %). La photo, qui la suit, est dessus. */
-.mb-card--bas { width: 219pt; margin: 0 -47pt 8pt 4pt; padding-right: 16pt; transform: rotate(5deg); }
+.mb-bas > .mb-photo { z-index: 1; }
+.mb-bas > .mb-card { z-index: 2; }
+/* La carte du bas mord de 8 pt la photo posée à sa droite, et passe devant
+   (20/12/2026, voir `.mb-card--contre`) : 219 pt, la moitié de la page, comme
+   les cartes de bas de page de la référence (56 %). */
+.mb-card--bas { width: 219pt; margin: 0 -47pt 8pt 4pt; padding-right: 12pt; transform: rotate(5deg); }
 .mb-photo--bas { width: 122pt; height: 178pt; margin-left: auto; transform: rotate(-4deg); }
 .mb-bas--encart-seul { justify-content: flex-end; min-height: 150pt; }
 .mb-bas--encart-seul .mb-card--bas { width: 168pt; margin: 0 6pt 12pt 0; padding-right: 10pt; transform: rotate(-6deg); }
@@ -2792,16 +2796,16 @@ li { margin: 0; }
   padding: 0 4pt;
 }
 .mb-milieu > .mb-path { z-index: 0; }
-.mb-milieu > .mb-card { z-index: 1; }
-/* La photo par-dessus la carte, qui glisse de 8 pt sous elle (09/12/2026, voir
-   `.mb-card--contre`) et remonte d'un cran : dans la référence, la carte est
+.mb-milieu > .mb-card { z-index: 3; }
+/* La carte devant la photo, dont elle mord le bord de 8 pt (20/12/2026, voir
+   `.mb-card--contre`), remontée d'un cran : dans la référence, la carte est
    plus haut ou plus bas que la photo, presque jamais à sa hauteur (2 sur 22).
    Elle penche à gauche, à contre-pente de la photo, comme 11 des 15 cartes
    qui touchent une photo. */
 .mb-milieu > .mb-photo { z-index: 2; }
 .mb-photo--milieu { flex: 0 0 auto; width: 134pt; height: 180pt; transform: rotate(5deg); }
 .mb-photo--milieu.mb-photo--sur-mesure { margin: 12pt 0; }
-.mb-card--milieu { flex: 1 1 auto; align-self: flex-start; width: auto; max-width: 215pt; margin: 14pt 0 0 -34pt; padding-left: 22pt; transform: rotate(-3deg); }
+.mb-card--milieu { flex: 1 1 auto; align-self: flex-start; width: auto; max-width: 215pt; margin: 14pt 0 0 -34pt; padding-left: 14pt; transform: rotate(-3deg); }
 
 /* --- La dernière page : « Le voyage continue en dehors du livre » ----------
    Maquette du 15/10/2026. Tout est posé sur la page finie (`inset` du fond

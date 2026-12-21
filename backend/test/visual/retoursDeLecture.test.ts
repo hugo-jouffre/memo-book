@@ -13,7 +13,9 @@ import { installOfflineRouting, renderTemplateToHtml, settle } from "../../src/s
  * 3. une photo de groupe réduite à un timbre-poste dans une rangée de photos
  *    (jours 2 et 3) ;
  * 4. un tiers de page blanc sous un récit qui contourne une seule photo
- *    (jour 6) : « dans ce cas de figure je veux toujours deux photos ».
+ *    (jour 6) : « dans ce cas de figure je veux toujours deux photos » ;
+ * 5. un post-it recouvert par la photo, son scotch caché (jour 6) : il doit
+ *    « toujours être au-dessus de la photo et non en dessous ».
  */
 const require = createRequire(import.meta.url);
 const M = require("../../../MemoBook Generator/public/mise-en-page.js") as {
@@ -178,6 +180,60 @@ describe.runIf(disponible)("les défauts relevés à la lecture", () => {
       // 28 % sur la page de Gibraltar ; le plus grand blanc de Maÿlis en fait 12.
       expect(m.blanc, nom).toBeLessThan(0.15);
       expect(m.touche, nom).toBe(false);
+    }
+  });
+
+  it("5. le post-it est toujours devant la photo qu'il touche, et aucun scotch de photo ne sort de dessous", async () => {
+    const phrase = "On s'arrête à Europa Point, juste à temps pour voir le lever du soleil. ";
+    // Assez d'étapes pour que le composeur passe par tous ses gabarits à post-it.
+    const longueurs = [[4, 5, 3], [3], [5, 4, 4], [2, 2], [6, 4, 2], [3, 3, 8], [4], [7, 2], [3, 5], [2, 6, 3], [5], [4, 4]];
+    const etapes = longueurs.map((L, e) => {
+      const photos = Array.from({ length: 1 + (e % 5) }, (_, i) => {
+        const format = [0.75, 4 / 3, 0.75, 0.75, 1][(i + e) % 5]!;
+        return { id: `p${e}-${i}`, src: image(Math.round(400 * format), 400), format, groupe: false };
+      });
+      return {
+        titre: "Lever de soleil",
+        lieu: `Port ${e}`,
+        destination: "Méditerranée",
+        numero: String(e + 1),
+        lieuComplet: `Port ${e}`,
+        dateLongue: "18 novembre 2026",
+        recit: L.map((n) => phrase.repeat(n).trim()).join("\n\n"),
+        photos,
+        analyse: {
+          photos: photos.map((p, i) => ({ id: p.id, paragraphe: i % L.length, personnes: 0, legende: "Casemates Square" })),
+          funFacts: L.map((_, i) => ({ texte: `Le port ${e}-${i} abrite la seule population sauvage de macaques en Europe.`, registre: "nature", paragraphe: i, pertinence: 9 })),
+        },
+      };
+    });
+    const days = M.composerJours(etapes, { pagesAvant: 1, funFacts: true });
+    await rendre(days);
+    const vus = await page.evaluate<{ i: number; devant: boolean[]; scotch: boolean; coins: number }[]>(`[...document.querySelectorAll(".page--day")].flatMap((pg, i) => {
+      const carte = pg.querySelector(".mb-card"); if (!carte) return [];
+      pg.scrollIntoView({ block: "start" });
+      const c = carte.getBoundingClientRect(), devant = [];
+      const photos = [...pg.querySelectorAll(".mb-photo:not(.mb-photo--fun-fact)")];
+      // Une grille de points sur le post-it : là où une photo est aussi, qui se voit ?
+      for (let x = c.left + 2; x < c.right; x += 4) for (let y = c.top + 2; y < c.bottom; y += 4) {
+        const pile = document.elementsFromPoint(x, y), a = pile.findIndex((e) => e === carte), b = pile.findIndex((e) => e.matches(".mb-photo:not(.mb-photo--fun-fact) img"));
+        if (a >= 0 && b >= 0) devant.push(a < b);
+      }
+      const attache = carte.querySelector(".mb-card__tape, .mb-card__clip").getBoundingClientRect();
+      const coins = photos.flatMap((p) => [...p.querySelectorAll(":scope > .mb-photo__tape")]).filter((t) => {
+        const r = t.getBoundingClientRect(), m = [r.left + r.width / 2, r.top + r.height / 2];
+        return r.width && document.elementsFromPoint(m[0], m[1]).includes(carte);
+      }).length;
+      return [{ i, devant, scotch: Boolean(document.elementFromPoint(attache.left + attache.width / 2, attache.top + attache.height / 2)?.closest(".mb-card")), coins }];
+    })`);
+    const touchent = vus.filter((v) => v.devant.length);
+    const gabarits = new Set(touchent.map((v) => Object.keys(days[v.i]!).find((k) => k.startsWith("layout_") && days[v.i]![k])));
+    expect(gabarits.size).toBeGreaterThanOrEqual(3);
+    for (const v of vus) {
+      const nom = `page ${v.i + 1}, ${Object.keys(days[v.i]!).find((k) => k.startsWith("layout_") && days[v.i]![k])}`;
+      expect(v.devant.every(Boolean), nom).toBe(true);
+      expect(v.scotch, nom).toBe(true);
+      expect(v.coins, nom).toBe(0);
     }
   });
 });

@@ -1197,13 +1197,13 @@ hauteur étaient de celles-là. Mesuré à la place réelle des images et du pos
 |---|---|---|---|
 | une photo en hauteur | 72 % × 60 % | **84 % × 74 %** | 47,8 % → 68,8 % |
 | une photo en largeur (`album_paysage`) | 82 % × 42 % | **94 % × 58 %** | 38,2 % → 60,3 % |
-| une photo et le fun fact | 60 % × 44 % chacun, 8 % de blanc entre eux | photo **82 % × 62 %**, le post-it glissé sous son bord | 35,5 % → 62,8 % |
+| une photo et le fun fact | 60 % × 44 % chacun, 8 % de blanc entre eux | photo **82 % × 62 %**, le post-it collé sur son bord | 35,5 % → 62,8 % |
 
-Le post-it d'une page d'album à une photo se glisse **sous** le bord de la
-photo — en bas quand il est en case 1, en haut en case 0 —, au milieu du bord,
-de 4 pt : la photo reste dessus, comme partout (« jamais par-dessus une
-photo »), et rien de ce qui se lit ne passe dessous, même à 5°
-d'inclinaison. Tenu par `test/visual/planchesPleines.test.ts`.
+Le post-it d'une page d'album à une photo se colle **sur** le bord de la photo —
+en bas quand il est en case 1, en haut en case 0 —, au milieu du bord, où il
+mord de 14 pt (8 pt en haut, où l'étiquette de titre de la photo descend pour
+lui laisser la place). Il est devant, comme partout (§ « La carte contre la
+photo »). Tenu par `test/visual/planchesPleines.test.ts`.
 
 **Ce qu'il faut éviter, par ordre de coût** : un nombre de pages impair ; une
 page de plus que nécessaire ; une page de récit sans photo quand l'étape en a ;
@@ -1311,8 +1311,8 @@ font 40 à 59 % de la largeur de la page (médiane 49 %). Les nôtres en faisaie
 35 %, à 26 pt de la photo : sur 150 pages rendues, **aucune carte sur 23 ne
 touchait une photo**. Deux blocs côte à côte, pas un groupe.
 
-Là où la carte et la photo sont voisines, la carte s'élargit donc **jusque sous
-la photo**, qu'elle dépasse de 8 pt :
+Là où la carte et la photo sont voisines, la carte s'élargit donc **jusque sur
+la photo**, dont elle mord le bord de 8 pt :
 
 | Gabarit | Carte | Avant | Après |
 |---|---|---|---|
@@ -1320,17 +1320,29 @@ la photo**, qu'elle dépasse de 8 pt :
 | Ouverture à deux photos (`layout_recit_deux_photos`) | `.mb-card--bas` | 168 pt (40 %), à 43 pt | 219 pt (52 %) |
 | Récit coupé par une bande (`layout_recit_encart_milieu`) | `.mb-card--milieu` | 182 pt (43 %), à 26 pt | 215 pt (51 %), remontée d'un cran, penchée à gauche (−3°) à contre-pente de la photo |
 
-- **La photo passe dessus**, jamais la carte : on ne sait pas où sont les
-  visages. Rien de la photo n'est caché, et la carte n'y perd que du papier.
-- ⚠ **Sa marge du côté de la photo est de 20 pt** (22 pt au milieu), pas de
-  10 : les deux penchent en sens opposés, et le coin de la carte entre de 5 à
-  9 pt de plus sous la photo. À 10 pt le bandeau du titre passait dessous ; à
-  18 pt encore, avec la plus grande photo et le plus long fun fact.
+- **La carte est devant, toujours** (Paul, 20/12/2026, devant la page de
+  Casemates Square : « l'étiquette fun fact doit toujours être au-dessus de la
+  photo et non en dessous »). C'est un papier collé, son scotch le montre.
+  ⚠ Cela **remplace** la règle du 14/10/2026 (« jamais par-dessus une photo »),
+  reprise le 09/12 et le 10/12, qui glissait la carte dessous : la photo lui
+  mangeait son scotch, et la carte avait l'air recouverte par erreur.
+- La raison de l'ancienne règle tient toujours : **on ne sait pas où sont les
+  visages**. La carte ne cache donc que le bord de la photo — 7 % au plus, 2,6 %
+  en médiane et 3,6 % au pire sur le carnet de Gaëlle ; la référence en cache
+  3 % en médiane —, et jamais son étiquette de titre.
+- Le scotch de la photo quitte le coin que la carte recouvre
+  (`COIN_SOUS_LE_POSTIT`) : il en sortait à moitié.
+- Sa marge du côté de la photo revient à 12 pt (14 pt au milieu) : les 20 pt
+  d'avant ne servaient qu'à garder le texte hors de la photo.
+- ⚠ **Reste à revoir** : la carte de la planche d'ouverture
+  (`.mb-card--planche`, étapes à 100 % de photos) était déjà devant, mais posée
+  sans regarder les photos : elle en cache jusqu'à 37 % quand celle du coin est
+  petite (mesuré le 20/12/2026 sur des pages au hasard).
 - Son texte passe de 10,5 à 11,5 pt : élargie, elle s'aplatissait.
 - `backend/test/visual/carteContreLaPhoto.test.ts` le mesure dans le
   navigateur du rendu, aux angles extrêmes de la photo et à 140 signes : la
-  carte mord 1 à 7 % de la photo, la photo est dessus, ni le titre ni le texte
-  de la carte ne passent dessous.
+  carte mord 1 à 7 % de la photo, elle est devant, l'étiquette de la photo reste
+  entière. `retoursDeLecture.test.ts` le tient sur des pages composées.
 
 Restent à l'écart : le post-it du récit contourné (la photo flotte dans le
 texte, sa hauteur change d'une page à l'autre), la carte sous deux photos en
@@ -1424,9 +1436,9 @@ décide ensuite :
   réduisait ses voisines à 4 à 7 % de la page (§ « Aucune photo en
   timbre-poste »). Le post-it « Infos » y occupe l'emplacement qu'aucune photo
   ne tient (`case_fun_fact`, son rang dans les emplacements). Sur la page d'album à une photo, la photo
-  prend la page et le post-it se glisse sous son bord (`album_encart`, voir
-  § « La page "photos + stickers" »). **Jamais par-dessus une photo** : un
-  emplacement déjà pris ne l'accueille pas. L'emplacement est celui qui rogne
+  prend la page et le post-it se colle sur son bord (`album_encart`, voir
+  § « La page "photos + stickers" »). Un emplacement déjà pris ne l'accueille
+  pas : il mord un bord, il ne couvre jamais une photo. L'emplacement est celui qui rogne
   le moins les photos ; si l'une d'elles y perdait plus d'un tiers, la page
   n'accueille pas le fun fact. À coût égal, le dernier emplacement. Ni la
   planche pleine (cinq photos, colonnes), ni le trio, ni la pleine page ;

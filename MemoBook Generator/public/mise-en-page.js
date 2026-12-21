@@ -862,6 +862,18 @@
    */
   const COIN_IMPOSE = { layout_recit_photo: "bottom-right", layout_recit_deux_photos: "top-left" };
 
+  /**
+   * Le coin que le post-it recouvre, quand il mord le bord de la photo : il est
+   * devant (Paul, 20/12/2026), et un scotch à cet endroit sortirait à moitié
+   * de dessous. La photo prend celui d'en face.
+   */
+  const COIN_SOUS_LE_POSTIT = {
+    layout_story_facts: { "bottom-left": "bottom-right" },
+    layout_story_opener: { "bottom-left": "bottom-right" },
+    layout_recit_deux_photos: { "bottom-left": "bottom-right" },
+    layout_recit_encart_milieu: { "top-right": "top-left" },
+  };
+
   /** Le quiz, ses textes composés comme le récit. */
   const quizTypographie = (quiz) =>
     Object.fromEntries(Object.entries(quiz).map(([k, v]) => [k, typeof v === "string" ? typographie(v) : Array.isArray(v) ? v.map((x) => (typeof x === "string" ? typographie(x) : x)) : v]));
@@ -879,7 +891,8 @@
       if (source?.id != null) GRAINES.set(objet, graineDe(source.id));
       if (typeof source?.personnes === "number") VISAGES.set(objet, source.personnes);
       if (objet.fit !== "contain" && !plan.pleinePage) {
-        objet.tape_corner = (k === 0 && COIN_IMPOSE[plan.layout]) || COINS_SCOTCH[(rangPage + k) % COINS_SCOTCH.length];
+        const coin = (k === 0 && COIN_IMPOSE[plan.layout]) || COINS_SCOTCH[(rangPage + k) % COINS_SCOTCH.length];
+        objet.tape_corner = (plan.encart && COIN_SOUS_LE_POSTIT[plan.layout]?.[coin]) || coin;
       }
       if (etiquetee && objet.url === etiquetee.src) objet.label = typographie(etiquetee.legende);
       return objet;
@@ -2416,7 +2429,7 @@
    * Et **à la place d'une photo** (Hugo, 14/10/2026) : le fun fact compte
    * alors comme une photo de plus. La page de k photos prend le gabarit de
    * k + 1, et l'encart occupe l'emplacement qu'aucune photo n'y tient
-   * (`caseLibre`) — jamais par-dessus une photo. La planche d'ouverture d'une
+   * (`caseLibre`) ; il mord le bord de la voisine, sans la couvrir. La planche d'ouverture d'une
    * étape a sa propre carte ; la pleine page, rien.
    *
    * Renvoie `"page"`, `"case"` ou `null`.
@@ -3718,7 +3731,7 @@
       return encart ? [place("entoure", A_DROITE), place("bas", A_GAUCHE)] : [place("entoure", A_GAUCHE), place("bas", A_DROITE)];
     }
     if (jour.layout_photos_en_tete) return [place("tete", A_GAUCHE), place("tete", A_DROITE)];
-    // Le post-it du milieu glisse sous la photo et penche à gauche : elle, à droite.
+    // Le post-it du milieu mord la photo et penche à gauche : elle, à droite.
     if (jour.layout_recit_encart_milieu) return [place("milieu", A_DROITE)];
     if (jour.layout_trio_portrait || jour.layout_trio_landscape) {
       // La grande photo penche du côté opposé au récit qui la longe.
