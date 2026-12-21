@@ -472,6 +472,10 @@ class BookCustomisationModel(
 
     fun setCrossword(isOn: Boolean) = edit(BookCustomisationEdit.Crossword(isOn)) { it.copy(crosswordEnabled = isOn) }
 
+    /** Les contours des photos : un interrupteur libre, que rien ne verrouille. */
+    fun setPhotoFrames(isOn: Boolean) =
+        edit(BookCustomisationEdit.PhotoFrames(isOn)) { it.copy(photoFramesEnabled = isOn) }
+
     /**
      * Pose la valeur à l'écran, puis l'envoie.
      *
@@ -856,6 +860,7 @@ private val BookCustomisationEdit.field: String
         is BookCustomisationEdit.TargetPageCount -> "targetPageCount"
         is BookCustomisationEdit.FunFacts -> "funFacts"
         is BookCustomisationEdit.Rules -> "rules"
+        is BookCustomisationEdit.PhotoFrames -> "photoFrames"
         is BookCustomisationEdit.DecorationQuota -> "decorationQuota"
         is BookCustomisationEdit.FontDisplay -> "fontDisplay"
         is BookCustomisationEdit.FontTitle -> "fontTitle"

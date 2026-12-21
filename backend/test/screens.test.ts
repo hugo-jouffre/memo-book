@@ -84,6 +84,7 @@ interface ProfileBody {
 /** Ce que les tests des réglages d'un voyage lisent de la réponse. */
 interface TripSettingsBody {
   accessCode: string;
+  styleSummary: string;
   notifications: {
     writingReminder: boolean;
     newStory: boolean;
@@ -93,6 +94,7 @@ interface TripSettingsBody {
   companions: { id: string; name: string; isOwner: boolean; isPending: boolean }[];
   customisation: {
     photoTextRatio: number;
+    photoFramesEnabled: boolean;
     decorationQuota: number;
     fontDisplay: string;
     fontTitle: string;
@@ -1181,19 +1183,26 @@ describe("les réglages d'un voyage", () => {
       weeklyDigest: false,
       tripEndReminder: true,
     });
+    // Les contours des photos sont éteints sur un carnet neuf (21/12/2026), et
+    // la ligne « Style du carnet » ne les dit pas.
+    expect(alerts.json<TripSettingsBody>().customisation.photoFramesEnabled).toBe(false);
+    expect(alerts.json<TripSettingsBody>().styleSummary).toBe("Pointillés, cadres, anecdotes, etc.");
 
     const style = await harness.app.inject({
       method: "PATCH",
       url: `/v1/trips/${memo.id}/settings`,
       headers: { authorization: owner.authorization },
-      payload: { photoTextRatio: 75, decorationQuota: 0, fontDisplay: "Montserrat" },
+      payload: { photoTextRatio: 75, decorationQuota: 0, fontDisplay: "Montserrat", photoFramesEnabled: true },
     });
     expect(style.statusCode).toBe(200);
     expect(style.json<TripSettingsBody>().customisation).toMatchObject({
       photoTextRatio: 75,
+      photoFramesEnabled: true,
       decorationQuota: 0,
       fontDisplay: "Montserrat",
     });
+    // Rallumés, ils se disent juste après les pointillés : les deux habillent la page.
+    expect(style.json<TripSettingsBody>().styleSummary).toBe("Pointillés, contours des photos, cadres, etc.");
 
     // Les trois autres typographies s'écrivent de la même façon, chacune dans
     // sa colonne — et « des titres » n'a pas touché `fontTitle`.

@@ -83,6 +83,18 @@ describe("réglages du carnet de l'app", () => {
     ).toMatchObject({ rules_enabled: false, decoration_quota: 0 });
   });
 
+  it("éteint les contours des photos par défaut, et les rallume sur demande (21/12/2026)", () => {
+    // Absent comme posé à OFF : le gabarit reçoit toujours un booléen, et
+    // `false` tant que le voyageur ne les a pas rallumés dans « Extras ».
+    expect(applyBookSettings(payload, reglages)["photo_frames_enabled"]).toBe(false);
+    expect(
+      applyBookSettings(payload, { ...reglages, photoFramesEnabled: false })["photo_frames_enabled"],
+    ).toBe(false);
+    expect(
+      applyBookSettings(payload, { ...reglages, photoFramesEnabled: true })["photo_frames_enabled"],
+    ).toBe(true);
+  });
+
   it("n'ajoute plus de pages libres en fin de carnet, même « Zones libres » allumé (15/10/2026)", () => {
     expect(applyBookSettings(payload, reglages)["pages_libres"]).toBe(0);
     expect(applyBookSettings(payload, { ...reglages, freeZonesEnabled: false })["pages_libres"]).toBe(0);

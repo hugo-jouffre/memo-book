@@ -108,4 +108,40 @@ final class DecodingTests: XCTestCase {
 
         XCTAssertEqual(memo.latestRender?.id, "r2")
     }
+
+    // MARK: Les personnalisations
+
+    /// Les personnalisations telles que `serializeBookCustomisation` les sert,
+    /// sans la colonne des contours : celles d'un serveur d'avant le
+    /// 21/12/2026.
+    private static let customisationWithoutPhotoFrames = """
+        "photoTextRatio": 50, "targetPageCount": 60, "funFactsEnabled": true,
+        "rulesEnabled": true, "decorationQuota": 2, "fontTitle": "Hansley",
+        "fontDisplay": "Playfair Display", "fontHand": "Gloria Hallelujah",
+        "fontFacts": "Playfair Display", "quizEnabled": true,
+        "freeZonesEnabled": true, "crosswordEnabled": true, "hasConfiguredCovers": false
+        """
+
+    /// Un serveur plus ancien ne sert pas les contours des photos : l'écran
+    /// des réglages doit s'ouvrir quand même, contours éteints — le défaut.
+    func testAnOlderServerReadsPhotoFramesOff() throws {
+        let json = Data("{\(Self.customisationWithoutPhotoFrames)}".utf8)
+
+        let customisation = try decoder.decode(BookCustomisation.self, from: json)
+
+        XCTAssertFalse(customisation.photoFramesEnabled)
+        XCTAssertEqual(customisation, BookCustomisation())
+    }
+
+    func testPhotoFramesAreReadWhenServed() throws {
+        let json = Data("{\(Self.customisationWithoutPhotoFrames), \"photoFramesEnabled\": true}".utf8)
+
+        XCTAssertTrue(try decoder.decode(BookCustomisation.self, from: json).photoFramesEnabled)
+    }
+
+    func testCustomisationRoundTrips() throws {
+        let customisation = BookCustomisation(rulesEnabled: false, photoFramesEnabled: true, decorationQuota: 0)
+        let encoded = try JSONEncoder().encode(customisation)
+        XCTAssertEqual(try JSONDecoder().decode(BookCustomisation.self, from: encoded), customisation)
+    }
 }

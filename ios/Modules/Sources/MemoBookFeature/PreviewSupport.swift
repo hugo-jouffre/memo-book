@@ -1028,6 +1028,7 @@ public actor PreviewAPI: MemoBookAPI {
             case .targetPageCount(let value): customisation.targetPageCount = value
             case .funFacts(let isOn): customisation.funFactsEnabled = isOn
             case .rules(let isOn): customisation.rulesEnabled = isOn
+            case .photoFrames(let isOn): customisation.photoFramesEnabled = isOn
             case .decorationQuota(let value): customisation.decorationQuota = value
             case .fontDisplay(let value): customisation.fontDisplay = value
             case .fontTitle(let value): customisation.fontTitle = value

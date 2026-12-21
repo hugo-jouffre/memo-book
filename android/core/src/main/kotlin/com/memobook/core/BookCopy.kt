@@ -262,6 +262,13 @@ object BookCopy {
         const val crosswordTitle = "Mot fléché à la fin du livre"
         const val crosswordDetail =
             "MemoBook génère une grille de mot fléché automatiquement à partir de tes récits, au moment de commander ton livre et la place à la fin du carnet."
+
+        /**
+         * Les contours des photos (21/12/2026), rangés sous les pointillés :
+         * les deux disent à quoi ressemble la page.
+         */
+        const val photoFramesTitle = "Contours des photos"
+        const val photoFramesDetail = "Un trait dessiné à la main autour de chaque photo."
     }
 
     // MARK: - Les couvertures

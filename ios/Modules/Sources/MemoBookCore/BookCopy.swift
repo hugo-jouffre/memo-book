@@ -216,6 +216,11 @@ public enum BookCopy {
         public static let crosswordTitle = "Mot fléché à la fin du livre"
         public static let crosswordDetail =
             "MemoBook génère une grille de mot fléché automatiquement à partir de tes récits, au moment de commander ton livre et la place à la fin du carnet."
+
+        /// Les contours des photos (21/12/2026), rangés sous les pointillés :
+        /// les deux disent à quoi ressemble la page.
+        public static let photoFramesTitle = "Contours des photos"
+        public static let photoFramesDetail = "Un trait dessiné à la main autour de chaque photo."
     }
 
     // MARK: - Les couvertures

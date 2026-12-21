@@ -105,6 +105,7 @@ const updateBody = z.object({
   targetPageCount: z.number().int().min(10).max(400).optional(),
   funFactsEnabled: z.boolean().optional(),
   rulesEnabled: z.boolean().optional(),
+  photoFramesEnabled: z.boolean().optional(),
   decorationQuota: z.number().int().min(0).max(4).optional(),
   // Les quatre typographies : des noms de famille, que le gabarit résout.
   // « Titres » écrit `fontDisplay` et « sous-titres » `fontTitle` — c'est le
@@ -342,6 +343,9 @@ export function registerTripSettingsRoutes(app: FastifyInstance, context: AppCon
           : {}),
         ...(body.funFactsEnabled !== undefined ? { funFactsEnabled: body.funFactsEnabled } : {}),
         ...(body.rulesEnabled !== undefined ? { rulesEnabled: body.rulesEnabled } : {}),
+        ...(body.photoFramesEnabled !== undefined
+          ? { photoFramesEnabled: body.photoFramesEnabled }
+          : {}),
         ...(body.decorationQuota !== undefined ? { decorationQuota: body.decorationQuota } : {}),
         ...(body.fontDisplay !== undefined ? { fontDisplay: body.fontDisplay } : {}),
         ...(body.fontTitle !== undefined ? { fontTitle: body.fontTitle } : {}),

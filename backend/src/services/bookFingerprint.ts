@@ -84,6 +84,7 @@ export const FINGERPRINT_MEMO_SELECT = {
   funFactsEnabled: true,
   quizEnabled: true,
   rulesEnabled: true,
+  photoFramesEnabled: true,
   freeZonesEnabled: true,
   crosswordEnabled: true,
   decorationQuota: true,
@@ -96,6 +97,21 @@ export const FINGERPRINT_MEMO_SELECT = {
 } as const satisfies Prisma.MemoSelect;
 
 type FingerprintMemo = Prisma.MemoGetPayload<{ select: typeof FINGERPRINT_MEMO_SELECT }>;
+
+/**
+ * Les colonnes venues **après** des rendus déjà composés, et la valeur à
+ * laquelle elles se taisent : à cette valeur, elles n'entrent pas dans
+ * l'empreinte. Sans quoi ajouter une colonne périmerait tous les aperçus d'un
+ * coup, et chaque carnet se recomposerait à sa prochaine ouverture pour un
+ * réglage que personne n'a touché. Changée, la colonne y entre, et l'aperçu se
+ * recompose comme pour n'importe quel réglage.
+ *
+ * Ce que le gabarit dessine autrement, lui, se dit par `BOOK_LAYOUT_VERSION`.
+ */
+const SILENT_AT: Partial<Record<keyof FingerprintMemo, unknown>> = {
+  // Les contours des photos (21/12/2026) : éteints par défaut.
+  photoFramesEnabled: false,
+};
 
 type Db = Pick<PrismaClient, "memo" | "entry" | "memoStep" | "coverPhoto"> | Prisma.TransactionClient;
 
@@ -118,10 +134,12 @@ export function fingerprintOf(input: {
   // L'ordre des clés est celui de `FINGERPRINT_MEMO_SELECT`, figé : deux
   // lectures du même carnet sérialisent à l'identique.
   const memo = Object.fromEntries(
-    Object.keys(FINGERPRINT_MEMO_SELECT).map((key) => {
-      const value = input.memo[key as keyof FingerprintMemo];
-      return [key, value instanceof Date ? value.toISOString() : (value ?? null)];
-    }),
+    (Object.keys(FINGERPRINT_MEMO_SELECT) as (keyof FingerprintMemo)[])
+      .filter((key) => !(key in SILENT_AT && input.memo[key] === SILENT_AT[key]))
+      .map((key) => {
+        const value = input.memo[key];
+        return [key, value instanceof Date ? value.toISOString() : (value ?? null)];
+      }),
   );
   const canonical = JSON.stringify({
     layout: BOOK_LAYOUT_VERSION,

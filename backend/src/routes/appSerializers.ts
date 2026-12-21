@@ -1174,6 +1174,7 @@ export function serializeBookCustomisation(memo: Memo) {
     targetPageCount: memo.targetPageCount,
     funFactsEnabled: memo.funFactsEnabled,
     rulesEnabled: memo.rulesEnabled,
+    photoFramesEnabled: memo.photoFramesEnabled,
     decorationQuota: memo.decorationQuota,
     fontTitle: memo.fontTitle,
     fontDisplay: memo.fontDisplay,
@@ -1201,8 +1202,11 @@ function styleSummaryOf(memo: Memo): string {
   // les zones libres pour écrire à la main. Les deux étaient croisés : depuis
   // le verrou des pointillés, un carnet *Manuscrit* — sans pointillés —
   // s'annonçait « Pointillés, … » sur la ligne « Style du carnet ».
+  // Les contours des photos ne sont pas les cadres non plus : c'est le trait
+  // autour de chaque photo, éteint par défaut — il ne se dit qu'allumé.
   const active = [
     memo.rulesEnabled ? "Pointillés" : null,
+    memo.photoFramesEnabled ? "contours des photos" : null,
     memo.freeZonesEnabled ? "cadres" : null,
     memo.funFactsEnabled ? "anecdotes" : null,
     memo.quizEnabled ? "quiz" : null,

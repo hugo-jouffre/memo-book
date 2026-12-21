@@ -50,7 +50,7 @@ class BookCustomisationPreviewLoaderTest {
 
     // MARK: L'adresse suit cinq réglages, et cinq seulement
 
-    @Test fun theAddressIgnoresTheFourSettingsOutsideThePreview() = runTest {
+    @Test fun theAddressIgnoresTheSettingsOutsideThePreview() = runTest {
         val model = openedModel()
         val opening = model.previewURL
         assertNotNull(opening)
@@ -59,6 +59,8 @@ class BookCustomisationPreviewLoaderTest {
         model.setQuiz(false)
         model.setFreeZones(false)
         model.setCrossword(false)
+        // Les contours des photos n'ont pas d'aperçu à eux (21/12/2026).
+        model.setPhotoFrames(true)
 
         assertEquals(opening, model.previewURL, "l’image se rechargerait pour un réglage qu’elle ne montre pas")
     }

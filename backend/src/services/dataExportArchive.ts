@@ -562,6 +562,7 @@ function tripDocument(
       funFacts: memo.funFactsEnabled,
       quiz: memo.quizEnabled,
       rules: memo.rulesEnabled,
+      photoFrames: memo.photoFramesEnabled,
       freeZones: memo.freeZonesEnabled,
       crossword: memo.crosswordEnabled,
       decorationQuota: memo.decorationQuota,

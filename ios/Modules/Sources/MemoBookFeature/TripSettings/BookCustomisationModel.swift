@@ -392,6 +392,9 @@ public final class BookCustomisationModel {
 
     public func setCrossword(_ isOn: Bool) { edit(.crossword(isOn)) { $0.crosswordEnabled = isOn } }
 
+    /// Les contours des photos : un interrupteur libre, que rien ne verrouille.
+    public func setPhotoFrames(_ isOn: Bool) { edit(.photoFrames(isOn)) { $0.photoFramesEnabled = isOn } }
+
     /// Pose la valeur à l'écran, puis l'envoie.
     ///
     /// Les deux dans cet ordre, toujours : un curseur qui attend un
@@ -758,6 +761,7 @@ private extension BookCustomisationEdit {
         case .targetPageCount: "targetPageCount"
         case .funFacts: "funFacts"
         case .rules: "rules"
+        case .photoFrames: "photoFrames"
         case .decorationQuota: "decorationQuota"
         case .fontDisplay: "fontDisplay"
         case .fontTitle: "fontTitle"

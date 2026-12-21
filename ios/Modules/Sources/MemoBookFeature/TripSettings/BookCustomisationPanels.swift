@@ -598,9 +598,10 @@ private struct FlowRow: Layout {
 
 // MARK: - Extras
 
-/// « Extras » — cinq interrupteurs (`3595:24049`) : les pointillés et les fun
+/// « Extras » — six interrupteurs (`3595:24049`) : les pointillés et les fun
 /// facts, qui étaient deux lignes à feuille, rejoignent le quiz, les zones
-/// libres et le mot fléché.
+/// libres et le mot fléché. Les contours des photos (21/12/2026) se rangent
+/// sous les pointillés : les deux disent à quoi ressemble la page.
 struct BookExtrasPanel: View {
     let model: BookCustomisationModel
 
@@ -627,6 +628,12 @@ struct BookExtrasPanel: View {
                     .id(Self.lockedNoticeAnchor)
                     .transition(.opacity)
             }
+            // Éteints par défaut, carnets existants compris (21/12/2026).
+            BrandToggleCard(
+                title: BookCopy.Customisation.photoFramesTitle,
+                detail: BookCopy.Customisation.photoFramesDetail,
+                isOn: binding(\.photoFramesEnabled, model.setPhotoFrames)
+            )
             BrandToggleCard(
                 title: BookCopy.FunFacts.toggle,
                 detail: BookCopy.FunFacts.detail,

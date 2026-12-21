@@ -486,6 +486,26 @@ class ApiClientTest {
     }
 
     /**
+     * L'interrupteur des contours des photos n'envoie que sa colonne
+     * (21/12/2026) : ni les pointillés ni rien d'autre ne sont réécrits.
+     */
+    @Test
+    fun thePhotoFramesSwitchSendsOnlyItsColumn() = runTest {
+        val client = makeClient()
+        respond(500, """{"error":"Indisponible"}""")
+
+        runCatching {
+            client.updateBookCustomisation(tripId = "trip-1", edit = BookCustomisationEdit.PhotoFrames(true))
+        }
+
+        assertEquals("PATCH", lastRequest.method)
+        assertEquals("/v1/trips/trip-1/settings", lastRequest.url.encodedPath)
+        val body = lastBodyJson()
+        assertEquals(setOf("photoFramesEnabled"), body.keys)
+        assertEquals(true, body["photoFramesEnabled"]?.jsonPrimitive?.boolean)
+    }
+
+    /**
      * Le nouveau mot de passe répond comme une connexion : la session rendue
      * est **gardée**, pour que l'app entre sans rien retaper.
      */

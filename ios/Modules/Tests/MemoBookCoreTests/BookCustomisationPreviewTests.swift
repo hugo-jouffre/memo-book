@@ -127,13 +127,15 @@ final class BookCustomisationPreviewTests: XCTestCase {
     }
 
     func testSettingsOutsideThePreviewLeaveItAlone() {
-        // Nombre de pages, quiz, zones libres, mots fléchés : aucun ne doit
-        // changer l'image — donc aucun ne doit la recharger.
+        // Nombre de pages, quiz, zones libres, mots fléchés, contours des
+        // photos : aucun ne doit changer l'image — donc aucun ne doit la
+        // recharger.
         let changes: [(String, (inout BookCustomisation) -> Void)] = [
             ("targetPageCount", { $0.targetPageCount = 120 }),
             ("quizEnabled", { $0.quizEnabled.toggle() }),
             ("freeZonesEnabled", { $0.freeZonesEnabled.toggle() }),
             ("crosswordEnabled", { $0.crosswordEnabled.toggle() }),
+            ("photoFramesEnabled", { $0.photoFramesEnabled.toggle() }),
             ("hasConfiguredCovers", { $0.hasConfiguredCovers.toggle() }),
         ]
 
@@ -149,7 +151,7 @@ final class BookCustomisationPreviewTests: XCTestCase {
                 change(&all)
                 XCTAssertEqual(BookCustomisationPreview.fileName(for: one), reference, property)
             }
-            XCTAssertEqual(BookCustomisationPreview.fileName(for: all), reference, "les cinq à la fois")
+            XCTAssertEqual(BookCustomisationPreview.fileName(for: all), reference, "les six à la fois")
         }
     }
 

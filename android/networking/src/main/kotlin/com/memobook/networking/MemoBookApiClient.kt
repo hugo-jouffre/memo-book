@@ -980,6 +980,7 @@ class MemoBookApiClient(
             is BookCustomisationEdit.TargetPageCount -> put("targetPageCount", edit.value)
             is BookCustomisationEdit.FunFacts -> put("funFactsEnabled", edit.value)
             is BookCustomisationEdit.Rules -> put("rulesEnabled", edit.value)
+            is BookCustomisationEdit.PhotoFrames -> put("photoFramesEnabled", edit.value)
             is BookCustomisationEdit.DecorationQuota -> put("decorationQuota", edit.value)
             is BookCustomisationEdit.FontDisplay -> put("fontDisplay", edit.value)
             is BookCustomisationEdit.FontTitle -> put("fontTitle", edit.value)
