@@ -1623,7 +1623,13 @@ function etapesPourMiseEnPage(photoDe) {
         mesure: p.mesure || null,
       }))
       .filter((p) => p.src),
-    analyse: etape.analyse?.cle === cleAnalyse(etape) ? etape.analyse.resultat : null,
+    // Sans les trajets ni les lieux que le récit dit annulés : une analyse
+    // gardée dans le fichier d'avancement les comptait (Monaco, jour 3 de
+    // Gaëlle, `Voyage.sansLieuxAnnules`).
+    analyse: Voyage.sansLieuxAnnules(
+      etape.analyse?.cle === cleAnalyse(etape) ? etape.analyse.resultat : null,
+      [recitDe(etape), brutDe(etape)].join("\n"),
+    ),
   }));
 }
 

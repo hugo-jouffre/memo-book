@@ -18,6 +18,8 @@ const V = require("../../MemoBook Generator/public/voyage.js") as {
   chiffresDuVoyage: (etapes: unknown[]) => { km: number | null; pays: string[]; villes: string[]; jambesTues: number };
   estUneCroisiere: (sejours: unknown[]) => boolean;
   nombreCourt: (n: number | null) => string;
+  lieuAnnule: (nom: string, texte: string) => boolean;
+  sansLieuxAnnules: <T>(analyse: T, texte: string) => T;
 };
 
 const lieu = (nom: string, pays: string, lat: number, lon: number, genre?: string): Lieu => ({
@@ -241,6 +243,44 @@ describe("le voyage raconté", () => {
     it("compte la distance entre deux séjours même quand le récit ne raconte aucun trajet", () => {
       const c = V.chiffresDuVoyage([etapeA(lisbonne), etapeA(cadix)]);
       expect(c.km).toBe(Math.round(V.distanceKm(lisbonne, cadix)));
+    });
+  });
+
+  describe("un déplacement annulé (Paul, 20/12/2026)", () => {
+    const marseille = lieu("Marseille", "FR", 43.3, 5.37, "ville");
+    const savone = lieu("Savone", "IT", 44.31, 8.48, "ville");
+    const monaco = lieu("Monaco", "MC", 43.73, 7.42);
+    // Le jour 3 du carnet de Gaëlle, tel qu'il est écrit et tel que l'analyse
+    // gardée dans son fichier le lisait.
+    const recit = "Réveil vers huit heures dix, et on prend la matinée cool : notre excursion à Monaco a été annulée, alors plus rien ne presse. Le Costa Pacifica est à quai à côté de nous.";
+    // Comme l'atelier (`etapesPourMiseEnPage`) : l'analyse passe par le filtre
+    // avec le récit de son étape.
+    const etapesDe = (texte: string) => [
+      { analyse: { lieu: marseille, lieux: [], trajets: [trajet(marseille, savone, "bateau")] } },
+      { analyse: V.sansLieuxAnnules({ lieu: savone, lieux: [monaco], trajets: [trajet(savone, monaco, "bateau")] }, texte) },
+    ];
+
+    it("ne compte ni les kilomètres ni le pays d'une excursion que le récit dit annulée", () => {
+      const avec = V.chiffresDuVoyage(etapesDe(""));
+      const sans = V.chiffresDuVoyage(etapesDe(recit));
+      expect(avec.pays).toContain("MC");
+      expect(sans.pays).not.toContain("MC");
+      // Les 107 km de Savone à Monaco ne comptent plus.
+      expect(Math.round(V.distanceKm(savone, monaco))).toBe(107);
+      expect(avec.km).toBeGreaterThan(sans.km! + 100);
+      expect(sans.km).toBe(Math.round(V.distanceKm(marseille, savone)));
+      expect(V.itineraire(etapesDe(recit)).map((l) => l.nom)).not.toContain("Monaco");
+    });
+
+    it("ne retire un lieu que s'il n'est nommé qu'avec son annulation", () => {
+      expect(V.lieuAnnule("Monaco", recit)).toBe(true);
+      expect(V.lieuAnnule("Gibraltar", "On n'a pas pu débarquer à Gibraltar à cause du vent.")).toBe(true);
+      expect(V.lieuAnnule("Monaco", "Le spectacle a été annulé, mais on a vu Monaco depuis le pont.")).toBe(false);
+      expect(V.lieuAnnule("Monaco", "On prend le bateau pour Monaco, quelle journée !")).toBe(false);
+      expect(V.lieuAnnule("Nice", "Le vol pour Nice a été annulé ; on a pris le train pour Nice le lendemain.")).toBe(false);
+      // Le lieu de l'étape ne sort jamais, même nommé avec une annulation.
+      const analyse = { lieu: savone, lieux: [], trajets: [trajet(marseille, savone, "bateau")] };
+      expect(V.sansLieuxAnnules(analyse, "La visite de Savone a été annulée.")).toBe(analyse);
     });
   });
 

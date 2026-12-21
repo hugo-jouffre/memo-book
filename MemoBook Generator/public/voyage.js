@@ -121,6 +121,57 @@
     return null;
   }
 
+  /**
+   * **Un déplacement annulé n'est pas un trajet** (Paul, 20/12/2026). Le jour
+   * 3 du carnet de Gaëlle dit « notre excursion à Monaco a été annulée, alors
+   * plus rien ne presse », et son analyse comptait quand même un trajet
+   * Savone → Monaco en bateau : 107 km et un pays de trop sur la quatrième et
+   * dans l'atelier. La consigne d'analyse le dit maintenant
+   * (`consigneAnalyseEtape`, `partage.js`), mais une analyse déjà faite est
+   * gardée dans le fichier d'avancement : c'est donc ici qu'on la corrige.
+   *
+   * Un lieu d'arrivée (ou un lieu secondaire) que le récit ne nomme **que**
+   * dans une proposition qui dit l'annulation sort de l'analyse ; nommé
+   * ailleurs sans elle, il reste. On découpe en propositions (ponctuation,
+   * « mais », « puis », « et ») : « le spectacle a été annulé, mais on a vu
+   * Monaco » garde Monaco. Le lieu principal de l'étape ne sort jamais. Dans
+   * le doute, on garde : un trajet de trop se voit moins qu'un trajet perdu.
+   */
+  const ANNULATION =
+    /\b(annul\w*|cancel+ed|tombee?s? a l'eau|n'(a|ont) pas eu lieu|pas pu (aller|partir|nous rendre|se rendre|y aller|debarquer|descendre|faire escale|visiter)|(ne sommes|ne suis|n'est|ne sont) pas (alle|descendu)e?s?)\b/;
+
+  const sansAccents = (t) =>
+    String(t || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[’`]/g, "'");
+
+  /** Le lieu `nom` n'apparaît-il dans `texte` que dans des propositions qui disent l'annulation ? */
+  function lieuAnnule(nom, texte) {
+    const cle = sansAccents(nom).split(",")[0].trim();
+    if (cle.length < 3) return false;
+    const motif = new RegExp(`(^|[^a-z0-9])${cle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`);
+    const propositions = sansAccents(texte)
+      .split(/[.!?…;:,\n]+|\s(?:mais|puis|et|ensuite)\s/)
+      .filter((p) => motif.test(p));
+    return propositions.length > 0 && propositions.every((p) => ANNULATION.test(p));
+  }
+
+  /**
+   * L'analyse d'une étape sans les trajets ni les lieux que son récit dit
+   * annulés (`lieuAnnule`). Rend l'analyse telle quelle quand rien n'est à ôter.
+   */
+  function sansLieuxAnnules(analyse, texte) {
+    if (!analyse || !texte) return analyse;
+    const principal = normaliser(analyse.lieu?.nom);
+    const annule = (l) => Boolean(l?.nom) && normaliser(l.nom) !== principal && lieuAnnule(l.nom, texte);
+    const trajets = (analyse.trajets || []).filter((t) => !annule(t?.arrivee));
+    const lieux = (analyse.lieux || []).filter((l) => !annule(l));
+    if (trajets.length === (analyse.trajets || []).length && lieux.length === (analyse.lieux || []).length) return analyse;
+    return { ...analyse, trajets, lieux };
+  }
+
   /** Les trajets racontés, dans l'ordre des étapes puis du récit. */
   function trajetsDuVoyage(etapes) {
     const trajets = [];
@@ -339,6 +390,8 @@
     chiffresDuVoyage,
     nombreCourt,
     normaliser,
+    lieuAnnule,
+    sansLieuxAnnules,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.Voyage = api;
