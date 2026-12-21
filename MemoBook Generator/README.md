@@ -445,6 +445,20 @@ mettre, déjà écrit dans le bandeau.
    s'impriment, un toutes les trois pages au plus, sur une page où ils ne
    coûtent aucune ligne de récit.
 
+**Les photos partent en qualité d'impression** (21/12/2026) : 1600 px de
+grand côté, JPEG 0,85 — 194 dpi pour la plus grande photo du carnet de Gaëlle,
+imprimée pleine page. APITemplate refuse une requête de plus de 6 Mo : quand le
+carnet ne tient pas dans une, l'atelier le coupe en morceaux de 4,5 Mo au plus,
+dans l'ordre des pages, les rend un par un, puis les fait recoller par
+`merge-pdfs` en un seul PDF. Le gabarit rend chaque morceau avec `tranche`, si
+bien que les morceaux mis bout à bout font exactement les pages du carnet
+entier (`backend/test/trancheDuCarnet.test.ts`). Un carnet de 60 photos fait
+environ 8 morceaux, donc 8 rendus et un assemblage dans le quota APITemplate,
+et une à deux minutes d'attente. Avant, tout le carnet tenait dans une seule
+requête, et ses photos descendaient jusqu'à 500 px en JPEG 0,55 : 61 dpi pour
+la plus grande. Si l'assemblage échoue, les liens des morceaux restent dans le
+journal.
+
 La case **« Version imprimeur »**, dans les réglages, produit l'intérieur du
 livre relié : sans couverture ni quatrième (imprimées sur la couverture
 rigide), avec un nombre de pages pair. Le nombre de pages intérieures s'affiche
