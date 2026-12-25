@@ -225,12 +225,17 @@ reste.
 
 ### Lot du 9 décembre
 
-Les vingt-deux points envoyés par Hugo le 09/12/2026. La table les garde
-**dans son ordre**, comme celles du 5 novembre et du 8 novembre, et les numéros
-suivent cet ordre : T326 est son point 1.
+Les points envoyés par Hugo le 09/12/2026, **vingt-deux**, puis **sept de
+plus le 25/12**. La table les garde **dans son ordre**, comme celles du
+5 novembre et du 8 novembre, et les numéros suivent cet ordre : T326 est son
+point 1, T347 le premier du second envoi.
 
-**Vingt-deux points, vingt et un tickets.** Deux regroupements et un
-dédoublement, et chacun a sa raison :
+⚠️ **Deux puces du second envoi sont arrivées vides** (la première et la
+cinquième). Elles ne sont pas perdues, elles n'ont jamais eu de texte : si
+quelque chose manque au lot, c'est là.
+
+**Vingt-neuf points, vingt-huit tickets.** Deux regroupements et un
+dédoublement, tous dans le premier envoi, et chacun a sa raison :
 
 * ses points **6 et 18** sont le même (un nom propre déjà écrit qu'on fait
   vérifier quand même) : il l'a envoyé deux fois dans la même liste, ce qui dit
@@ -247,17 +252,23 @@ dédoublement, et chacun a sa raison :
 1. **Ce qui bloque ou perd** : T326, T327, T328, T330. L'app qui n'ouvre pas
    sans réseau passe avant tout, y compris avant l'abonnement qui s'arrête,
    parce que tant qu'elle gèle on ne peut vérifier aucun des autres hors ligne.
-2. **Ce qui ment sur l'état des choses** : T344, T331, T339, T329.
-3. **Le récit** : T334, T336, T335, T337, T333. Les trois premiers sont courts,
-   les deux derniers sont des chantiers.
-4. **Les gestes** : T340, T338, T341, T342.
-5. **Ce qui s'ajoute** : T343, T345, T332.
+2. **Ce qui ment sur l'état des choses** : T344, T351, T350, T331, T339, T329.
+   T351 monte haut parce que le défaut est dans **son** voyage de noces, sous
+   ses yeux, et qu'une étape nommée « Étape 4 » est un carnet qui s'excuse.
+3. **Le récit** : T334, T336, T335, T352, T337, T333. Les trois premiers sont
+   courts, les trois derniers sont des chantiers.
+4. **Les gestes** : T347, T348, T340, T349, T338, T341, T342. T347 d'abord : un
+   retour en arrière qui ne suit pas le doigt se sent à chaque écran, partout,
+   et c'est le seul de la liste dont la cause est déjà certaine.
+5. **Ce qui s'ajoute** : T343, T345, puis T332 et T353 **ensemble** : les deux
+   veulent les mêmes confettis aux couleurs de la marque, et deux pluies de
+   confettis écrites séparément ne tombent jamais pareil.
 
 T346 n'est dans aucun groupe : un tiret cadratin à retirer, fait en écrivant
 ces lignes.
 
 ⚠️ **Rien ici n'attend quelqu'un d'autre**, pour une fois. Aucun Figma, aucun
-arbitrage d'argent, aucun compte à ouvrir : les vingt et un se traitent dans
+arbitrage d'argent, aucun compte à ouvrir : les vingt-huit se traitent dans
 l'ordre ci-dessus sans rien demander.
 
 | # | Sujet | Écran / parcours |
@@ -283,6 +294,14 @@ l'ordre ci-dessus sans rien demander.
 | T344 | **L'icône des co-voyageurs n'affiche pas leur photo.** Signalé au passage de son point 21, et c'est un défaut à part : une pastille qui doit montrer un visage et n'en montre aucun. ⚠️ **À regarder avant T343**, qui la déplace : déplacer une icône cassée, c'est la casser ailleurs | Accueil d'un voyage |
 | T345 | **Les voyages supprimés récemment ont leur page.** Le bouton reste là où il est sur l'accueil, avec une flèche alignée à droite ; le sous-titre, la liste et la récupération vivent sur la page dédiée, et non dans un repli de l'accueil | Accueil |
 | T346 | **Le tiret cadratin du paywall s'en va.** Dans la carte « Vite fait, bien fait ! » du dernier écran, le sous-texte portait un tiret cadratin, qui sonne IA. **Fait le 24/12**, en écrivant ces lignes : une virgule à la place, dans les deux fichiers jumeaux, iOS et Android | Paywall |
+| T347 | **Le glissé de retour ne suit pas le doigt** : la page d'avant n'apparaît qu'au relâchement, là où toutes les apps iOS font coulisser les deux pages dès le début du mouvement. 🔴 **La cause est certaine, et elle est écrite dans le dépôt** : `brandHiddenNavigationBar()` (`MemoBookDesign/BrandNavigation.swift`) masque la barre de navigation, ce qui emporte le glissé depuis le bord que le système attache à son bouton de retour, et le refait à la main avec un `DragGesture` dont **seul l'`onEnded`** agit. Un geste qui ne lit que sa fin ne peut rien animer : il déclenche, il n'accompagne pas. Deux écrans en dépendent, le profil et l'accueil d'un voyage. ⚠️ La sortie n'est pas de rendre le `DragGesture` continu (il faudrait réanimer la pile de navigation à la main) mais de **garder le geste du système** : barre présente et rendue invisible, ou le `interactivePopGestureRecognizer` de l'`UINavigationController` réactivé par un représentable. Le choix se tranche à l'écran, pas sur le papier | Partout |
+| T348 | **La surbrillance de l'appui long déborde la bulle.** Le menu s'ouvre bien, mais l'élément qui s'éclaire et grossit prend un peu plus que la bulle, d'où un découpage faux. ⚠️ **Ce n'est pas la cible qui est mal posée** : T270 l'a déjà mise sur la bulle et non sur la rangée (`ChatBubbles.swift`, `.contextMenu`). C'est que `contextMenu` sans aperçu explicite éclaire le **cadre** de la vue, rectangulaire, quand la bulle est arrondie et porte une queue : le système en montre la boîte, pas la forme. La forme se donne (`contentShape(.contextMenuPreview, …)`), avec la **même** forme que celle qui dessine la bulle, queue comprise — c'est la leçon de T286, où un rectangle arrondi coupait justement sa pointe | Conversation |
+| T349 | **Les emoji se posent à cheval sur la bulle**, comme sur WhatsApp : sur le bord inférieur droit d'un message du voyageur, sur le bord inférieur gauche d'un message reçu, le centre de la pastille exactement sur le contour, et la pastille **parfaitement ronde**. 🔴 **Ça rouvre un arbitrage de T296** : aujourd'hui la pastille n'est pas sur la bulle, elle est **à côté**, dans la place des deux coches de livraison, qu'elle remplace — « arrivé » et « pris en compte » côte à côte avaient été jugés deux objets pour un seul trajet. Montée sur le coin de la bulle, elle libère cette place, et les coches y reviennent : c'est le bon résultat, mais il faut le vouloir. ⚠️ Et une capsule n'est pas un rond : `reactionBadge` est une `Capsule` à rembourrage horizontal, qui s'allonge avec le glyphe | Conversation |
+| T350 | **Les numéros d'étapes doivent être les mêmes partout, et justes.** Le même numéro sur l'accueil du voyage et dans le fil, et un numéro qui veut dire quelque chose : il tient compte des jours réellement racontés, de ceux qui se divisent ou non, et d'une étape déjà racontée qu'un nouveau vocal vient étoffer. ⚠️ **Première chose à regarder** : le fil nomme ses étapes avec `ChatContextStep.number`, « son rang dans le voyage », et son commentaire dit « comme sur l'écran du voyage ». Or T293 a retourné cet écran le 29/11 : les étapes s'y lisent de la plus récente à la plus ancienne. Si l'accueil numérote par position d'affichage, l'étape 1 du fil et l'étape 1 de l'écran ne sont pas la même. ⚠️ La seconde moitié du ticket est du ressort de T337 : savoir quelle étape un vocal étoffe demande d'avoir d'abord les bonnes dates | Conversation, Accueil d'un voyage |
+| T351 | **Des étapes du voyage de noces s'appellent encore par leur numéro.** La correction du lot précédent n'a pas touché tout le voyage : certaines étapes portent « Étape 4 » en guise de nom. ⚠️ **Le repli existe toujours** : `backend/src/jobs/render.ts` écrit `titre ?? "Étape N"`. Donc toute étape sans titre **stocké** s'appelle par son rang, et la correction ne vaut que pour ce qui a été écrit depuis. C'est une reprise des données existantes, pas un correctif de code : il faut recalculer les titres des étapes déjà là, celles de Maÿlis comprises, et ne pas se contenter de vérifier que les nouvelles sont bonnes | Accueil d'un voyage |
+| T352 | **L'en-tête d'une fiche de retranscription se réorganise.** Dans l'ordre d'importance que Hugo donne : la **date** avec son icône de calendrier ; le **numéro** de l'étape dans une petite bulle, sans écrire « Retranscription étape » en toutes lettres ; le **titre** de l'étape, juste avant le texte. Et ce qui traîne en bas — « Afficher mot à mot », « Retranscription », le bouton « Ré-analyser » — remonte dans cet en-tête, beaucoup plus compact. Il doit être beau, souple pour toutes les longueurs de titre, et se comprendre et se toucher sans effort. ⚠️ Donc la règle des tailles accessibles s'applique de plein fouet (R5, R7) : quatre informations et deux commandes sur une ligne, c'est exactement ce qui doit savoir s'empiler. ⚠️ Et l'en-tête se tait déjà quand il ne sait pas (T308) : sans date **et** sans lieu, la ligne disparaît, l'icône avec elle. Ce qu'on réorganise doit garder cette politesse | Conversation |
+| T353 | **Une animation de validation, courte et gamifiée**, quand on vient de créer un voyage (dernière étape franchie) ou de rejoindre un co-voyageur : des confettis aux couleurs de la marque, une vibration moyenne, et ça s'en va tout seul. ⚠️ **À faire avec T332**, qui demande des confettis pour l'abonnement : ils se dessinent une fois, dans `MemoBookDesign`, et deux écrans les emploient. ⚠️ Le lime ne dit que l'abonnement : les confettis de celui-ci peuvent en porter, ceux d'un voyage créé non | Accueil |
+
 
 ### Trouvés en chemin
 
