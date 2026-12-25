@@ -753,7 +753,7 @@ object PaywallCopy {
             // **L'impression se paie à part** (Hugo, 19/10/2026, D2) : posée
             // entre les deux avantages de l'abonnement, l'ancienne phrase
             // laissait croire le carnet compris dedans.
-            detail = "Quand tu veux, ton carnet s’imprime et arrive chez toi — il se commande à part de l’abonnement.",
+            detail = "Quand tu veux, ton carnet s’imprime et arrive chez toi, il se commande à part de l’abonnement.",
             tilt = 1.4f,
         ),
         Argument(
