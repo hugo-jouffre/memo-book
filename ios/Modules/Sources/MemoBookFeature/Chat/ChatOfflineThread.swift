@@ -1,5 +1,6 @@
 import Foundation
 import MemoBookCore
+import MemoBookNetworking
 
 extension ChatThread {
     /// Le fil qu'on ouvre **sans le serveur** : l'accueil de MEMO, et rien de
@@ -120,5 +121,67 @@ extension ChatThread {
                 return credit.refreshed(now: .now)
             }
         )
+    }
+}
+
+/// **Ce que la conversation ouvre quand le serveur n'a pas répondu** (T327).
+///
+/// La règle vivait dans une fermeture d'`AppDependencies`, donc nulle part où
+/// un test puisse la joindre. Elle en sort pour que ce qu'elle décide se
+/// vérifie, parce qu'elle décide beaucoup : un fil vide là où il y avait trois
+/// semaines de voyage ne ressemble pas à une panne, il ressemble à une
+/// conversation qu'on n'a jamais eue.
+enum ChatOfflineOpening {
+    /// - Returns: le fil à ouvrir, ou `nil` quand l'échec doit se dire.
+    static func thread(
+        after error: any Error,
+        tripId: String,
+        outbox: RecordingOutbox,
+        content: ContentCache
+    ) async -> ChatThread? {
+        let home = await content.read(.home, as: HomeFeed.self)
+        let traveller = home?.traveller
+
+        // **Ce qu'on a gardé du fil se lit en premier, et il passe devant la
+        // file des voyages créés hors ligne** (T327, Hugo, 09/12/2026).
+        //
+        // L'ordre inverse paraissait naturel — un voyage que le serveur ne
+        // connaît pas n'a pas de fil à rouvrir — mais il tenait sur une
+        // prémisse fausse : que la fiche locale d'un voyage dise encore la
+        // vérité. Or un fil gardé **ne peut venir que du serveur** : s'il y en
+        // a un, le voyage existe là-bas, et la fiche locale qui traîne encore
+        // est une information périmée. Elle gagnait quand même, et la
+        // conversation s'ouvrait sur le seul bonjour de MEMO — tout
+        // l'historique perdu, en silence, et à chaque ouverture.
+        let kept = await content.read(.chat(tripId), as: ChatThread.self)
+        let hasKept = !(kept?.isEmpty ?? true)
+
+        if !hasKept, let waiting = await outbox.localTrip(tripId) {
+            // Un voyage neuf a son pot plein : le fil compte dès le premier
+            // vocal dicté dans l'avion, illimité si l'accueil gardé dit que
+            // le compte l'est (03/10/2026).
+            let trip = RecordingOutbox.withFreshCredit(waiting.trip, isUnlimited: traveller?.isUnlimited ?? false)
+            return .offline(trip: trip, traveller: traveller, isNew: true)
+        }
+        // Une panne du serveur ne se cache pas derrière un fil local, même
+        // quand on en a un sous la main : un 500 est une réponse, et une
+        // réponse mérite qu'on la montre.
+        guard (error as? APIError)?.isTransport == true else { return nil }
+        // Le titre du voyage, depuis ce qu'on en a gardé : l'écran du
+        // voyage, à défaut l'accueil. **Le crédit du jour, le plus avancé
+        // des deux** (``DailyCredit/merged(with:)``, 03/10/2026) : le
+        // serveur sert le crédit d'un voyage en cours sur l'un comme sur
+        // l'autre, et chacun date de sa dernière lecture. Le premier trouvé
+        // gagnait — celui de l'écran du voyage, souvent le plus vieux : lu
+        // le matin à 5:00, il passait devant l'accueil relu après un vocal
+        // de 4 minutes.
+        let homeTrip = home?.trips.first { $0.id == tripId }
+        var known = await content.read(.trip(tripId), as: TripDetail.self)?.trip ?? homeTrip
+        let detailCredit = known?.dailyCredit
+        known?.dailyCredit = detailCredit.map { $0.merged(with: homeTrip?.dailyCredit) } ?? homeTrip?.dailyCredit
+        let trip = known ?? Trip(id: tripId, title: TripDraft.untitled, stage: .ongoing)
+        // Le fil déjà lu ici : on le rouvre sur ce qu'on s'était dit.
+        if let kept, hasKept { return .offline(cached: kept, trip: trip) }
+        return .offline(trip: trip, traveller: traveller, isNew: false)
     }
 }

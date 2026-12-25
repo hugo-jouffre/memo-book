@@ -541,37 +541,10 @@ public final class AppDependencies {
             await content.write(.chat(tripId), thread.forOfflineCache())
         }
         // Sans réseau, ou pour un voyage que le serveur n'a pas encore reçu :
-        // un fil **local** — les derniers messages gardés s'il y en a, sinon
-        // l'accueil de MEMO —, et ce qui attend d'être envoyé.
+        // un fil **local**. La règle vit dans ``ChatOfflineOpening`` — elle
+        // décide de ce qu'on rouvre, et c'est ce qui se vérifie (T327).
         transport.offlineThread = { [outbox, content] error in
-            let home = await content.read(.home, as: HomeFeed.self)
-            let traveller = home?.traveller
-            if let waiting = await outbox.localTrip(tripId) {
-                // Un voyage neuf a son pot plein : le fil compte dès le premier
-                // vocal dicté dans l'avion, illimité si l'accueil gardé dit que
-                // le compte l'est (03/10/2026).
-                let trip = RecordingOutbox.withFreshCredit(waiting.trip, isUnlimited: traveller?.isUnlimited ?? false)
-                return .offline(trip: trip, traveller: traveller, isNew: true)
-            }
-            guard (error as? APIError)?.isTransport == true else { return nil }
-            // Le titre du voyage, depuis ce qu'on en a gardé : l'écran du
-            // voyage, à défaut l'accueil. **Le crédit du jour, le plus avancé
-            // des deux** (``DailyCredit/merged(with:)``, 03/10/2026) : le
-            // serveur sert le crédit d'un voyage en cours sur l'un comme sur
-            // l'autre, et chacun date de sa dernière lecture. Le premier trouvé
-            // gagnait — celui de l'écran du voyage, souvent le plus vieux : lu
-            // le matin à 5:00, il passait devant l'accueil relu après un vocal
-            // de 4 minutes.
-            let homeTrip = home?.trips.first { $0.id == tripId }
-            var known = await content.read(.trip(tripId), as: TripDetail.self)?.trip ?? homeTrip
-            let detailCredit = known?.dailyCredit
-            known?.dailyCredit = detailCredit.map { $0.merged(with: homeTrip?.dailyCredit) } ?? homeTrip?.dailyCredit
-            let trip = known ?? Trip(id: tripId, title: TripDraft.untitled, stage: .ongoing)
-            // Le fil déjà lu ici : on le rouvre sur ce qu'on s'était dit.
-            if let cached = await content.read(.chat(tripId), as: ChatThread.self) {
-                return .offline(cached: cached, trip: trip)
-            }
-            return .offline(trip: trip, traveller: traveller, isNew: false)
+            await ChatOfflineOpening.thread(after: error, tripId: tripId, outbox: outbox, content: content)
         }
         return ChatModel(transport: transport, focusStepId: stepId)
     }

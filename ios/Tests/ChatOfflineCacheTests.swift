@@ -126,13 +126,91 @@ final class ChatOfflineCacheTests: XCTestCase {
         )
     }
 
+    // MARK: - 5. La règle d'ouverture elle-même
+
+    private var offline: APIError { .transport(URLError(.notConnectedToInternet), url: nil) }
+
+    func testWithoutNetworkTheKeptThreadIsWhatOpens() async {
+        let cache = ContentCache(directory: temporaryDirectory())
+        await cache.write(.chat(tripId), richThread().forOfflineCache())
+
+        let opened = await ChatOfflineOpening.thread(
+            after: offline,
+            tripId: tripId,
+            outbox: RecordingOutbox(),
+            content: cache
+        )
+
+        XCTAssertEqual(opened?.isEmpty, false)
+    }
+
+    /// **Le défaut que T327 a fait sortir.** La fiche d'un voyage créé hors
+    /// ligne passait devant le fil gardé, et la conversation s'ouvrait sur le
+    /// seul bonjour de MEMO. Or un fil gardé ne peut venir que du serveur :
+    /// s'il y en a un, le voyage existe là-bas, et la fiche locale ment.
+    func testAPendingTripNoLongerHidesTheKeptThread() async throws {
+        let outbox = RecordingOutbox()
+        outbox.debugSetOffline(true)
+        let trip = try await outbox.saveTrip(TripDraft(title: "Lisbonne"))
+        let pending = outbox.localTrip(trip.id)
+        XCTAssertNotNil(pending, "Le cas n'a de sens que si la fiche est là.")
+
+        let cache = ContentCache(directory: temporaryDirectory())
+        await cache.write(.chat(trip.id), richThread(for: trip.id).forOfflineCache())
+
+        let opened = await ChatOfflineOpening.thread(
+            after: offline,
+            tripId: trip.id,
+            outbox: outbox,
+            content: cache
+        )
+
+        XCTAssertEqual(opened?.isEmpty, false, "Trois semaines de voyage ne disparaissent pas derrière une fiche périmée.")
+    }
+
+    /// L'autre moitié de la même règle : sans rien de gardé, un voyage que le
+    /// serveur n'a jamais vu s'ouvre bien comme un voyage neuf, avec sa puce
+    /// d'ouverture.
+    func testATripTheServerNeverSawStillOpensOnMemosGreeting() async throws {
+        let outbox = RecordingOutbox()
+        outbox.debugSetOffline(true)
+        let trip = try await outbox.saveTrip(TripDraft(title: "Lisbonne"))
+
+        let opened = await ChatOfflineOpening.thread(
+            after: offline,
+            tripId: trip.id,
+            outbox: outbox,
+            content: ContentCache(directory: temporaryDirectory())
+        )
+
+        XCTAssertEqual(opened?.isEmpty, true)
+        XCTAssertEqual(opened?.suggestions.map(\.id), ["context"])
+    }
+
+    /// Une panne du serveur ne se cache pas derrière un fil local, même avec
+    /// un fil gardé sous la main : un 500 est une réponse, et une réponse
+    /// mérite qu'on la montre.
+    func testAServerAnswerStillShowsItsError() async {
+        let cache = ContentCache(directory: temporaryDirectory())
+        await cache.write(.chat(tripId), richThread().forOfflineCache())
+
+        let opened = await ChatOfflineOpening.thread(
+            after: APIError.server(statusCode: 500, code: nil, message: "Oups."),
+            tripId: tripId,
+            outbox: RecordingOutbox(),
+            content: cache
+        )
+
+        XCTAssertNil(opened)
+    }
+
     // MARK: - Le fil d'essai
 
     /// Le jeu d'essai de la conversation, qui porte ce qui traverse mal : des
     /// vocaux, des fiches de retranscription, des photos, un crédit du jour.
     /// Plus deux bulles qui ne doivent **pas** être gardées.
-    private func richThread() -> ChatThread {
-        var thread = ChatThread.fixture(tripId: tripId)
+    private func richThread(for id: String? = nil) -> ChatThread {
+        var thread = ChatThread.fixture(tripId: id ?? tripId)
         // De quoi en avoir plus de dix quoi que devienne le jeu d'essai : le
         // ticket parle de dix, et un cas qui rougirait parce que la
         // conversation d'essai a maigri ne dirait rien de la promesse.
