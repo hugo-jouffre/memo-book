@@ -118,13 +118,41 @@ public final class AppDependencies {
                 _ = try await api.replacePhoto(
                     entryId: entryId, data: data, filename: filename, mimeType: mimeType
                 )
-            }
+            },
+            // App fermée, c'est iOS qui envoie (T328). Un double sans serveur
+            // ne prépare rien : son tour attend dans la file.
+            handOver: { turn, tripId in
+                guard
+                    let upload = try? await api.prepareChatTurn(
+                        tripId: tripId, turn: ChatTransport.payload(of: turn)
+                    )
+                else { return }
+                try? BackgroundUploads.shared.send(upload, id: turn.id)
+            },
+            takeBack: { await BackgroundUploads.shared.cancelAll() }
         )
 
         // Au démarrage, et pas à l'ouverture d'un écran : c'est ce qui permet
         // de savoir qu'on est hors ligne **avant** de dessiner l'accueil, et de
         // repartir avec ce qu'un lancement précédent avait laissé en file.
         outbox.start()
+
+        // Ce qu'iOS a envoyé sans nous. Seulement avec un vrai serveur : la
+        // session de fond est unique, un aperçu ne doit pas la prendre.
+        if api is MemoBookAPIClient {
+            BackgroundUploads.shared.open()
+            Task { [outbox] in
+                for await event in BackgroundUploads.shared.events {
+                    switch event {
+                    case .arrived(let id, let body):
+                        let receipt = try? JSONDecoder.memoBook.decode(ChatTurnReceipt.self, from: body)
+                        await outbox.noteBackgroundArrival(of: id, receipt: receipt)
+                    case .finished:
+                        BackgroundUploads.shared.acknowledge()
+                    }
+                }
+            }
+        }
 
         // **Au lancement, et pas à l'ouverture du paywall** : un renouvellement,
         // une validation parentale ou un remboursement arrivent quand ils
@@ -240,6 +268,8 @@ public final class AppDependencies {
         // vocaux : ils ne se montrent plus, et ne partent plus, tant que leur
         // compte n'est pas revenu.
         outbox.setAccount(nil)
+        // Et iOS n'envoie plus rien avec la session de quelqu'un qui est parti.
+        await BackgroundUploads.shared.cancelAll()
         // **La tuile du widget cesse de nommer un voyage** (T324). Elle vit
         // hors de l'app, sur un écran d'accueil que n'importe qui regarde :
         // laisser « Rome » après une déconnexion afficherait le voyage de
@@ -573,7 +603,11 @@ public final class AppDependencies {
             }
             return .offline(trip: trip, traveller: traveller, isNew: false)
         }
-        return ChatModel(transport: transport, focusStepId: stepId)
+        return ChatModel(
+            transport: transport,
+            focusStepId: stepId,
+            drafts: .inLibrary(account: outbox.accountId, tripId: tripId)
+        )
     }
 
     /// **Un carnet de la communauté, ouvert** — `GET /v1/gallery/:id` (T236).

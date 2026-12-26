@@ -187,7 +187,7 @@ public final class RecordingModel {
         guard isRecording else { return }
 
         if isPaused {
-            recorder.resume()
+            try? recorder.resume()
             startSampling()
         } else {
             recorder.pause()

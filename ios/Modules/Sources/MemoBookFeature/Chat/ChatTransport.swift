@@ -445,11 +445,20 @@ public struct ChatTransport: Sendable {
         to tripId: String,
         api: any MemoBookAPI
     ) async throws -> ChatTurnReceipt {
+        switch payload(of: turn) {
+        case .text(let text): try await api.sendChatText(tripId: tripId, turn: text)
+        case .voice(let voice): try await api.sendChatVoice(tripId: tripId, turn: voice)
+        case .photos(let photos): try await api.sendChatPhotos(tripId: tripId, turn: photos)
+        }
+    }
+
+    /// Le tour tel que la route le reçoit : **un seul endroit** l'écrit, que
+    /// l'app l'envoie elle-même ou qu'iOS s'en charge (T328).
+    static func payload(of turn: OutgoingTurn) -> ChatTurnPayload {
         switch turn.body {
         case .text(let text, let suggestionId, let entryId):
-            return try await api.sendChatText(
-                tripId: tripId,
-                turn: ChatTextTurn(
+            .text(
+                ChatTextTurn(
                     id: turn.id,
                     text: text,
                     stepId: turn.stepId,
@@ -460,9 +469,8 @@ public struct ChatTransport: Sendable {
                 )
             )
         case .voice(let audio):
-            return try await api.sendChatVoice(
-                tripId: tripId,
-                turn: ChatVoiceTurn(
+            .voice(
+                ChatVoiceTurn(
                     id: turn.id,
                     data: audio.data,
                     filename: audio.filename,
@@ -476,9 +484,8 @@ public struct ChatTransport: Sendable {
                 )
             )
         case .photos(let photos, let capturedAt):
-            return try await api.sendChatPhotos(
-                tripId: tripId,
-                turn: ChatPhotosTurn(
+            .photos(
+                ChatPhotosTurn(
                     id: turn.id,
                     photos: photos,
                     capturedAt: capturedAt,

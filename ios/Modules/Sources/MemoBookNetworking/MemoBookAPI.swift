@@ -299,6 +299,11 @@ public protocol MemoBookAPI: Sendable {
     /// en temps serveur. C'est ce que l'écran sonde tant qu'un tour est en vol.
     func chatUpdates(tripId: String, since: Date) async throws -> ChatThreadUpdate
 
+    /// Un tour de conversation **prêt à partir sans l'app** (T328) — la même
+    /// requête que ``sendChatText(tripId:turn:)`` et ses jumelles, son corps à
+    /// part. `nil` pour un double qui n'a pas de serveur derrière lui.
+    func prepareChatTurn(tripId: String, turn: ChatTurnPayload) async throws -> PreparedUpload?
+
     /// Un texte ou une puce. Le serveur répond tout de suite ; MEMO, ensuite.
     func sendChatText(tripId: String, turn: ChatTextTurn) async throws -> ChatTurnReceipt
 
@@ -499,4 +504,15 @@ public protocol MemoBookAPI: Sendable {
 
     /// Renvoie son lien d'invitation à quelqu'un qui n'est jamais entré.
     func resendInvitation(tripId: String, companionId: String) async throws
+}
+
+extension MemoBookAPI {
+    public func prepareChatTurn(tripId: String, turn: ChatTurnPayload) async throws -> PreparedUpload? { nil }
+}
+
+/// Ce qu'un tour de conversation porte, tel que la route le reçoit.
+public enum ChatTurnPayload: Sendable {
+    case text(ChatTextTurn)
+    case voice(ChatVoiceTurn)
+    case photos(ChatPhotosTurn)
 }
