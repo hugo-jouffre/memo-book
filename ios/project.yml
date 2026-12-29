@@ -68,10 +68,16 @@ targets:
         # Sans ce mode, iOS suspend l'app dès qu'on en sort et la capture
         # s'arrête **en silence** : le fichier garde ce qui précède, la barre
         # reste affichée, et le voyageur croit parler dans un micro qui
-        # n'écoute plus. C'est le seul mode demandé — ni position, ni
+        # n'écoute plus.
+        #
+        # `fetch` depuis T328 : l'actualisation en arrière-plan vide la file des
+        # envois app fermée — voir `BackgroundSending`. Ni position, ni
         # téléchargement.
         UIBackgroundModes:
           - audio
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.memobook.app.file
         # 🔴 **Sans cette clé, la Dynamic Island reste vide** (T323), et sans
         # le moindre message : `ActivityAuthorizationInfo().areActivitiesEnabled`
         # rend simplement `false`, `Activity.request` lève, et le code a l'air

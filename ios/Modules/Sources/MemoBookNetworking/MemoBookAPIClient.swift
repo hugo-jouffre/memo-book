@@ -565,11 +565,33 @@ public actor MemoBookAPIClient: MemoBookAPI {
         return try await send(method: "GET", path: path)
     }
 
+    /// Le même tour, prêt à partir **sans l'app** — voir ``BackgroundUploads``.
+    public func prepareChatTurn(tripId: String, turn: ChatTurnPayload) async throws -> PreparedUpload? {
+        var request = try makeRequest(method: "POST", path: "/v1/trips/\(tripId)/chat")
+        switch turn {
+        case .text(let text):
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            return PreparedUpload(request: request, body: try encoder.encode(text))
+        case .voice(let voice):
+            let form = Self.form(for: voice)
+            request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
+            return PreparedUpload(request: request, body: form.finalized())
+        case .photos(let photos):
+            let form = Self.form(for: photos)
+            request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
+            return PreparedUpload(request: request, body: form.finalized())
+        }
+    }
+
     public func sendChatText(tripId: String, turn: ChatTextTurn) async throws -> ChatTurnReceipt {
         try await send(method: "POST", path: "/v1/trips/\(tripId)/chat", encodableBody: turn)
     }
 
     public func sendChatVoice(tripId: String, turn: ChatVoiceTurn) async throws -> ChatTurnReceipt {
+        try await postForm(Self.form(for: turn), path: "/v1/trips/\(tripId)/chat")
+    }
+
+    private static func form(for turn: ChatVoiceTurn) -> MultipartFormData {
         var form = MultipartFormData()
         form.addField(name: "id", value: turn.id)
         form.addField(name: "capturedAt", value: ISO8601DateFormatter.memoBookString(from: turn.capturedAt))
@@ -596,10 +618,14 @@ public actor MemoBookAPIClient: MemoBookAPI {
         }
         form.addFile(name: "file", filename: turn.filename, mimeType: turn.mimeType, data: turn.data)
 
-        return try await postForm(form, path: "/v1/trips/\(tripId)/chat")
+        return form
     }
 
     public func sendChatPhotos(tripId: String, turn: ChatPhotosTurn) async throws -> ChatTurnReceipt {
+        try await postForm(Self.form(for: turn), path: "/v1/trips/\(tripId)/chat")
+    }
+
+    private static func form(for turn: ChatPhotosTurn) -> MultipartFormData {
         var form = MultipartFormData()
         form.addField(name: "id", value: turn.id)
         form.addField(name: "capturedAt", value: ISO8601DateFormatter.memoBookString(from: turn.capturedAt))
@@ -634,7 +660,7 @@ public actor MemoBookAPIClient: MemoBookAPI {
         for photo in turn.photos {
             form.addFile(name: "file", filename: photo.filename, mimeType: photo.mimeType, data: photo.data)
         }
-        return try await postForm(form, path: "/v1/trips/\(tripId)/chat")
+        return form
     }
 
     /// **La pleine définition d'une photo déjà posée** (T309) : la

@@ -259,7 +259,9 @@ public final class ChatModel {
     private var previewCreditBanner: DailyCreditBanner?
 
     public var composer: ChatComposerMode = .tools
-    public var draft: String = ""
+    public var draft: String = "" {
+        didSet { if draft != oldValue { keepDraft() } }
+    }
 
     /// Le brouillon est une retranscription qu'on corrige, et non un message
     /// qu'on écrit. Le champ s'y étire plus haut — corriger un texte de
@@ -277,6 +279,12 @@ public final class ChatModel {
     public let reader = SpeechReader()
 
     private let transport: ChatTransport
+
+    /// Où ce qui est dans la barre se garde tant que ce n'est pas parti
+    /// (T328). `nil` dans un aperçu ou un test qui ne s'en occupe pas.
+    private let drafts: ComposerDraftStore?
+    private var hasRestoredDrafts = false
+    private var draftWriter: Task<Void, Never>?
 
     /// Le curseur du sondage : le `now` de la dernière lecture, en temps
     /// **serveur** — jamais l'horloge du téléphone, qui peut être fausse.
@@ -318,9 +326,11 @@ public final class ChatModel {
     public init(
         transport: ChatTransport,
         focusStepId: String? = nil,
-        callToActionMemory: ChatCallToActionMemory = .standard
+        callToActionMemory: ChatCallToActionMemory = .standard,
+        drafts: ComposerDraftStore? = nil
     ) {
         self.transport = transport
+        self.drafts = drafts
         self.focusStepId = focusStepId
         self.callToActionMemory = callToActionMemory
     }
@@ -357,7 +367,60 @@ public final class ChatModel {
     /// squelette plutôt qu'une demi-conversation.
     public var isLoading: Bool { thread == nil && errorMessage == nil }
 
+    /// **Ce qu'on n'avait pas fini d'envoyer revient dans la barre** (T328) :
+    /// app fermée, écran quitté, téléphone éteint. Une fois par écran, et
+    /// jamais par-dessus ce qu'on est déjà en train d'écrire ou de dire.
+    ///
+    /// Le vocal passe devant quand il y a les deux : c'est lui que la barre
+    /// montre, et le texte attend dans son champ.
+    private func restoreDrafts() async {
+        guard let drafts, !hasRestoredDrafts else { return }
+        hasRestoredDrafts = true
+
+        if draft.isEmpty, let kept = drafts.text() {
+            editingEntryId = kept.editingEntryId
+            editingOriginalText = kept.editingOriginalText
+            isEditingTranscript = kept.editingEntryId != nil
+            draft = kept.text
+            composer = .writing
+        }
+        if recorder.restore(from: drafts.voice) {
+            returnsToWritingAfterRecording = !draft.isEmpty
+            composer = .speaking
+            let levels = await drafts.voice.levels()
+            // On a pu reprendre pendant la relecture : ce qui vient d'être dit
+            // se range après.
+            if recorder.isRecording { capturedLevels = levels + capturedLevels }
+        }
+    }
+
+    /// Écrit le brouillon, à la fin d'une frappe plutôt qu'à chaque touche.
+    /// Un champ vidé s'écrit tout de suite : un message parti ne doit pas
+    /// revenir au prochain lancement.
+    private func keepDraft() {
+        draftWriter?.cancel()
+        guard drafts != nil else { return }
+        guard !draft.isEmpty else { return saveDraftNow() }
+        draftWriter = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            self?.saveDraftNow()
+        }
+    }
+
+    /// Le brouillon tel qu'il est, sur le disque, maintenant : l'écran s'en va,
+    /// ou l'app passe derrière.
+    public func saveDraftNow() {
+        draftWriter?.cancel()
+        // Avant la relecture, le champ est vide parce qu'on n'a rien lu encore.
+        guard hasRestoredDrafts || !draft.isEmpty else { return }
+        drafts?.save(
+            ComposerTextDraft(text: draft, editingEntryId: editingEntryId, editingOriginalText: editingOriginalText)
+        )
+    }
+
     public func load() async {
+        await restoreDrafts()
         do {
             let loaded: ChatThread
             do {
@@ -520,6 +583,7 @@ public final class ChatModel {
         // Ce qu'on vient de lire, gardé tel qu'on le quitte : les réponses de
         // MEMO arrivées depuis l'ouverture comprises.
         rememberThread()
+        saveDraftNow()
         exchange?.cancel()
         exchange = nil
         poller?.cancel()
@@ -918,6 +982,9 @@ public final class ChatModel {
         // « À la main » : la correction va au souvenir, pas dans le fil.
         if let entryId = editingEntryId {
             editingEntryId = nil
+            // Une correction ne passe pas par la file : sa copie reste sur le
+            // disque jusqu'à ce que le serveur l'ait (T328).
+            drafts?.save(ComposerTextDraft(text: text, editingEntryId: entryId, editingOriginalText: original))
             submitTranscriptEdit(entryId: entryId, text: text, original: original, growthCost: cost)
             return
         }
@@ -1456,6 +1523,7 @@ public final class ChatModel {
                 if growthCost > 0, let served = servedCredit {
                     setServerCredit(served.refreshed(now: .now).consuming(growthCost))
                 }
+                saveDraftNow()
                 turn = .idle
                 send(.text(ChatCopy.editedByHand, suggestionId: "transcript_edited", entryId: entryId))
             } catch is CancellationError {
@@ -1755,7 +1823,7 @@ public final class ChatModel {
 
         Task {
             do {
-                try await recorder.start(tripName: islandTripName)
+                try await recorder.start(tripName: islandTripName, keepingIn: drafts?.voice)
                 microphoneIsDenied = false
                 lastRecordingPhase = .calm
                 startSamplingLevels()
@@ -1825,8 +1893,14 @@ public final class ChatModel {
     }
 
     public func resumeRecording() {
-        recorder.resume()
-        startSamplingLevels(resetting: false)
+        do {
+            try recorder.resume()
+            startSamplingLevels(resetting: false)
+        } catch RecordingError.permissionDenied {
+            microphoneIsDenied = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     public func cancelRecording() {

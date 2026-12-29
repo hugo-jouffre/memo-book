@@ -809,11 +809,29 @@ Trois règles portent tout le reste :
 Ce que l'écran en montre — une boîte, quatre états, et les boutons de bac à
 sable qui les rejouent — est dans `docs/archive/ui-development-journal.md` §9.3.
 
-⚠️ **Un envoi ne survit pas encore à la mise en arrière-plan.** `URLSession` en
-tâche de fond serait la réponse complète, et demande un envoi par fichier et une
-délégation — donc une autre forme de client d'API. En attendant, ce qui n'a pas
-eu le temps de partir reste dans la file et repart au retour dans l'app : rien
-n'est perdu, c'est plus tard.
+### Rien ne tient dans la seule mémoire (T328)
+
+**Ce qui part est écrit avant de partir.** `RecordingOutbox` range le tour sur
+le disque, l'envoie, et ne l'efface qu'une fois arrivé : une app tuée en plein
+envoi le retrouve. `inFlight` dit lesquels sont en vol — un vidage ne les
+renvoie pas, l'accueil ne les compte pas « en attente ».
+
+**Ce qui n'est pas parti est gardé aussi.** `ComposerDraftStore` tient le texte
+et le vocal de la barre, par compte et par voyage, dans `Application Support`.
+⚠️ Le vocal en cours s'écrit en **ADTS** (`.aac`) et non en `.m4a` : un `.m4a`
+que personne n'a refermé ne se lit pas, et c'est exactement ce que laisse un
+téléphone qui s'éteint. `VoiceDraftJoiner` en refait un `.m4a` à l'envoi, sans
+réencoder. Seule la conversation passe `keepingIn:` ; la feuille de l'accueil
+enregistre encore dans un fichier temporaire.
+
+**App fermée, trois relais** (`BackgroundSending`) : trente secondes pour finir
+ce qui part ; puis `BackgroundUploads`, une `URLSession` de fond, qui envoie
+sans l'app dès qu'il y a du réseau ; puis l'actualisation en arrière-plan, pour
+ce qu'iOS ne sait pas faire seul (créer un voyage avant d'y ranger ses tours,
+monter les pleines définitions, repartir à minuit). Un envoi de fond qui
+n'aboutit pas ne dit rien : la fiche est restée, et c'est la file qui sait lire
+un refus. ⚠️ **Balayer l'app du sélecteur arrête tout ça** : c'est la règle
+d'iOS. Rien n'est perdu, ça repart à l'ouverture.
 
 ## Ce qui vit hors de l'app
 

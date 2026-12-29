@@ -93,6 +93,15 @@ public final class AudioRecorder {
     private var meterTask: Task<Void, Never>?
     private var fileURL: URL?
 
+    /// Où le vocal se garde pendant qu'on parle, quand il doit survivre à
+    /// l'app — voir ``VoiceDraft``. `nil` : un fichier temporaire, comme pour
+    /// la feuille de l'accueil.
+    private var keptIn: VoiceDraft?
+
+    /// Ce que contiennent les morceaux déjà clos : le `currentTime` de
+    /// l'enregistreur ne parle que du morceau ouvert.
+    private var closedDuration: TimeInterval = 0
+
     /// **Ce qui a suspendu la capture**, quand elle l'est : le voyageur ou le
     /// système (T323). C'est ce qui permet de ne pas reprendre tout seul un
     /// vocal que le voyageur avait mis en pause — voir
@@ -127,32 +136,32 @@ public final class AudioRecorder {
     ///   `nil` quand l'écran ne le connaît pas : l'îlot écrit alors « Ton
     ///   carnet ». Il ne décide de rien — la destination du vocal est l'affaire
     ///   de l'écran qui l'envoie.
-    public func start(tripName: String? = nil) async throws {
+    /// - Parameter draft: où garder le vocal pendant qu'on parle, pour le
+    ///   retrouver si l'app meurt (T328).
+    public func start(tripName: String? = nil, keepingIn draft: VoiceDraft? = nil) async throws {
         guard !isRecording else { return }
         guard await RecordingPermission.request() else { throw RecordingError.permissionDenied }
 
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.duckOthers])
-            try session.setActive(true)
-        } catch {
-            throw RecordingError.sessionUnavailable(error)
-        }
+        try openSession()
 
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("memo-\(UUID().uuidString).m4a")
-
+        let now = Date.now
         do {
-            let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
-            recorder.isMeteringEnabled = true
-            recorder.record()
-            self.recorder = recorder
+            let url: URL
+            if let draft {
+                try draft.open(at: now)
+                url = try draft.nextSegment()
+            } else {
+                url = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("memo-\(UUID().uuidString).m4a")
+            }
+            try openFile(at: url)
         } catch {
             throw RecordingError.recorderUnavailable(error)
         }
 
-        fileURL = url
-        openedAt = .now
+        keptIn = draft
+        closedDuration = 0
+        openedAt = now
         isRecording = true
         isPaused = false
         pauseCause = nil
@@ -160,6 +169,46 @@ public final class AudioRecorder {
         startMetering()
         listenForInterruptions()
         activity.begin(tripName: tripName)
+    }
+
+    private func openSession() throws {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.duckOthers])
+            try session.setActive(true)
+        } catch {
+            throw RecordingError.sessionUnavailable(error)
+        }
+    }
+
+    private func openFile(at url: URL) throws {
+        let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
+        recorder.isMeteringEnabled = true
+        recorder.record()
+        self.recorder = recorder
+        fileURL = url
+    }
+
+    /// **Reprend le vocal qu'un lancement précédent a laissé** (T328), en
+    /// pause : le micro ne se rouvre jamais tout seul. ``resume()`` continue
+    /// dans un nouveau morceau, ``stop()`` rend le tout.
+    ///
+    /// - Returns: `false` quand il n'y a rien d'audible à reprendre.
+    @discardableResult
+    public func restore(from draft: VoiceDraft) -> Bool {
+        guard !isRecording, let openedAt = draft.openedAt else { return false }
+        let duration = draft.duration
+        guard duration > 0 else { return false }
+
+        keptIn = draft
+        closedDuration = duration
+        elapsed = duration
+        self.openedAt = openedAt
+        isRecording = true
+        isPaused = true
+        pauseCause = .traveller
+        level = 0
+        return true
     }
 
     /// **Un appel, Siri, une autre app qui prend le micro** (T323).
@@ -241,7 +290,7 @@ public final class AudioRecorder {
             // La session a été désactivée sous nos pieds : la rouvrir avant
             // de reprendre, sinon `record()` échoue sans rien dire.
             try? AVAudioSession.sharedInstance().setActive(true)
-            resume()
+            try? resume()
         case .stayPaused:
             break
         }
@@ -266,10 +315,24 @@ public final class AudioRecorder {
         level = 0
     }
 
-    public func resume() {
+    /// - Throws: quand un vocal retrouvé au lancement ne peut pas rouvrir le
+    ///   micro. Il reste alors en pause, et entier.
+    public func resume() throws {
         guard isRecording, isPaused else { return }
 
-        recorder?.record()
+        if recorder == nil, let keptIn {
+            guard RecordingPermission.current == .granted else { throw RecordingError.permissionDenied }
+            try openSession()
+            do {
+                try openFile(at: try keptIn.nextSegment())
+            } catch {
+                throw RecordingError.recorderUnavailable(error)
+            }
+            listenForInterruptions()
+            activity.begin(tripName: nil)
+        } else {
+            recorder?.record()
+        }
         isPaused = false
         pauseCause = nil
         startMetering()
@@ -293,21 +356,42 @@ public final class AudioRecorder {
     /// on garde alors le dernier relevé, qui ne bouge pas plus que le fichier.
     private func refreshElapsed() {
         guard let recorder, recorder.isRecording else { return }
-        elapsed = max(elapsed, recorder.currentTime)
+        elapsed = max(elapsed, closedDuration + recorder.currentTime)
     }
 
     /// Arrête et renvoie le vocal. `nil` si aucun enregistrement n'était en cours.
     public func stop() throws -> RecordedAudio? {
-        guard let recorder, let url = fileURL, let openedAt else { return nil }
+        guard let openedAt, recorder != nil || keptIn != nil else { return nil }
 
         refreshElapsed()
         let duration = elapsed
 
-        recorder.stop()
+        recorder?.stop()
         stopMetering()
+        recorder = nil
 
-        self.recorder = nil
+        let url: URL
+        if let keptIn {
+            url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("memo-\(UUID().uuidString).m4a")
+            do {
+                try VoiceDraftJoiner.join(keptIn.segments, into: url)
+            } catch {
+                // Rien n'est jeté : le vocal reste en pause, sur le disque.
+                closedDuration = duration
+                isPaused = true
+                pauseCause = .traveller
+                level = 0
+                throw RecordingError.recorderUnavailable(error)
+            }
+        } else if let fileURL {
+            url = fileURL
+        } else {
+            return nil
+        }
+
         fileURL = nil
+        closedDuration = 0
         self.openedAt = nil
         isRecording = false
         isPaused = false
@@ -325,6 +409,8 @@ public final class AudioRecorder {
 
         let data = try Data(contentsOf: url)
         guard !data.isEmpty else { throw RecordingError.emptyRecording }
+        keptIn?.discard()
+        keptIn = nil
 
         return RecordedAudio(
             data: data,
@@ -343,6 +429,9 @@ public final class AudioRecorder {
         recorder?.stop()
         stopMetering()
         if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+        keptIn?.discard()
+        keptIn = nil
+        closedDuration = 0
         recorder = nil
         fileURL = nil
         openedAt = nil

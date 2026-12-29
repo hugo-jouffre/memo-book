@@ -34,6 +34,10 @@ struct MemoBookApp: App {
             RootView()
                 .environment(dependencies)
         }
+        // Vider la file app fermée, quand iOS en donne l'occasion (T328).
+        .backgroundTask(.appRefresh(BackgroundSending.refreshIdentifier)) {
+            await BackgroundSending.refresh(dependencies.outbox)
+        }
     }
 }
 

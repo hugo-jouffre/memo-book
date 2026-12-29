@@ -86,6 +86,8 @@ function iso(date: Date | null): string | null {
 
 type MemoForTrip = Memo & {
   members?: (MemoMember & { account?: Account | null })[];
+  /** Le propriétaire — sans lui, un invité ne verrait pas son visage (T344). */
+  owner?: Account | null;
   /** La dernière photo racontée — la photo du voyage à défaut d'une photo choisie. */
   entries?: { media: { storageKey: string; cdnUrl: string | null } | null }[];
   /** **La photo élue** par le voyageur (T270) — `coverPhotoInclude`. */
@@ -169,12 +171,19 @@ export function serializeTrip(
   options: { viewerAccountId: string; dailyCredit?: DailyCredit; publicBaseUrl?: string },
 ) {
   const { dailyCredit } = options;
-  // Les co-voyageurs sont les *autres* : le propriétaire est déjà le titulaire
-  // de l'écran, sa pastille sur sa propre couverture n'apprend rien. Il n'a
-  // d'ailleurs pas de ligne dans `memo_members`, qui ne porte que les autres.
-  const companions = (memo.members ?? [])
-    .filter((member) => member.status !== "removed")
-    .map((member) => serializeCompanion(member));
+  // **Les co-voyageurs sont les autres que celui qui lit** (T344) : sa propre
+  // pastille n'apprend rien à personne. On servait « tous sauf le
+  // propriétaire », ce qui n'est juste que quand c'est lui qui regarde — un
+  // invité voyait la sienne, et jamais le visage de qui l'avait invité. Le
+  // propriétaire n'a pas de ligne dans `memo_members` : il se pose en tête,
+  // comme dans les réglages du voyage.
+  const { viewerAccountId } = options;
+  const companions = [
+    ...(memo.owner && memo.owner.id !== viewerAccountId ? [serializeOwner(memo.owner, viewerAccountId)] : []),
+    ...(memo.members ?? [])
+      .filter((member) => member.status !== "removed" && member.accountId !== viewerAccountId)
+      .map((member) => serializeCompanion(member, viewerAccountId)),
+  ];
 
   // **L'état se lit sur les dates, pas sur la colonne** : un voyage fini hier
   // restait « en cours » tant que personne ne le rouvrait. Voir

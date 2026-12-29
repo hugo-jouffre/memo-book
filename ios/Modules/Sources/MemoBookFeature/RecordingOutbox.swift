@@ -46,11 +46,11 @@ import Observation
 ///    connaît pas `MemoBookAPI`, comme les modèles d'écran ne connaissent pas
 ///    leur route.
 ///
-/// ⚠️ **Un envoi ne survit pas à la mise en arrière-plan.** `URLSession` en
-/// tâche de fond serait la réponse complète ; elle demande un envoi par
-/// fichier et une délégation, donc une autre forme de client d'API. En
-/// attendant, ce qui n'a pas eu le temps de partir reste dans la file et
-/// repart au retour dans l'app — rien n'est perdu, c'est juste plus tard.
+/// **Le disque d'abord, l'envoi ensuite** (T328). Un tour confié est écrit
+/// avant de partir, et effacé quand le serveur l'a : l'app tuée au milieu d'un
+/// envoi le retrouve au lancement. Et quand elle passe derrière, ce qui reste
+/// est confié à iOS, qui l'envoie sans elle — voir ``enterBackground()`` et
+/// ``BackgroundUploads``.
 @MainActor
 @Observable
 public final class RecordingOutbox {
@@ -145,6 +145,20 @@ public final class RecordingOutbox {
     /// comme le reste quand le réseau manque.
     private let replacePhoto: @Sendable (String, Data, String, String) async throws -> Void
 
+    /// Confie un tour à iOS, qui l'enverra app fermée (T328).
+    private let handOver: @Sendable (OutgoingTurn, String) async -> Void
+
+    /// Reprend à iOS ce qu'il n'a pas encore envoyé.
+    private let takeBack: @Sendable () async -> Void
+
+    /// Les tours en train de partir **depuis la mémoire** : ils sont aussi sur
+    /// le disque, et un vidage ne doit ni les renvoyer ni les compter « en
+    /// attente ».
+    private var inFlight: Set<String> = []
+
+    /// L'app est derrière : iOS tient la file.
+    private var isInBackground = false
+
     /// Les voyages créés sur le téléphone que le serveur n'a pas encore vus,
     /// **tous comptes confondus** — voir ``localTrips``.
     private var storedTrips: [PendingTrip] = []
@@ -159,7 +173,7 @@ public final class RecordingOutbox {
     /// Le compte ouvert : ses voyages en attente sont les seuls qu'on montre
     /// et qu'on envoie. `nil` avant l'ouverture de la session, et dans le bac à
     /// sable.
-    private var accountId: String?
+    private(set) var accountId: String?
 
     /// Un vidage a été demandé pendant qu'un autre tournait : il repassera,
     /// pour prendre ce qui est arrivé entre-temps.
@@ -207,7 +221,9 @@ public final class RecordingOutbox {
         createTrip: @escaping @Sendable (TripDraft) async throws -> CreatedTrip = { draft in
             .fixture(draft, id: draft.id)
         },
-        replacePhoto: @escaping @Sendable (String, Data, String, String) async throws -> Void = { _, _, _, _ in }
+        replacePhoto: @escaping @Sendable (String, Data, String, String) async throws -> Void = { _, _, _, _ in },
+        handOver: @escaping @Sendable (OutgoingTurn, String) async -> Void = { _, _ in },
+        takeBack: @escaping @Sendable () async -> Void = {}
     ) {
         self.store = store
         self.trips = trips
@@ -215,6 +231,8 @@ public final class RecordingOutbox {
         self.send = send
         self.createTrip = createTrip
         self.replacePhoto = replacePhoto
+        self.handOver = handOver
+        self.takeBack = takeBack
     }
 
     /// Ouvre la file et se met à l'écoute du réseau. Idempotent : l'appeler
@@ -318,6 +336,14 @@ public final class RecordingOutbox {
         // voyage, qui partira avant lui.
         guard isOnline, !isWaitingForServer(tripId) else { return await queue(turn, for: tripId) }
 
+        // **Sur le disque avant de partir** (T328) : l'app tuée pendant
+        // l'envoi perdait ce qu'elle ne tenait qu'en mémoire. Un disque plein
+        // n'empêche pas d'essayer : ``queue`` le dira si l'envoi échoue aussi.
+        inFlight.insert(turn.id)
+        defer { inFlight.remove(turn.id) }
+        let record = Self.record(for: turn, tripId: tripId)
+        _ = try? await store.enqueue(record, files: Self.files(of: turn))
+
         sending += 1
         // **L'aperçu part d'abord, ici comme au vidage** (T309) : c'est le
         // chemin de l'envoi immédiat, celui que prend une photo choisie avec
@@ -327,6 +353,7 @@ public final class RecordingOutbox {
 
         switch outcome {
         case .sent(let receipt):
+            await store.remove(record)
             noteDelivery(of: 1)
             // Et la pleine définition suit : les vrais octets sont encore là,
             // dans le tour qu'on vient de nous confier.
@@ -356,6 +383,7 @@ public final class RecordingOutbox {
             }
             return delivery
         case .rejected(let reason):
+            await store.remove(record)
             let message = Self.message(for: turn, reason: reason)
             rejection = message
             return .rejected(message)
@@ -406,6 +434,69 @@ public final class RecordingOutbox {
         await task.value
     }
 
+    // MARK: - App fermée (T328)
+
+    /// L'app passe derrière. Ce qui part a le temps de finir — iOS accorde une
+    /// trentaine de secondes, `RootView` les demande —, puis ce qui reste lui
+    /// est confié : il l'enverra seul, tout de suite ou au retour du réseau.
+    ///
+    /// On **attend** l'envoi en vol au lieu de le doubler : deux fois le même
+    /// tour au même instant, c'est au serveur de les départager, et il n'a
+    /// besoin de le faire que lorsqu'on ne peut pas l'éviter.
+    public func enterBackground(patience: Duration = .seconds(15)) async {
+        isInBackground = true
+        let deadline = ContinuousClock.now + patience
+        while isInBackground, isOnline, !inFlight.isEmpty || flushing != nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+
+        let now = Date.now
+        // Les pleines définitions attendent le retour : leur aperçu est déjà
+        // dans le fil. Ce qui attend le crédit, l'illimité ou son voyage aussi
+        // — le serveur les refuserait.
+        for record in await store.all()
+        where record.kind != .fullPhoto && !record.isOnHold(at: now) && !isWaitingForServer(record.tripId) {
+            guard isInBackground else { return }
+            guard let files = try? await store.files(for: record), let turn = Self.turn(from: record, files: files)
+            else { continue }
+            await handOver(Self.previewingPhotos(turn), record.tripId)
+        }
+    }
+
+    /// L'app revient : elle reprend la file à iOS, et la vide elle-même.
+    public func returnToForeground() async {
+        isInBackground = false
+        await takeBack()
+        await flush()
+    }
+
+    /// iOS a fait arriver un tour sans nous. Rien si la file ne le tient plus :
+    /// l'app l'avait renvoyé entre-temps.
+    ///
+    /// - Parameter receipt: `nil` quand la réponse ne se lit pas — le tour est
+    ///   arrivé quand même, comme partout ailleurs.
+    public func noteBackgroundArrival(of id: String, receipt: ChatTurnReceipt?) async {
+        guard let record = await store.all().first(where: { $0.id == id }) else { return }
+        if let receipt, let files = try? await store.files(for: record),
+            let turn = Self.turn(from: record, files: files)
+        {
+            await queueFullPhotos(of: turn, to: record.tripId, receipt: receipt)
+        }
+        await store.remove(record)
+        await refreshCounts()
+        noteDelivery(of: 1)
+        note(.delivered(receipt), of: id, to: record.tripId)
+    }
+
+    /// Ce que l'actualisation en arrière-plan peut avoir à faire, et à partir
+    /// de quand : tout de suite s'il reste quelque chose, à la recharge si tout
+    /// attend le crédit de demain. `nil` : ne pas réveiller l'app pour rien.
+    public func nextBackgroundWork(now: Date = .now) async -> Date? {
+        let records = await store.all().filter { !$0.waitingForUnlimited }
+        if !storedTrips.isEmpty || records.contains(where: { !$0.isOnHold(at: now) }) { return now }
+        return records.compactMap(\.waitingForCreditUntil).min()
+    }
+
     /// Oublie le dernier refus. C'est ce que demande « Réessayer » du bandeau
     /// d'erreur : un message qui survit au geste censé le traiter fait douter
     /// du geste.
@@ -429,7 +520,7 @@ public final class RecordingOutbox {
         // maintenant, c'est le même refus — et une requête de plus à chaque
         // retour dans l'app.
         let now = Date.now
-        let waiting = await store.all().filter { !$0.isOnHold(at: now) }
+        let waiting = await store.all().filter { !$0.isOnHold(at: now) && !inFlight.contains($0.id) }
         await refreshCounts()
         guard !waiting.isEmpty else { return }
 
@@ -581,7 +672,7 @@ public final class RecordingOutbox {
         // voyageur. Les annoncer « en attente du réseau » ferait dire à
         // l'accueil que six souvenirs n'ont pas été envoyés alors qu'ils y
         // sont tous.
-        let all = await store.all().filter { $0.kind != .fullPhoto }
+        let all = await store.all().filter { $0.kind != .fullPhoto && !inFlight.contains($0.id) }
         waitingForUnlimited = all.filter(\.waitingForUnlimited).count
         waitingForCredit = all.filter { !$0.waitingForUnlimited && $0.isWaitingForCredit(at: now) }.count
         pending = all.count - waitingForCredit - waitingForUnlimited
@@ -733,7 +824,13 @@ public final class RecordingOutbox {
             var record = Self.record(for: turn, tripId: tripId)
             record.waitingForCreditUntil = waitingForCreditUntil
             record.waitingForUnlimited = waitingForUnlimited
-            try await store.enqueue(record, files: Self.files(of: turn))
+            // Déjà là quand l'envoi vient d'échouer : la fiche prend sa marque,
+            // et le tour n'est plus en vol — il attend, et ça se compte.
+            let kept = try await store.enqueue(record, files: Self.files(of: turn))
+            if kept.waitingForCreditUntil != waitingForCreditUntil || kept.waitingForUnlimited != waitingForUnlimited {
+                try await store.update(record)
+            }
+            inFlight.remove(turn.id)
             await refreshCounts()
             if waitingForCreditUntil != nil { await scheduleCreditWake() }
             return .queued

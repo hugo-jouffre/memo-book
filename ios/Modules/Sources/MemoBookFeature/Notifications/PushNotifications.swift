@@ -206,6 +206,21 @@ public final class NotificationAppDelegate: NSObject, UIApplicationDelegate, UNU
         // d'autre que réessayer au prochain lancement.
     }
 
+    /// iOS a fini des envois sans l'app, et la réveille pour le lui dire (T328).
+    public func application(
+        _ application: UIApplication,
+        handleEventsForBackgroundURLSession identifier: String,
+        completionHandler: @escaping () -> Void
+    ) {
+        guard identifier == BackgroundUploads.identifier else { return completionHandler() }
+        // `nonisolated(unsafe)` : la fermeture d'UIKit n'est pas `Sendable`, et
+        // elle ne sert qu'ici, rappelée sur l'acteur principal.
+        nonisolated(unsafe) let completionHandler = completionHandler
+        BackgroundUploads.shared.handleEvents {
+            Task { @MainActor in completionHandler() }
+        }
+    }
+
     /// Une notification qui arrive **pendant qu'on est dans l'app** s'affiche
     /// quand même : sans ça, iOS la tait, et la fin d'un voyage passerait
     /// inaperçue parce qu'on regardait son carnet.

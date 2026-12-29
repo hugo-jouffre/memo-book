@@ -29,7 +29,8 @@ import UIKit
 /// ⚠️ **Pas pour les photos du fil** : celles-ci passent par la session
 /// (`/v1/entries/:id/media` la refuse sans en-tête) et par
 /// ``ChatModel/loadImage(_:)``. Ce composant-ci sert les photos **publiques** :
-/// la couverture d'un voyage, l'en-tête de la conversation.
+/// la couverture d'un voyage, l'en-tête de la conversation, le visage d'un
+/// co-voyageur.
 struct RemoteImage<Placeholder: View>: View {
     private let url: URL?
     private let placeholder: () -> Placeholder
@@ -103,6 +104,12 @@ struct RemoteImage<Placeholder: View>: View {
         guard let decoded = await ChatImage.decode(data) else { return }
 
         RemoteImageCache.shared.store(decoded, for: url)
+        // **L'URL a pu changer pendant le décodage**, qui ne s'interrompt pas
+        // (T344) : l'accueil gardé sur le disque montre un visage, le serveur
+        // répond que la photo a été retirée, et ce chargement-ci, annulé mais
+        // pas arrêté, la reposait par-dessus. Elle reste au cache, pour qui la
+        // demandera ; la vue, elle, a changé de sujet.
+        guard !Task.isCancelled else { return }
         image = decoded
     }
 }
@@ -123,15 +130,15 @@ extension RemoteImage where Placeholder == Color {
 /// depuis l'initialiseur d'une vue, avant tout dessin.
 ///
 /// La limite est en **nombre d'images** plutôt qu'en octets : réduites à
-/// 1 024 px, vingt suffisent à couvrir un accueil entier et le fil qu'on en
-/// ouvre.
+/// 1 024 px, quarante suffisent à couvrir un accueil entier, les visages posés
+/// sur ses cartes (T344) et le fil qu'on en ouvre.
 final class RemoteImageCache: @unchecked Sendable {
     static let shared = RemoteImageCache()
 
     private let cache = NSCache<NSURL, UIImage>()
 
     private init() {
-        cache.countLimit = 20
+        cache.countLimit = 40
     }
 
     func image(for url: URL) -> UIImage? {
