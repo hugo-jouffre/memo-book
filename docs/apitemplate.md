@@ -130,8 +130,36 @@ Le back-end exige `status === "success"` **et** un `download_url` : un 200 sans
 URL est traité comme un échec, parce qu'un rendu silencieusement vide serait
 pire qu'une erreur.
 
+**La limite de temps.** Un appel synchrone est coupé à **100 secondes** sur
+`rest-de` (documentation officielle, lue le 29/12/2026) ; en pratique, le refus
+tombe vers 91 s, en `HTTP 400 … Internal error unable to generate PDF`, sans
+nommer le temps. Un carnet de 98 pages d'étapes est passé de justesse le
+23/11/2026 ; à 174 pages et plus, sept refus sur sept. Même page de
+documentation : 4 Mo au plus par requête.
+
+### Un gros carnet part en morceaux, recollés par `POST /v2/merge-pdfs`
+
+Au-delà de 40 pages d'étapes, ou de 3,5 Mo de requête, le serveur coupe le
+carnet (`backend/src/services/bookSlices.ts`), fait composer les morceaux l'un
+après l'autre, puis envoie `{ "urls": [...] }` à `merge-pdfs`, qui répond avec
+`primary_url` (et non `download_url`). C'est le carnet recollé qu'on garde.
+
+- Chaque morceau porte `tranche` (`debut`, `tete`, `fin`), que le gabarit lit
+  pour n'imprimer que ses pages, du bon côté.
+- Les morceaux sont effacés (`delete-object`) dès la fin, réussie ou non ; ils
+  partent aussi avec `expiration=120`, pour que leur lien meure seul si
+  l'effacement échoue.
+- **Le gabarit en ligne doit connaître `tranche`** (dans le dépôt depuis le
+  22/12/2026). Plus ancien, il répéterait la couverture à chaque morceau : le
+  serveur le voit au nombre de pages (`total_pages`) et refuse, en le disant.
+- Un appel par morceau, plus l'assemblage : 239 pages font 6 `create-pdf` et
+  un `merge-pdfs`.
+
+**À VÉRIFIER** par un premier vrai gros carnet : la durée de l'assemblage, et
+que les morceaux à lien expirant se laissent recoller.
+
 **À VÉRIFIER** : l'objet `settings` (taille de papier, marges, orientation,
-`print_background`) et les options `async`, `webhook_url`, `expiration`,
+`print_background`) et les options `async`, `webhook_url`,
 `cloud_storage`, `filename`. Le template définit déjà sa géométrie par une
 règle `@page` (420 × 595 pt) ; reste à confirmer que le réglage du tableau de
 bord ne la surcharge pas — voir « Calibration » plus bas.

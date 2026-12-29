@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Env } from "../env.js";
 import { preparePayload, type RenderProfile } from "./bookPdf.js";
+import { decouperCarnet, teteRepetee, type Morceau } from "./bookSlices.js";
 import { LocalChromiumRenderer } from "./localRenderer.js";
 import { createCityStreetSource, type CityStreetSource } from "./osmCity.js";
 import type { BookPayload } from "./structuring.js";
@@ -21,6 +22,24 @@ export interface BookRenderer {
 
 /** Où le rendu simulé fait semblant de poser ses PDF. Rien n'y est hébergé. */
 export const FAKE_PDF_BASE_URL = "https://pdf.example.test/memobook/";
+
+/** Ce qu'APITemplate répond, les champs qu'on lit. */
+interface ApiTemplateAnswer {
+  status?: string;
+  message?: string;
+  transaction_ref?: string;
+  download_url?: string;
+  /** Le lien de `merge-pdfs`, qui ne s'appelle pas comme celui de `create-pdf`. */
+  primary_url?: string;
+  total_pages?: number;
+}
+
+/**
+ * Combien de minutes vit le lien d'un morceau : largement de quoi composer les
+ * autres et les recoller. Le carnet recollé, lui, garde le réglage du compte,
+ * comme un carnet composé en une fois.
+ */
+const EXPIRATION_MORCEAU_MIN = 120;
 
 /**
  * Rendu du PDF par APITemplate.io, sur le template alimenté par
@@ -44,8 +63,87 @@ export class ApiTemplateRenderer implements BookRenderer {
     const rues = await this.streets?.forPayload(payload);
     const prepared = preparePayload(payload, rues);
 
-    const url = new URL(`${this.baseUrl}/create-pdf`);
-    url.searchParams.set("template_id", this.templateId);
+    // Un carnet qui tient en un appel part comme avant. Au-delà, APITemplate
+    // n'a pas le temps de le composer : il part en morceaux, recollés ensuite.
+    const morceaux = decouperCarnet(prepared);
+    if (morceaux.length === 1) {
+      const { transactionId, pdfUrl } = await this.createPdf(morceaux[0]!);
+      return { transactionId, pdfUrl };
+    }
+    return this.renderSliced(morceaux);
+  }
+
+  /**
+   * Compose les morceaux **l'un après l'autre** — APITemplate refuse les
+   * rafales (HTTP 429) —, puis les fait recoller par `merge-pdfs`.
+   *
+   * Un morceau est une partie du récit de quelqu'un, hébergée à une URL : il ne
+   * doit pas survivre au carnet recollé, que l'assemblage aboutisse ou non. On
+   * l'efface donc toujours à la fin, et son lien expire de toute façon
+   * (`EXPIRATION_MORCEAU_MIN`) si cet effacement échoue.
+   */
+  private async renderSliced(morceaux: Morceau[]): Promise<RenderedBook> {
+    const faits: RenderedBook[] = [];
+    try {
+      for (const [k, morceau] of morceaux.entries()) {
+        const nom = `morceau ${k + 1} sur ${morceaux.length}`;
+        const fait = await this.createPdf(morceau, EXPIRATION_MORCEAU_MIN).catch((cause: unknown) => {
+          const message = cause instanceof Error ? cause.message : String(cause);
+          throw new Error(`${message} (${nom})`, { cause });
+        });
+        faits.push(fait);
+        if (teteRepetee(morceau, fait.pages)) {
+          throw new Error(
+            `Le gabarit en ligne chez APITemplate ne connaît pas \`tranche\` : le ${nom} répète la ` +
+              "couverture. Il faut le synchroniser (docs/apitemplate.md) avant de composer un gros carnet.",
+          );
+        }
+      }
+
+      const body = await this.post("merge-pdfs", {}, { urls: faits.map((f) => f.pdfUrl) }, "l'assemblage");
+      const pdfUrl = body.primary_url ?? body.download_url;
+      if (!pdfUrl) throw new Error("APITemplate a assemblé le carnet sans renvoyer de lien.");
+      return { transactionId: body.transaction_ref ?? "", pdfUrl };
+    } finally {
+      await Promise.allSettled(
+        faits.filter((f) => f.transactionId !== "").map((f) => this.discard(f.transactionId)),
+      );
+    }
+  }
+
+  /** `POST /v2/create-pdf` : un PDF, pour le carnet entier ou un morceau. */
+  private async createPdf(
+    payload: Record<string, unknown>,
+    expirationMin?: number,
+  ): Promise<RenderedBook & { pages: number | undefined }> {
+    const body = await this.post(
+      "create-pdf",
+      {
+        template_id: this.templateId,
+        ...(expirationMin === undefined ? {} : { expiration: String(expirationMin) }),
+      },
+      // `render_profile` décide du fond (blanc imprimeur / crème aperçu).
+      { render_profile: this.profile, ...payload },
+      "le rendu",
+    );
+    if (!body.download_url) {
+      throw new Error("APITemplate a répondu `success` sans `download_url`.");
+    }
+    return {
+      transactionId: body.transaction_ref ?? "",
+      pdfUrl: body.download_url,
+      pages: body.total_pages,
+    };
+  }
+
+  private async post(
+    route: string,
+    query: Record<string, string>,
+    payload: unknown,
+    quoi: string,
+  ): Promise<ApiTemplateAnswer> {
+    const url = new URL(`${this.baseUrl}/${route}`);
+    for (const [cle, valeur] of Object.entries(query)) url.searchParams.set(cle, valeur);
 
     const response = await fetch(url, {
       method: "POST",
@@ -53,33 +151,19 @@ export class ApiTemplateRenderer implements BookRenderer {
         "content-type": "application/json",
         "X-API-KEY": this.apiKey,
       },
-      // `render_profile` décide du fond (blanc imprimeur / crème aperçu).
-      body: JSON.stringify({ render_profile: this.profile, ...prepared }),
+      body: JSON.stringify(payload),
     });
 
-    const body = (await response.json().catch(() => null)) as {
-      status?: string;
-      message?: string;
-      transaction_ref?: string;
-      download_url?: string;
-    } | null;
+    const body = (await response.json().catch(() => null)) as ApiTemplateAnswer | null;
 
     if (!response.ok || body?.status !== "success") {
       throw new Error(
-        `APITemplate a refusé le rendu (HTTP ${response.status}) : ${
+        `APITemplate a refusé ${quoi} (HTTP ${response.status}) : ${
           body?.message ?? "réponse illisible"
         }`,
       );
     }
-
-    if (!body.download_url) {
-      throw new Error("APITemplate a répondu `success` sans `download_url`.");
-    }
-
-    return {
-      transactionId: body.transaction_ref ?? "",
-      pdfUrl: body.download_url,
-    };
+    return body;
   }
 
   /**
