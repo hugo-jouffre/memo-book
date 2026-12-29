@@ -124,6 +124,9 @@ public struct HomeView: View {
     /// cette boîte qui dit pourquoi, et où aller. `false` le reste du temps.
     @State private var showsMicrophoneDenied = false
 
+    /// L'icône de connexion a été touchée : sa phrase est ouverte (T329).
+    @State private var explainsConnection = false
+
     @Environment(\.launchOverlayIsVisible) private var isCoveredByLaunch
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -322,10 +325,13 @@ public struct HomeView: View {
         }
         // Le réseau qui tombe ou qui revient ne se voit pas quand on ne regarde
         // pas l'écran. VoiceOver l'annonce donc, une fois, à chaque changement :
-        // c'est exactement ce que la boîte fait pour quelqu'un qui voit.
-        .onChange(of: model.notice) { _, notice in
-            guard let notice else { return }
-            AccessibilityNotification.Announcement(notice.spokenMessage).post()
+        // c'est exactement ce que l'icône fait pour quelqu'un qui voit.
+        .onChange(of: model.connection) { _, connection in
+            guard let connection else {
+                explainsConnection = false
+                return
+            }
+            AccessibilityNotification.Announcement(connection.spokenMessage).post()
         }
     }
 
@@ -381,13 +387,9 @@ public struct HomeView: View {
         Group {
             greeting.rising(0)
 
-            noticeBox
-                // La boîte apparaît et disparaît **pendant** qu'on regarde
-                // l'écran — une coupure de réseau ne prévient pas. Elle se pose
-                // donc au lieu de surgir, et l'animation vit ici plutôt que
-                // dans le composant : c'est l'écran qui sait que sa valeur a
-                // changé.
-                .animation(.smooth(duration: 0.35), value: model.notice)
+            connectionExplanation
+                .animation(.smooth(duration: 0.35), value: explainsConnection)
+                .animation(.smooth(duration: 0.35), value: model.connection)
                 .rising(1)
 
             if let message = model.errorMessage {
@@ -418,20 +420,29 @@ public struct HomeView: View {
 
     // MARK: - L'état de la connexion
 
-    /// La boîte d'information : hors ligne, vocaux en attente, envoi en cours,
-    /// vocaux arrivés.
-    ///
-    /// Elle est **sous la salutation et au-dessus des voyages**, et elle y
-    /// reste : une bande d'état qui change de place selon le message se
-    /// cherche à chaque fois. Le contenu, lui, vient de ``HomeNotice`` — la vue
-    /// n'écrit pas un mot de ces phrases, comme elle n'écrit pas les titres de
-    /// voyages.
+    /// Ce que l'icône veut dire, pour qui l'a touchée (T329). Fermée par un
+    /// second appui, ou avec l'icône quand tout est rentré dans l'ordre.
     @ViewBuilder
-    private var noticeBox: some View {
-        if let notice = model.notice {
-            BrandNotice(notice.message)
+    private var connectionExplanation: some View {
+        if explainsConnection, let connection = model.connection {
+            BrandNotice(connection.message, tone: .information)
                 .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
         }
+    }
+
+    /// Le bout de l'en-tête : l'état de la connexion, puis la photo.
+    ///
+    /// L'icône ne prend sa place que lorsqu'elle a quelque chose à dire — la
+    /// salutation garde toute sa largeur le reste du temps.
+    private var headerActions: some View {
+        HStack(spacing: 0) {
+            if let connection = model.connection {
+                HomeConnectionButton(connection: connection) { explainsConnection.toggle() }
+                    .transition(.opacity)
+            }
+            avatarButton
+        }
+        .animation(.smooth(duration: 0.35), value: model.connection)
     }
 
     // MARK: - En-tête
@@ -452,7 +463,7 @@ public struct HomeView: View {
             VStack(alignment: .leading, spacing: MemoBookSpacing.xs) {
                 // L'avatar reste **à droite**, comme hors des grandes tailles :
                 // c'est là que le pouce le cherche.
-                avatarButton
+                headerActions
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 Text(title).font(MemoBookFont.greeting).foregroundStyle(MemoBookColor.ink)
             }
@@ -463,7 +474,7 @@ public struct HomeView: View {
                     .foregroundStyle(MemoBookColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                avatarButton
+                headerActions
             }
         }
     }

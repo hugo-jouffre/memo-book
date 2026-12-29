@@ -83,7 +83,7 @@ import kotlin.test.fail
  * ligne : la file reçoit un faux réseau qu'on coupe et qu'on rétablit à la main.
  *
  * Porté de `RecordingOutboxTests.swift`, cas pour cas, sauf :
- * - les cas de l'accueil (`HomeModel`, `HomeNotice` : la boîte d'information, le
+ * - les cas de l'accueil (`HomeModel`, `HomeConnection` : l'icône de connexion, le
  *   bac à sable), qui se porteront avec leur écran ; les deux cas de la bulle
  *   qui suit la file sont repris ici **sur la file**, par l'envoi que
  *   `HomeModel.upload` fait — les deux de la conversation (`ChatModel` : la
@@ -140,7 +140,8 @@ class RecordingOutboxTest {
         until("la file se vide") { outbox.pending.value == 0 }
 
         assertEquals(listOf("trip-1"), sender.sent)
-        assertEquals(1, outbox.justDelivered.value, "L'arrivée se dit, le temps d'être lue.")
+        until("tout est rentré dans l'ordre, et ça se dit") { outbox.isBackOnTrack.value }
+        until("puis l'icône s'en va") { !outbox.isBackOnTrack.value }
     }
 
     /** Le cas qui compte vraiment : l'app a été fermée entre les deux. */

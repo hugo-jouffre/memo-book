@@ -35,6 +35,7 @@ la teinter la réduirait à une silhouette pleine et lui ferait perdre son aplat
 **Commande** — `Cart` `Cart Pending` `Deliver`
 **Compte** — `User` `Settings` `Locker` `Locker Outlined` `Locker checked`
 **Personnalisations du carnet** (29/09/2026, nœud `3595:23807`, monochromes seules) — `Category Ratio` `Category Pages` `Category Decorations` `Category Typos` `Category Extras`
+**Connexion** (T329, 29/12/2026, monochromes, tracés à la main et absents de Figma) — `Wifi` `Wifi Off`
 **Divers** — `Globe` `Link` `Magnifier` `Mountain` `Question` `Star` `Trash`
 `Desktop PC Checked` `Desktop PC Checked-1`
 

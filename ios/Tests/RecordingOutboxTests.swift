@@ -52,7 +52,8 @@ final class RecordingOutboxTests: XCTestCase {
 
         let sent = await sender.sent
         XCTAssertEqual(sent, ["trip-1"])
-        XCTAssertEqual(outbox.justDelivered, 1, "L'arrivée se dit, le temps d'être lue.")
+        try await until("tout est rentré dans l'ordre, et ça se dit") { outbox.isBackOnTrack }
+        try await until("puis l'icône s'en va", timeout: .seconds(4)) { !outbox.isBackOnTrack }
     }
 
     /// **Une photo mise en file avant le 19/11 part quand même** (T295,
@@ -330,28 +331,39 @@ final class RecordingOutboxTests: XCTestCase {
 
     // MARK: - Ce que l'accueil en dit
 
-    func testTheNoticeSaysTheMostUsefulThingFirst() async throws {
+    func testTheConnectionIconFollowsTheNetworkAndTheQueue() async throws {
         let outbox = outbox(sender: Sender())
         let model = HomeModel(source: { .fixture }, outbox: outbox)
         await model.load()
 
-        XCTAssertNil(model.notice, "En ligne et sans rien en vol, la boîte ne s'affiche pas.")
+        XCTAssertNil(model.connection, "En ligne et sans rien en attente, pas d'icône.")
 
         outbox.debugSetOffline(true)
-        XCTAssertEqual(model.notice, .offline)
+        XCTAssertEqual(model.connection, .offline(waiting: 0))
 
-        // Un vocal enregistré hors ligne : la boîte cesse de parler du réseau
-        // pour parler de ce qui attend, qui est l'inquiétude du moment.
         await model.upload(.debugSilence)
-        XCTAssertEqual(model.notice, .waitingForConnection(count: 1))
+        XCTAssertEqual(model.connection, .offline(waiting: 1))
 
         outbox.debugSetOffline(false)
-        try await until("le vocal arrive") { model.notice == .delivered(count: 1) }
+        XCTAssertEqual(model.connection, .catchingUp(waiting: 1), "Pas de vert tant que le vocal n'est pas arrivé.")
+        try await until("le vocal arrive") { model.connection == .restored }
+    }
+
+    /// Un envoi ordinaire n'allume rien : l'icône parle de ce qui manque.
+    func testAnOrdinaryDeliveryShowsNoIcon() async {
+        let outbox = outbox(sender: Sender())
+        let model = HomeModel(source: { .fixture }, outbox: outbox)
+        await model.load()
+
+        await model.upload(.debugSilence)
+
+        XCTAssertEqual(outbox.deliveries, 1)
+        XCTAssertNil(model.connection)
     }
 
     /// Le bouton « + vocal en attente » du bac à sable. Il emprunte le même
     /// chemin qu'un vrai vocal — jusqu'au fichier sur le disque —, sinon il
-    /// montrerait une boîte d'information qui ne prouve rien.
+    /// montrerait un chiffre qui ne prouve rien.
     func testTheSandboxQueuesARealRecording() async {
         let outbox = outbox(sender: Sender())
         let model = HomeModel(source: { .fixture }, outbox: outbox)
@@ -361,30 +373,8 @@ final class RecordingOutboxTests: XCTestCase {
         await model.debugQueueRecording()
 
         XCTAssertEqual(outbox.pending, 1)
-        XCTAssertEqual(model.notice, .waitingForConnection(count: 1))
+        XCTAssertEqual(model.connection, .offline(waiting: 1))
         XCTAssertNil(model.errorMessage)
-    }
-
-    func testEveryNoticeSpeaksWithoutItsMarkup() {
-        let notices: [HomeNotice] = [
-            .offline,
-            .waitingForConnection(count: 1),
-            .waitingForConnection(count: 3),
-            .sending(count: 1),
-            .sending(count: 2),
-            .delivered(count: 1),
-            .delivered(count: 4),
-        ]
-
-        for notice in notices {
-            XCTAssertTrue(notice.message.contains("**"), "\(notice) : rien n'est mis en avant.")
-            XCTAssertFalse(notice.spokenMessage.contains("*"), "\(notice) : VoiceOver lirait des étoiles.")
-        }
-    }
-
-    func testTheSingularIsNotWrittenAsAPlural() {
-        XCTAssertTrue(HomeNotice.delivered(count: 1).message.contains("Ton vocal"))
-        XCTAssertTrue(HomeNotice.delivered(count: 5).message.contains("Tes 5 vocaux"))
     }
 
     // MARK: - La continuité : on raconte, et on voit son vocal partir

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.memobook.core.CreatedTrip
 import com.memobook.core.DailyCredit
 import com.memobook.core.DeletedTrip
+import com.memobook.core.HomeConnection
 import com.memobook.core.HomeFeed
 import com.memobook.core.Traveller
 import com.memobook.core.Trip
@@ -49,7 +50,7 @@ import kotlin.math.roundToInt
  *
  * **Deux lectures du même état.** La vue lit [state], un `StateFlow` qui réunit
  * ce que le modèle sait et ce que la file dit — le réseau, ce qui part, ce qui
- * attend. Les propriétés du modèle ([notice], [errorMessage], [isOffline]…) le
+ * attend. Les propriétés du modèle ([homeConnection], [errorMessage], [isOffline]…) le
  * relisent **tout de suite**, sur les valeurs de la file : c'est ce que font
  * les propriétés calculées d'iOS, et ce que les tests vérifient.
  *
@@ -123,7 +124,7 @@ class HomeModel(
      *   5:00, ni prévenu ni coupé, et le serveur le refusait au retour du
      *   réseau. Relire la file, c'est aussi ne jamais compter deux fois le même
      *   vocal.
-     * @property isOnline, sending, pending, justDelivered, rejection : ce que
+     * @property isOnline, pending, isBackOnTrack, rejection : ce que
      *   la file dit, recopié ici pour que la vue n'ait qu'un état à lire.
      */
     data class State(
@@ -146,9 +147,8 @@ class HomeModel(
         val freshness: ContentFreshness = ContentFreshness.Unknown,
         val unreceivedCosts: Map<String, Int> = emptyMap(),
         val isOnline: Boolean = true,
-        val sending: Int = 0,
         val pending: Int = 0,
-        val justDelivered: Int? = null,
+        val isBackOnTrack: Boolean = false,
         val rejection: String? = null,
     ) {
         /**
@@ -175,26 +175,11 @@ class HomeModel(
         val isOffline: Boolean get() = !isOnline
 
         /**
-         * Ce que la boîte d'information annonce, ou `null` quand il n'y a rien
-         * à dire. **Un seul message à la fois**, dans cet ordre :
-         *
-         * 1. ce qui part **maintenant** — c'est ce qui va changer l'écran ;
-         * 2. ce qui **attend** le réseau — la promesse qu'il faut tenir ;
-         * 3. ce qui vient d'**arriver** — le temps de le lire ;
-         * 4. l'absence de réseau, quand il n'y a rien d'autre à raconter.
-         *
-         * L'ordre n'est pas une hiérarchie de gravité : c'est celui de
-         * l'utilité. Quelqu'un qui a trois vocaux en attente sait déjà qu'il est
-         * hors ligne — ce qu'il veut savoir, c'est qu'ils ne sont pas perdus.
+         * Ce que l'icône de connexion montre, ou `null` quand tout va bien
+         * (T329). La règle est dans [HomeConnection] ; la file dit le reste.
          */
-        val notice: HomeNotice?
-            get() = when {
-                sending > 0 -> HomeNotice.Sending(sending)
-                pending > 0 -> HomeNotice.WaitingForConnection(pending)
-                justDelivered != null -> HomeNotice.Delivered(justDelivered)
-                isOffline -> HomeNotice.Offline
-                else -> null
-            }
+        val connection: HomeConnection?
+            get() = HomeConnection.of(isOnline = isOnline, waiting = pending, isRestored = isBackOnTrack)
 
         /**
          * Le carnet que la feuille « Nouveau carnet » propose de retrouver
@@ -238,12 +223,11 @@ class HomeModel(
     /** Ce que la file dit, d'un bloc. */
     private val connection = combine(
         this.outbox.isOnline,
-        this.outbox.sending,
         this.outbox.pending,
-        this.outbox.justDelivered,
+        this.outbox.isBackOnTrack,
         this.outbox.rejection,
-    ) { isOnline, sending, pending, justDelivered, rejection ->
-        Connection(isOnline, sending, pending, justDelivered, rejection)
+    ) { isOnline, pending, isBackOnTrack, rejection ->
+        Connection(isOnline, pending, isBackOnTrack, rejection)
     }
 
     /** L'état que la vue dessine : celui du modèle, et ce que la file en dit. */
@@ -255,26 +239,23 @@ class HomeModel(
         get() = content.value.with(
             Connection(
                 isOnline = outbox.isOnline.value,
-                sending = outbox.sending.value,
                 pending = outbox.pending.value,
-                justDelivered = outbox.justDelivered.value,
+                isBackOnTrack = outbox.isBackOnTrack.value,
                 rejection = outbox.rejection.value,
             ),
         )
 
     private data class Connection(
         val isOnline: Boolean,
-        val sending: Int,
         val pending: Int,
-        val justDelivered: Int?,
+        val isBackOnTrack: Boolean,
         val rejection: String?,
     )
 
     private fun State.with(connection: Connection): State = copy(
         isOnline = connection.isOnline,
-        sending = connection.sending,
         pending = connection.pending,
-        justDelivered = connection.justDelivered,
+        isBackOnTrack = connection.isBackOnTrack,
         rejection = connection.rejection,
     )
 
@@ -303,8 +284,8 @@ class HomeModel(
     /** Voir [State.isOffline]. */
     val isOffline: Boolean get() = !outbox.isOnline.value
 
-    /** Voir [State.notice]. */
-    val notice: HomeNotice? get() = current.notice
+    /** Voir [State.connection]. */
+    val homeConnection: HomeConnection? get() = current.connection
 
     /** Voir [State.resumableTrip]. */
     val resumableTrip: Trip? get() = current.resumableTrip
@@ -787,16 +768,6 @@ class HomeModel(
             return
         }
         outbox.debugQueue(debugSilence(), tripId)
-    }
-
-    /** Montre l'envoi en cours, quelques secondes. */
-    internal fun debugShowSending() {
-        outbox.debugShowSending(1)
-    }
-
-    /** Montre la confirmation d'arrivée. */
-    internal fun debugShowDelivered() {
-        outbox.debugShowDelivered(1)
     }
 
     private val debugTraveller: Traveller
