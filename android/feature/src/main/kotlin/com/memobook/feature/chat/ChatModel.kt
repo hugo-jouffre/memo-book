@@ -2201,6 +2201,9 @@ class ChatModel(
     /** L'image chargée à cette adresse, ou `null` tant qu'elle ne l'est pas. Collectée par la bulle : seule l'arrivée de **cette** image la redessine. */
     fun image(url: URI): StateFlow<ImageBitmap?> = slot(url).image
 
+    /** L'image est en route : c'est ce que la bulle dit quand ça dure (T331). */
+    fun isLoadingImage(url: URI): StateFlow<Boolean> = slot(url).isLoading
+
     private fun slot(url: URI): ChatImageSlot = imageSlots.getOrPut(url) { ChatImageSlot() }
 
     /** Charge une image du fil, une fois. Un échec n'est pas retenu : la bulle garde sa trame ou ses initiales, et redemande en réapparaissant. */
@@ -2208,6 +2211,7 @@ class ChatModel(
         val slot = slot(url)
         if (slot.image.value != null || url in loadingImages) return
         loadingImages += url
+        slot.mutableIsLoading.value = true
 
         viewModelScope.launch {
             try {
@@ -2216,6 +2220,7 @@ class ChatModel(
                 if (image != null) slot.mutableImage.value = image
             } finally {
                 loadingImages -= url
+                slot.mutableIsLoading.value = false
             }
         }
     }

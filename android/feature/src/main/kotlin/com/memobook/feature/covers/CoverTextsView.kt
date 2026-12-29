@@ -55,6 +55,7 @@ import com.memobook.design.BrandButton
 import com.memobook.design.BrandKeyboardDismissBar
 import com.memobook.design.BrandNotice
 import com.memobook.design.BrandScreenHeader
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandSkeleton
 import com.memobook.design.BrandTextBox
@@ -182,110 +183,114 @@ fun CoverTextsView(model: CoversModel, onDismiss: () -> Unit, modifier: Modifier
     }
 
     CompositionLocalProvider(LocalRefreshCoverPhotos provides { model.refreshPhotoLinks() }) {
-        Column(
-            modifier
-                .fillMaxSize()
-                .background(MemoBookColor.background)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = MemoBookSpacing.screenMargin)
-                .padding(top = MemoBookSpacing.xs, bottom = MemoBookSpacing.l)
-                .animateContentSize(SwiftMotion.snappy(0.25f)),
-            verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.s),
-        ) {
-            BrandScreenHeader(BookCopy.Covers.title, onBack = onDismiss, subtitle = BookCopy.Covers.textsSubtitle)
+        Box(modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(MemoBookColor.background)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = MemoBookSpacing.screenMargin)
+                    .padding(top = MemoBookSpacing.xs, bottom = MemoBookSpacing.l)
+                    .animateContentSize(SwiftMotion.snappy(0.25f)),
+                verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.s),
+            ) {
+                BrandScreenHeader(BookCopy.Covers.title, onBack = onDismiss, subtitle = BookCopy.Covers.textsSubtitle)
 
-            // **Le plat sans texte pâlit dans le rail** (Hugo, 16/09/2026) : une
-            // quatrième de couverture en photo pleine page n'a rien à écrire, et
-            // l'écran n'y proposait aucun crayon sans jamais dire pourquoi. Le
-            // segment reste tapable et pose l'explication.
-            CoverFaceTabs(
-                state.face,
-                onFaceChange = model::setFace,
-                isAvailable = ::hasSomethingToWrite,
-                onUnavailable = { blockedFace = it },
-            )
+                // **Le plat sans texte pâlit dans le rail** (Hugo, 16/09/2026) : une
+                // quatrième de couverture en photo pleine page n'a rien à écrire, et
+                // l'écran n'y proposait aucun crayon sans jamais dire pourquoi. Le
+                // segment reste tapable et pose l'explication.
+                CoverFaceTabs(
+                    state.face,
+                    onFaceChange = model::setFace,
+                    isAvailable = ::hasSomethingToWrite,
+                    onUnavailable = { blockedFace = it },
+                )
 
-            TextsPlate(
-                state = state,
-                model = model,
-                draft = { cover -> cover.copy(title = title, subtitle = subtitle) },
-                acceptsText = acceptsText(state.face),
-                acceptsStats = acceptsStats(state.face),
-                onEditTitle = { open(CoverTextField.Title) },
-                onEditSubtitle = { open(CoverTextField.Subtitle) },
-                onEditStats = { isChoosingStats = true },
-            )
+                TextsPlate(
+                    state = state,
+                    model = model,
+                    draft = { cover -> cover.copy(title = title, subtitle = subtitle) },
+                    acceptsText = acceptsText(state.face),
+                    acceptsStats = acceptsStats(state.face),
+                    onEditTitle = { open(CoverTextField.Title) },
+                    onEditSubtitle = { open(CoverTextField.Subtitle) },
+                    onEditStats = { isChoosingStats = true },
+                )
 
-            val retainedFace = remember { arrayOfNulls<CoverFace>(1) }
-            blockedFace?.let { retainedFace[0] = it }
-            AnimatedVisibility(blockedFace != null, enter = fadeIn(), exit = fadeOut()) {
-                retainedFace[0]?.let { BrandNotice(BookCopy.Covers.noTextHere(it), tone = BrandNotice.Tone.Information) }
-            }
+                val retainedFace = remember { arrayOfNulls<CoverFace>(1) }
+                blockedFace?.let { retainedFace[0] = it }
+                AnimatedVisibility(blockedFace != null, enter = fadeIn(), exit = fadeOut()) {
+                    retainedFace[0]?.let { BrandNotice(BookCopy.Covers.noTextHere(it), tone = BrandNotice.Tone.Information) }
+                }
 
-            // Le champ ouvert par un crayon.
-            //
-            // Un seul à la fois, et seulement pendant qu'on écrit : deux champs
-            // posés en permanence auraient fait de cet écran un formulaire avec
-            // une vignette, alors que c'est une couverture avec des crayons.
-            //
-            // Le titre est une **valeur** — un mot, deux au plus — donc un
-            // `BrandTextField`. Le sous-titre est un **texte** — la signature au
-            // devant, le paragraphe de quatrième au dos — donc un `BrandTextBox`.
-            Box(Modifier.bringIntoViewRequester(fieldsRequester)) {
-                when (editing) {
-                    // L'icône « clavier bas », comme sur le texte : sans elle,
-                    // rien ne rangeait le clavier ouvert sur le titre (Clara,
-                    // 17/09/2026). `BrandTextBox` porte déjà la sienne.
-                    CoverTextField.Title -> BrandKeyboardDismissBar {
-                        BrandTextField(
-                            BookCopy.Covers.Voice.editTitle,
-                            value = title,
-                            onValueChange = { title = it },
-                            field = CoverTextField.Title,
-                            focus = focus,
-                            // Refermer le clavier referme le champ, sinon il reste
-                            // ouvert et vide sous le plat. Chaque champ ne referme
-                            // que **le sien** : quand on passe du titre à la
-                            // signature, le focus du premier retombe à `null`
-                            // pendant que le second s'ouvre, et ce n'est pas une
-                            // fermeture.
-                            onFocusChange = { field ->
-                                focus = field
-                                if (field == null && editing == CoverTextField.Title) editing = null
+                // Le champ ouvert par un crayon.
+                //
+                // Un seul à la fois, et seulement pendant qu'on écrit : deux champs
+                // posés en permanence auraient fait de cet écran un formulaire avec
+                // une vignette, alors que c'est une couverture avec des crayons.
+                //
+                // Le titre est une **valeur** — un mot, deux au plus — donc un
+                // `BrandTextField`. Le sous-titre est un **texte** — la signature au
+                // devant, le paragraphe de quatrième au dos — donc un `BrandTextBox`.
+                Box(Modifier.bringIntoViewRequester(fieldsRequester)) {
+                    when (editing) {
+                        // L'icône « clavier bas », comme sur le texte : sans elle,
+                        // rien ne rangeait le clavier ouvert sur le titre (Clara,
+                        // 17/09/2026). `BrandTextBox` porte déjà la sienne.
+                        CoverTextField.Title -> BrandKeyboardDismissBar {
+                            BrandTextField(
+                                BookCopy.Covers.Voice.editTitle,
+                                value = title,
+                                onValueChange = { title = it },
+                                field = CoverTextField.Title,
+                                focus = focus,
+                                // Refermer le clavier referme le champ, sinon il reste
+                                // ouvert et vide sous le plat. Chaque champ ne referme
+                                // que **le sien** : quand on passe du titre à la
+                                // signature, le focus du premier retombe à `null`
+                                // pendant que le second s'ouvre, et ce n'est pas une
+                                // fermeture.
+                                onFocusChange = { field ->
+                                    focus = field
+                                    if (field == null && editing == CoverTextField.Title) editing = null
+                                },
+                                labelPlacement = BrandTextField.LabelPlacement.Above,
+                            )
+                        }
+                        CoverTextField.Subtitle -> BrandTextBox(
+                            BookCopy.Covers.Voice.editSubtitle,
+                            value = subtitle,
+                            onValueChange = { subtitle = it },
+                            isFocused = isWritingSubtitle,
+                            onFocusChange = { isWriting ->
+                                isWritingSubtitle = isWriting
+                                if (!isWriting && editing == CoverTextField.Subtitle) editing = null
                             },
-                            labelPlacement = BrandTextField.LabelPlacement.Above,
+                            // La signature du devant tient en deux lignes, le texte de
+                            // quatrième en dix : le cadre part de la bonne hauteur
+                            // plutôt que d'en imposer une aux deux.
+                            minimumHeight = if (state.face == CoverFace.Front) 72.dp else 133.dp,
+                            lineSpan = if (state.face == CoverFace.Front) 2..4 else 4..10,
                         )
+                        null -> Unit
                     }
-                    CoverTextField.Subtitle -> BrandTextBox(
-                        BookCopy.Covers.Voice.editSubtitle,
-                        value = subtitle,
-                        onValueChange = { subtitle = it },
-                        isFocused = isWritingSubtitle,
-                        onFocusChange = { isWriting ->
-                            isWritingSubtitle = isWriting
-                            if (!isWriting && editing == CoverTextField.Subtitle) editing = null
-                        },
-                        // La signature du devant tient en deux lignes, le texte de
-                        // quatrième en dix : le cadre part de la bonne hauteur
-                        // plutôt que d'en imposer une aux deux.
-                        minimumHeight = if (state.face == CoverFace.Front) 72.dp else 133.dp,
-                        lineSpan = if (state.face == CoverFace.Front) 2..4 else 4..10,
-                    )
-                    null -> Unit
+                }
+
+                BrandButton(
+                    BookCopy.Covers.validate,
+                    fillsWidth = true,
+                    enabled = state.covers != null && hasSomethingToWrite(state.face),
+                ) {
+                    model.setTexts(title = title, subtitle = subtitle)
+                    onDismiss()
                 }
             }
 
-            BrandButton(
-                BookCopy.Covers.validate,
-                fillsWidth = true,
-                enabled = state.covers != null && hasSomethingToWrite(state.face),
-            ) {
-                model.setTexts(title = title, subtitle = subtitle)
-                onDismiss()
-            }
+            BrandScreenLongWait(state.isLoading, Modifier.navigationBarsPadding())
         }
     }
 

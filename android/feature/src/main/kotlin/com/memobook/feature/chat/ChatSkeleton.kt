@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.memobook.design.BrandBackdrop
 import com.memobook.design.BrandBubbleShape
 import com.memobook.design.BrandChatBubble
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSkeleton
 import com.memobook.design.MemoBookColor
 import com.memobook.design.MemoBookSpacing
@@ -41,18 +42,26 @@ import com.memobook.design.MemoBookSpacing
  */
 @Composable
 fun ChatSkeleton(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .fillMaxSize()
-            .clearAndSetSemantics { contentDescription = "Chargement de la conversation" },
-    ) {
-        BrandBackdrop(Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize()) {
-            SkeletonHeader()
-            SkeletonContent()
-            Spacer(Modifier.weight(1f))
-            SkeletonBar()
+    Box(modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clearAndSetSemantics { contentDescription = "Chargement de la conversation" },
+        ) {
+            BrandBackdrop(Modifier.fillMaxSize())
+            Column(Modifier.fillMaxSize()) {
+                SkeletonHeader()
+                SkeletonContent()
+                Spacer(Modifier.weight(1f))
+                SkeletonBar()
+            }
         }
+        // Hors du squelette, que TalkBack lit d'un bloc : ce mot-là s'annonce.
+        BrandScreenLongWait(
+            isWaiting = true,
+            Modifier.navigationBarsPadding(),
+            clearance = MemoBookSpacing.controlHeight + MemoBookSpacing.xl * 2,
+        )
     }
 }
 

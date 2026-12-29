@@ -44,6 +44,7 @@ import com.memobook.design.BrandBackdrop
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandKeyboardDismissBar
 import com.memobook.design.BrandScreenHeader
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.MemoBookColor
 import com.memobook.design.MemoBookSpacing
 import com.memobook.design.SwiftMotion
@@ -192,6 +193,12 @@ fun OrderView(model: OrderModel, onIntent: (OrderIntent) -> Unit, onBack: () -> 
                     }
                 }
             }
+
+            BrandScreenLongWait(
+                state.phase == OrderModel.Phase.Loading || state.isQuoting,
+                Modifier.navigationBarsPadding(),
+                clearance = MemoBookSpacing.controlHeight + MemoBookSpacing.xl,
+            )
         }
     }
 

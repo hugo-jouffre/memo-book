@@ -2015,6 +2015,11 @@ public final class ChatModel {
         slot(for: url).image
     }
 
+    /// L'image est en route : c'est ce que la bulle dit quand ça dure (T331).
+    public func isLoadingImage(at url: URL) -> Bool {
+        slot(for: url).isLoading
+    }
+
     private func slot(for url: URL) -> ChatImageSlot {
         if let slot = imageSlots[url] { return slot }
         let slot = ChatImageSlot()
@@ -2028,12 +2033,14 @@ public final class ChatModel {
         let slot = slot(for: url)
         guard slot.image == nil, !loadingImages.contains(url) else { return }
         loadingImages.insert(url)
+        slot.isLoading = true
 
         Task { [weak self] in
             guard let self else { return }
             let data = await self.imageData(at: url)
             let image = await ChatImage.decode(data)
             self.loadingImages.remove(url)
+            slot.isLoading = false
             if let image { slot.image = image }
         }
     }

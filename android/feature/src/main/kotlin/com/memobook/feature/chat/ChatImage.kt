@@ -21,6 +21,11 @@ class ChatImageSlot {
     internal val mutableImage = MutableStateFlow<ImageBitmap?>(null)
 
     val image: StateFlow<ImageBitmap?> = mutableImage.asStateFlow()
+
+    internal val mutableIsLoading = MutableStateFlow(false)
+
+    /** La requête est partie et n'a pas répondu. Un échec la remet à faux. */
+    val isLoading: StateFlow<Boolean> = mutableIsLoading.asStateFlow()
 }
 
 /**

@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.memobook.core.LongWaitCopy
 import com.memobook.core.OrderCopy
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandNotice
@@ -92,6 +93,7 @@ internal fun OrderPaymentStep(state: OrderModel.State, onPay: () -> Unit) {
             BrandButton(
                 OrderCopy.Payment.cta,
                 isLoading = state.isSubmitting,
+                waitingTitle = if (state.isConfirmingPayment) LongWaitCopy.payment else null,
                 fillsWidth = true,
                 enabled = state.canContinue && !state.isSubmitting,
                 action = onPay,

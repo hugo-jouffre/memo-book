@@ -106,6 +106,7 @@ struct CoverTextsView: View {
             // `MemoBookColor`.
             .environment(\.colorScheme, .light)
             .task { await model.load() }
+            .brandLongWait(model.isLoading)
             .environment(\.refreshCoverPhotos, { await model.refreshPhotoLinks() })
             .onChange(of: model.cover?.title) { _, _ in readTexts() }
             .onChange(of: model.face) { _, _ in

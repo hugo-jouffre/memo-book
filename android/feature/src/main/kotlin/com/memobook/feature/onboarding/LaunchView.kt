@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.memobook.design.BrandMark
 import com.memobook.design.BrandMarkBackdrop
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandText
 import com.memobook.design.MemoBookColor
 import com.memobook.design.MemoBookFont
@@ -78,6 +79,9 @@ fun LaunchView(developerDetails: String? = null, onDrawingFinished: () -> Unit =
             opacity = BrandMarkBackdrop.drawingOpacity,
             scale = settle.value,
         )
+        // Le M ne dit rien de plus au bout de dix secondes qu'au bout d'une : sur
+        // un réseau qui traîne, la session met longtemps à répondre (T331).
+        BrandScreenLongWait(isWaiting = true, Modifier.navigationBarsPadding(), clearance = MemoBookSpacing.xl)
         if (developerDetails != null) {
             BrandText(
                 text = developerDetails,

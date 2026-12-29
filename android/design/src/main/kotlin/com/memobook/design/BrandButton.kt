@@ -29,8 +29,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,6 +61,11 @@ import androidx.compose.ui.unit.dp
  *   qui doit faire exactement la hauteur du champ d'à côté (Hugo, 03/11/2026).
  *   `null` le laisse se dimensionner tout seul.
  * @param alternate à activer quand le bouton est posé sur un fond sombre.
+ * @param isLoading la roue prend la place de l'icône, et le bouton ne répond
+ *   plus. **Au bout de quatre secondes, le libellé dit qu'on attend**
+ *   (`LongWait`, T331) : aucun bouton n'a à s'en occuper.
+ * @param waitingTitle ce libellé-là, quand l'écran sait ce qu'on attend — « On
+ *   attend Google Play… ». `null` donne « Encore un instant… ».
  * @param isSubdued pour un lien qui n'appelle à rien — « Besoin d'aide ? » :
  *   la taille et le gris du texte secondaire. N'a de sens qu'avec [Style.Link].
  * @param fillsWidth pour les appels à l'action pleine largeur en bas d'écran.
@@ -82,6 +89,7 @@ fun BrandButton(
     roundSide: Dp? = null,
     alternate: Boolean = false,
     isLoading: Boolean = false,
+    waitingTitle: String? = null,
     isSubdued: Boolean = false,
     fillsWidth: Boolean = false,
     enabled: Boolean = true,
@@ -90,6 +98,10 @@ fun BrandButton(
 ) {
     val metrics = BrandButton.Metrics(style, size, isRound, isIconOnly = title == null, fillsWidth)
     val colors = BrandButton.Colors(style, alternate, enabled, isSubdued)
+
+    // Un bouton sans libellé n'en gagne pas un : il n'a pas la place de le montrer.
+    val waitingMessage = rememberLongWaitMessage(isLoading, waitingTitle)
+    val shownTitle = if (title == null) null else waitingMessage ?: title
 
     // Hauteur de la ligne de texte : 1,5 × 16 dans le design system. Elle suit
     // la taille de police pour que le libellé ne soit jamais rogné.
@@ -134,7 +146,10 @@ fun BrandButton(
                 role = Role.Button,
                 onClick = action,
             )
-            .semantics { (title ?: contentDescription)?.let { this.contentDescription = it } },
+            .semantics {
+                (waitingMessage ?: title ?: contentDescription)?.let { this.contentDescription = it }
+                if (waitingMessage != null) liveRegion = LiveRegionMode.Polite
+            },
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -168,9 +183,9 @@ fun BrandButton(
                 }
             }
             if (iconPlacement == BrandButton.IconPlacement.Leading) accessory()
-            if (title != null) {
+            if (shownTitle != null) {
                 BrandText(
-                    text = title,
+                    text = shownTitle,
                     style = when {
                         isSubdued -> MemoBookFont.label
                         size == BrandButton.Size.Regular -> MemoBookFont.button
@@ -180,7 +195,8 @@ fun BrandButton(
                     // Un appel à l'action pleine largeur a le droit de passer à
                     // la ligne ; un bouton d'appoint tient sur une ligne, quitte
                     // à rétrécir d'un cheveu, mais ne se coupe pas au milieu d'un mot.
-                    maxLines = if (fillsWidth && size == BrandButton.Size.Regular) Int.MAX_VALUE else 1,
+                    // Le mot de l'attente, plus long que le libellé, y a toujours droit.
+                    maxLines = if (fillsWidth && size == BrandButton.Size.Regular || shownTitle != title) Int.MAX_VALUE else 1,
                     minimumScaleFactor = if (size == BrandButton.Size.Regular) 1f else 0.85f,
                     // Un libellé qui passe à la ligne se centre, comme le bouton entier.
                     textAlign = TextAlign.Center,

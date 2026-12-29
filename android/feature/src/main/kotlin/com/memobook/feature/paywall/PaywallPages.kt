@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.memobook.core.LongWaitCopy
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandSquiggleDown
 import com.memobook.design.BrandSquiggleUp
@@ -651,6 +652,7 @@ private fun PaywallOfferFooter(price: String, period: String, isPurchasing: Bool
                 icon = painterResource(R.drawable.icon_arrow_forward),
                 iconPlacement = BrandButton.IconPlacement.Trailing,
                 isLoading = isPurchasing,
+                waitingTitle = LongWaitCopy.store,
                 fillsWidth = true,
                 action = onSubscribe,
             )
@@ -685,6 +687,7 @@ private fun PaywallStoreSection(
             style = BrandButton.Style.Secondary,
             size = BrandButton.Size.Medium,
             isLoading = isRestoring,
+            waitingTitle = LongWaitCopy.store,
             enabled = !isPurchasing,
             action = onRestore,
         )

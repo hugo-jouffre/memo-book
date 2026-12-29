@@ -153,6 +153,10 @@ public struct HomeView: View {
             .ignoresSafeArea()
         }
         .environment(\.homeContentHasAppeared, hasAppeared)
+        .brandLongWait(
+            model.isShowingFirstLoad,
+            clearance: MemoBookSpacing.controlHeight + MemoBookSpacing.xl
+        )
         .awaitingServerNotice(isPresented: $showsAwaitingServer, below: DeviceScreen.topSafeInset)
         .brandSheet(isPresented: $isCreatingNotebook) {
             NewNotebookSheet(

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -104,10 +105,12 @@ import com.memobook.design.BrandAlert
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandComingSoonBadge
 import com.memobook.design.BrandKeyboardDismissBar
+import com.memobook.design.BrandLongWait
 import com.memobook.design.BrandNotice
 import com.memobook.design.BrandRefreshFlash
 import com.memobook.design.BrandRow
 import com.memobook.design.BrandRowGroup
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandSkeleton
 import com.memobook.design.BrandTagPill
@@ -371,6 +374,8 @@ internal fun ProfileView(
                 onNewsletter = { if (model.profile != null) model.setNewsletter(it) },
             )
         }
+
+        BrandScreenLongWait(state.isLoading, Modifier.navigationBarsPadding())
 
         PhotoFlowHost(
             avatarPhotos,
@@ -799,6 +804,9 @@ private fun Identity(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs)) {
             ProfileAvatar(profile = profile, pending = pendingAvatar, isUploading = state.isUploadingAvatar, onTap = onAvatarTap)
+
+            // La roue tourne dans le rond, trop petit pour un mot.
+            if (state.isUploadingAvatar) BrandLongWait()
 
             deniedMessage?.let { BrandNotice(it, tone = BrandNotice.Tone.Information) }
 

@@ -81,6 +81,7 @@ public struct BrandButton: View {
     private let roundSide: CGFloat?
     private let alternate: Bool
     private let isLoading: Bool
+    private let waitingTitle: String?
     private let isSubdued: Bool
     private let tint: Color?
     private let fillsWidth: Bool
@@ -97,6 +98,11 @@ public struct BrandButton: View {
     ///     chat, qui doit faire exactement la hauteur du champ d'à côté
     ///     (Hugo, 03/11/2026). `nil` le laisse se dimensionner tout seul.
     ///   - alternate: à activer quand le bouton est posé sur un fond sombre.
+    ///   - isLoading: la roue prend la place de l'icône, et le bouton ne répond
+    ///     plus. **Au bout de quatre secondes, le libellé dit qu'on attend**
+    ///     (``LongWait``, T331) : aucun bouton n'a à s'en occuper.
+    ///   - waitingTitle: ce libellé-là, quand l'écran sait ce qu'on attend —
+    ///     « On attend l'App Store… ». `nil` donne « Encore un instant… ».
     ///   - isSubdued: pour un lien qui n'appelle à rien — « Besoin d'aide ? »
     ///     en bas d'un écran. Il prend alors la taille et le gris du texte
     ///     secondaire au lieu de la typographie des boutons. N'a de sens qu'avec
@@ -119,6 +125,7 @@ public struct BrandButton: View {
         roundSide: CGFloat? = nil,
         alternate: Bool = false,
         isLoading: Bool = false,
+        waitingTitle: String? = nil,
         isSubdued: Bool = false,
         tint: Color? = nil,
         fillsWidth: Bool = false,
@@ -133,6 +140,7 @@ public struct BrandButton: View {
         self.roundSide = roundSide
         self.alternate = alternate
         self.isLoading = isLoading
+        self.waitingTitle = waitingTitle
         self.isSubdued = isSubdued
         self.tint = tint
         self.fillsWidth = fillsWidth
@@ -167,6 +175,9 @@ public struct BrandButton: View {
     /// c'est l'état « Continuer » tant que le formulaire est incomplet.
     @Environment(\.isEnabled) private var isEnabled
 
+    /// Ce que dit le bouton quand l'attente dure, à la place de son libellé.
+    @State private var waitingMessage: String?
+
     public var body: some View {
         Button(action: action) {
             content
@@ -190,23 +201,32 @@ public struct BrandButton: View {
         // Un bouton « small » ou « link » descend sous les 44 pt réglementaires.
         // On agrandit alors la zone tactile sans toucher au dessin.
         .frame(minWidth: MemoBookSpacing.minimumTapTarget, minHeight: MemoBookSpacing.minimumTapTarget)
-        .accessibilityLabel(title ?? "")
+        .accessibilityLabel(shownTitle ?? "")
+        .longWaitMessage($waitingMessage, isWaiting: isLoading, message: waitingTitle)
+    }
+
+    /// Un bouton sans libellé n'en gagne pas un : il n'a pas la place de le
+    /// montrer. VoiceOver, lui, entend l'attente dans tous les cas.
+    private var shownTitle: String? {
+        guard isLoading, title != nil else { return title }
+        return waitingMessage ?? title
     }
 
     @ViewBuilder
     private var content: some View {
         HStack(spacing: gap) {
             if iconPlacement == .leading { leadingAccessory }
-            if let title {
-                Text(title)
+            if let shownTitle {
+                Text(shownTitle)
                     .font(titleFont)
                     // Un appel à l'action pleine largeur a le droit de passer à
                     // la ligne — « Continuer à découvrir mon carnet » y tient
                     // sur deux lignes en taille accessible. Un bouton
                     // **d'appoint**, non : il tient sur une ligne ou il se
                     // rétrécit, mais il ne se coupe pas en deux au milieu d'un
-                    // mot.
-                    .lineLimit(fillsWidth && size == .regular ? nil : 1)
+                    // mot. Le mot de l'attente, plus long que le libellé, a
+                    // toujours ce droit.
+                    .lineLimit(fillsWidth && size == .regular || shownTitle != title ? nil : 1)
                     // Plutôt rétrécir d'un cheveu que rogner : sur un iPhone SE,
                     // deux boutons d'appoint côte à côte gagnent les deux ou
                     // trois points qui leur manquaient.

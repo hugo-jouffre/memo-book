@@ -105,8 +105,13 @@ struct ChatMessageRow: View {
                     reactionBadge(reaction)
                         .padding(.horizontal, MemoBookSpacing.snug)
                 } else {
-                    ChatDeliveryTicks(isDelivered: false)
-                        .padding(.horizontal, MemoBookSpacing.snug)
+                    HStack(spacing: MemoBookSpacing.xs / 2) {
+                        // Plusieurs photos lourdes mettent un quart de minute
+                        // à partir, et la coche seule n'en disait rien (T331).
+                        BrandLongWait(message: sendingMessage, announces: false)
+                        ChatDeliveryTicks(isDelivered: false)
+                    }
+                    .padding(.horizontal, MemoBookSpacing.snug)
                 }
             case .sent:
                 HStack(spacing: MemoBookSpacing.xs / 2) {
@@ -318,6 +323,12 @@ struct ChatMessageRow: View {
     private var isWaiting: Bool {
         message.delivery == .sending || message.delivery.isWaitingForCredit
             || message.delivery.isWaitingForUnlimited
+    }
+
+    /// Ce qui part, quand le départ dure. `nil` : le mot commun.
+    private var sendingMessage: String? {
+        guard case .photos(let attachments) = message.body else { return nil }
+        return LongWaitCopy.photos(count: attachments.count)
     }
 
     private var waitingHint: String {
@@ -688,6 +699,11 @@ struct ChatPhotosBubble: View {
         max(0, attachments.count - ChatMetrics.visiblePhotoCount)
     }
 
+    /// Une photo montrée est encore en route.
+    private var isLoadingPhotos: Bool {
+        shown.contains { $0.displayUrl.map { model.isLoadingImage(at: $0) } ?? false }
+    }
+
     /// Les rangées de la bulle — ``PhotoBubbleGrid``.
     private var rows: [[PhotoAttachment]] {
         PhotoBubbleGrid.rows(of: shown.count).map { Array(shown[$0]) }
@@ -762,6 +778,9 @@ struct ChatPhotosBubble: View {
                         .foregroundStyle(MemoBookColor.ink)
                 }
             }
+            // Posé sur les photos et non dessous : la bulle ne grandit pas, et
+            // le fil ne saute pas sous le doigt.
+            .brandLongWait(isLoadingPhotos, clearance: MemoBookSpacing.xs, announces: false)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(ChatCopy.Voice.photos(count: attachments.count))

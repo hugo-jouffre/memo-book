@@ -123,6 +123,7 @@ public struct BookCustomisationView: View {
         // `MemoBookColor`.
         .environment(\.colorScheme, .light)
         .task { await model.load() }
+        .brandLongWait(model.isLoading)
         // Le changement de nombre de pages cible, quand il compte : une seule
         // feuille, dont le modèle fait avancer le contenu. La refermer au
         // glissé, c'est « Annuler » ou « OK ».

@@ -84,6 +84,7 @@ import com.memobook.core.ChatMessage
 import com.memobook.core.ChatMessageBody
 import com.memobook.core.ChatReaction
 import com.memobook.core.DailyCreditCopy
+import com.memobook.core.LongWaitCopy
 import com.memobook.core.PhotoAttachment
 import com.memobook.core.PhotoBubbleGrid
 import com.memobook.core.TranscriptCard
@@ -92,8 +93,10 @@ import com.memobook.design.ActivitySpinner
 import com.memobook.design.BrandAlert
 import com.memobook.design.BrandBubbleShape
 import com.memobook.design.BrandChatBubble
+import com.memobook.design.BrandLongWait
 import com.memobook.design.BrandMark
 import com.memobook.design.BrandMarkDrawing
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandText
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandWaveform
@@ -617,7 +620,17 @@ private fun DeliveryTicksIfOwn(message: ChatMessage, model: ChatModel) {
             if (model.isWaitingForNetwork(message.id) && reaction != null) {
                 ReactionBadge(reaction, Modifier.padding(horizontal = MemoBookSpacing.snug))
             } else {
-                ChatDeliveryTicks(isDelivered = false, Modifier.padding(horizontal = MemoBookSpacing.snug))
+                Row(
+                    Modifier.padding(horizontal = MemoBookSpacing.snug),
+                    horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Plusieurs photos lourdes mettent un quart de minute à
+                    // partir, et la coche seule n'en disait rien (T331).
+                    val photos = message.body as? ChatMessageBody.Photos
+                    BrandLongWait(message = photos?.let { LongWaitCopy.photos(it.attachments.size) }, announces = false)
+                    ChatDeliveryTicks(isDelivered = false)
+                }
             }
         ChatDelivery.Sent -> Row(
             Modifier.padding(horizontal = MemoBookSpacing.snug),
@@ -891,46 +904,55 @@ fun ChatPhotosBubble(
             onClick(label = ChatCopy.PhotoViewer.hint) { model.viewPhotos(attachments, 0, messageId); true }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2)) {
-            // **Chacune à son format, la largeur entière occupée** (T305).
-            //
-            // Les photos étaient posées dans un carré commun, et un nombre
-            // impair laissait un **trou** à la dernière place — qui se lit
-            // comme une photo qui manque. Une rangée remplit maintenant la
-            // largeur, ses photos y gardent leur format, et la dernière, si
-            // elle est seule, la prend pour elle.
-            val gap = MemoBookSpacing.xs / 2
-            val usableWidth = BrandChatBubble.maximumContentWidth() - BrandBubbleShape.spur
-            shown.chunked(PhotoBubbleGrid.MAXIMUM_PER_ROW).forEachIndexed { rowIndex, row ->
-                val aspects = row.map { it.aspect ?: PhotoBubbleGrid.SQUARE_ASPECT }
-                val height = PhotoBubbleGrid.rowHeight(
-                    aspects = aspects,
-                    width = usableWidth.value.toDouble(),
-                    spacing = gap.value.toDouble(),
-                    maximum = (thumbnail * 2.4f).value.toDouble(),
-                )
-                val widths = PhotoBubbleGrid.widths(
-                    aspects = aspects,
-                    height = height,
-                    width = usableWidth.value.toDouble(),
-                    spacing = gap.value.toDouble(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    row.forEachIndexed { column, attachment ->
-                        ChatPhoto(
-                            attachment,
-                            index = rowIndex * PhotoBubbleGrid.MAXIMUM_PER_ROW + column,
-                            width = widths[column].toFloat().dp,
-                            height = height.toFloat().dp,
-                            attachments = attachments,
-                            model = model,
-                            messageId = messageId,
-                        )
+        // Une photo montrée est encore en route.
+        val isLoadingPhotos = shown.any { photo ->
+            photo.displayUrl?.let { model.isLoadingImage(it).collectAsStateWithLifecycle().value } ?: false
+        }
+        Box {
+            Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2)) {
+                // **Chacune à son format, la largeur entière occupée** (T305).
+                //
+                // Les photos étaient posées dans un carré commun, et un nombre
+                // impair laissait un **trou** à la dernière place — qui se lit
+                // comme une photo qui manque. Une rangée remplit maintenant la
+                // largeur, ses photos y gardent leur format, et la dernière, si
+                // elle est seule, la prend pour elle.
+                val gap = MemoBookSpacing.xs / 2
+                val usableWidth = BrandChatBubble.maximumContentWidth() - BrandBubbleShape.spur
+                shown.chunked(PhotoBubbleGrid.MAXIMUM_PER_ROW).forEachIndexed { rowIndex, row ->
+                    val aspects = row.map { it.aspect ?: PhotoBubbleGrid.SQUARE_ASPECT }
+                    val height = PhotoBubbleGrid.rowHeight(
+                        aspects = aspects,
+                        width = usableWidth.value.toDouble(),
+                        spacing = gap.value.toDouble(),
+                        maximum = (thumbnail * 2.4f).value.toDouble(),
+                    )
+                    val widths = PhotoBubbleGrid.widths(
+                        aspects = aspects,
+                        height = height,
+                        width = usableWidth.value.toDouble(),
+                        spacing = gap.value.toDouble(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEachIndexed { column, attachment ->
+                            ChatPhoto(
+                                attachment,
+                                index = rowIndex * PhotoBubbleGrid.MAXIMUM_PER_ROW + column,
+                                width = widths[column].toFloat().dp,
+                                height = height.toFloat().dp,
+                                attachments = attachments,
+                                model = model,
+                                messageId = messageId,
+                            )
+                        }
                     }
                 }
-            }
 
-            if (hidden > 0) BrandText("+$hidden", MemoBookFont.caption)
+                if (hidden > 0) BrandText("+$hidden", MemoBookFont.caption)
+            }
+            // Posé sur les photos et non dessous : la bulle ne grandit pas, et le
+            // fil ne saute pas sous le doigt.
+            BrandScreenLongWait(isLoadingPhotos, clearance = MemoBookSpacing.xs, announces = false)
         }
     }
 }

@@ -54,6 +54,7 @@ struct OrderPaymentStep: View {
             BrandButton(
                 BookCopy.Order.Payment.cta,
                 isLoading: model.isSubmitting,
+                waitingTitle: model.isConfirmingPayment ? LongWaitCopy.payment : nil,
                 fillsWidth: true
             ) {
                 Task { await model.pay() }

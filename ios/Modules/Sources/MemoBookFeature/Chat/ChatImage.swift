@@ -8,6 +8,8 @@ import UIKit
 @Observable
 final class ChatImageSlot {
     var image: UIImage?
+    /// La requête est partie et n'a pas répondu. Un échec la remet à faux.
+    var isLoading = false
 }
 
 /// Une image du fil, décodée **à la taille où elle se montre**.

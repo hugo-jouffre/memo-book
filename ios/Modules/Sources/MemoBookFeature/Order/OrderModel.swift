@@ -50,6 +50,12 @@ public final class OrderModel {
     public private(set) var order: PrintOrder?
     public private(set) var isSubmitting = false
 
+    /// La carte est acceptée, et on attend que notre serveur l'apprenne — voir
+    /// ``settled(_:)``. **Distinct de ``isSubmitting``**, qui court dès l'appui
+    /// et pendant toute la saisie de la carte : « On confirme ton paiement… »
+    /// y annoncerait un paiement qui n'a pas eu lieu (T331).
+    public private(set) var isConfirmingPayment = false
+
     /// Ce qui a empêché de payer. Affiché **dans la feuille de paiement**, là
     /// où se corrige le choix — pas en haut d'un écran qu'on vient de quitter.
     public private(set) var paymentError: String?
@@ -509,6 +515,9 @@ public final class OrderModel {
     /// suivi relira l'état plus tard de toute façon.
     private func settled(_ placed: PrintOrder) async -> PrintOrder {
         guard let reloadOrder else { return placed }
+
+        isConfirmingPayment = true
+        defer { isConfirmingPayment = false }
 
         for _ in 0..<Self.settlementAttempts {
             try? await Task.sleep(for: .seconds(1))
