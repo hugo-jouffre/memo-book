@@ -383,9 +383,9 @@ private fun StepText(step: TripStep, modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2), verticalAlignment = Alignment.CenterVertically) {
             // Le numéro quitte le titre pour sa pastille : la ligne dit alors
             // **où on était**, et non « Etape n°3 » trois fois de suite (Hugo,
-            // 25/10/2026). Sans lieu, il reste dans le titre — la pastille ne
+            // 25/10/2026). Sans nom, il reste dans le titre — la pastille ne
             // doublerait rien d'autre que lui.
-            if (step.placeName != null) {
+            if (step.name != null) {
                 BrandTagPill("${step.number}", tone = BrandTagPill.Tone.Info, shrinksToFit = true)
             }
             BrandText(step.title, MemoBookFont.bodySemibold, color = MemoBookColor.ink)
@@ -446,7 +446,13 @@ private fun TripStepsEmptyState(title: String, message: String, action: Pair<Str
 // MARK: - Mise en forme
 
 /**
- * **Le lieu**, et « Etape n°1 » seulement quand l'étape n'en a pas (Hugo,
+ * **Le lieu**, sinon le titre de son récit ou son pays (T351,
+ * [TripStep.fallbackTitle]). `null` quand on ne sait rien de tout ça.
+ */
+internal val TripStep.name: String? get() = placeName ?: fallbackTitle
+
+/**
+ * **Son nom**, et « Etape n°1 » seulement quand l'étape n'en a pas (Hugo,
  * 25/10/2026 : « la ville à la place du co-voyageur répété »).
  *
  * Le numéro part alors dans sa pastille, à gauche du titre : une liste
@@ -456,10 +462,10 @@ private fun TripStepsEmptyState(title: String, message: String, action: Pair<Str
  * ⚠️ Sans accent sur le E dans le repli : c'est la copie de la maquette,
  * recopiée telle quelle (R8). Signalée dans la fiche écran.
  */
-internal val TripStep.title: String get() = placeName ?: "Etape n°$number"
+internal val TripStep.title: String get() = name ?: "Etape n°$number"
 
 /**
- * Ce que TalkBack lit d'une carte d'étape : le numéro, le lieu, les dates, et
+ * Ce que TalkBack lit d'une carte d'étape : le numéro, le nom, les dates, et
  * **les co-voyageurs que la carte ne dessine plus**.
  *
  * Une carte dit moins qu'avant à l'œil, pour qu'on la parcoure ; elle ne doit
@@ -468,7 +474,7 @@ internal val TripStep.title: String get() = placeName ?: "Etape n°$number"
 internal val TripStep.spokenLabel: String
     get() = listOfNotNull(
         "Étape $number",
-        placeName,
+        name,
         dateRangeLabel,
         companionsLabel,
         if (validatedAt != null) "validée" else null,

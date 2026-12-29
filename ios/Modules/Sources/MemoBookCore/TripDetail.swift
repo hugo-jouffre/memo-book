@@ -67,12 +67,18 @@ extension TripTransport: Codable {
 public struct TripStep: Codable, Sendable, Hashable, Identifiable {
     public let id: String
 
-    /// Son rang dans le voyage. C'est lui qui nomme l'étape tant qu'elle n'a
-    /// pas de titre — le carnet, lui, en trouvera un.
+    /// Son rang dans le voyage. C'est lui qui nomme l'étape quand elle n'a ni
+    /// lieu ni ``fallbackTitle``.
     public let number: Int
 
     /// Le lieu, tel qu'on le dirait : « Trastevere ».
     public let placeName: String?
+
+    /// **Ce qui nomme l'étape quand le lieu manque** (T351) : le titre de son
+    /// récit, sinon son pays. Le serveur a déjà tranché. `nil` quand le lieu
+    /// est connu, quand il n'y a rien à dire de mieux que le numéro, ou d'un
+    /// serveur qui ne le sert pas encore.
+    public let fallbackTitle: String?
 
     /// Le pays, qui porte le drapeau de la vignette et le filtre « Pays ».
     public let destination: Destination?
@@ -130,6 +136,7 @@ public struct TripStep: Codable, Sendable, Hashable, Identifiable {
         id: String,
         number: Int,
         placeName: String? = nil,
+        fallbackTitle: String? = nil,
         destination: Destination? = nil,
         startDate: Date? = nil,
         endDate: Date? = nil,
@@ -145,6 +152,7 @@ public struct TripStep: Codable, Sendable, Hashable, Identifiable {
         self.id = id
         self.number = number
         self.placeName = placeName
+        self.fallbackTitle = fallbackTitle
         self.destination = destination
         self.startDate = startDate
         self.endDate = endDate
@@ -171,6 +179,7 @@ public struct TripStep: Codable, Sendable, Hashable, Identifiable {
             id: id,
             number: number,
             placeName: placeName,
+            fallbackTitle: fallbackTitle,
             destination: destination,
             startDate: startDate,
             endDate: endDate,

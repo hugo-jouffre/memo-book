@@ -46,8 +46,8 @@ enum class TripTransport(val rawValue: String) {
 data class TripStep(
     val id: String,
 
-    /** Son rang dans le voyage. C'est lui qui nomme l'étape tant qu'elle n'a
-     *  pas de titre — le carnet, lui, en trouvera un. */
+    /** Son rang dans le voyage. C'est lui qui nomme l'étape quand elle n'a ni
+     *  lieu ni [fallbackTitle]. */
     val number: Int,
 
     /** Le lieu, tel qu'on le dirait : « Trastevere ». */
@@ -78,6 +78,14 @@ data class TripStep(
      * paraît pas, faute de savoir quoi effacer.
      */
     val entryIds: List<String>? = null,
+
+    /**
+     * **Ce qui nomme l'étape quand le lieu manque** (T351) : le titre de son
+     * récit, sinon son pays. Le serveur a déjà tranché. `null` quand le lieu
+     * est connu, quand il n'y a rien à dire de mieux que le numéro, ou d'un
+     * serveur qui ne le sert pas encore.
+     */
+    val fallbackTitle: String? = null,
 ) {
     /** La croix du tiroir s'offre : on sait quels souvenirs effacer. */
     val hasDeletableMemories: Boolean get() = !entryIds.isNullOrEmpty()

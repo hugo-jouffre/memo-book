@@ -19,6 +19,7 @@ final class TripStepRowLabelsTests: XCTestCase {
     private func step(
         number: Int = 1,
         place: String? = "Trastevere",
+        fallback: String? = nil,
         companions: [Companion] = [Companion(id: "c-1", name: "Léa Martin")],
         validated: Bool = false
     ) -> TripStep {
@@ -26,6 +27,7 @@ final class TripStepRowLabelsTests: XCTestCase {
             id: "step-\(number)",
             number: number,
             placeName: place,
+            fallbackTitle: fallback,
             destination: nil,
             startDate: nil,
             endDate: nil,
@@ -44,6 +46,15 @@ final class TripStepRowLabelsTests: XCTestCase {
     /// rien d'autre que lui, et une carte sans titre ne dirait rien.
     func testWithoutAPlaceTheNumberComesBackIntoTheTitle() {
         XCTAssertEqual(step(number: 4, place: nil).title, "Etape n°4")
+    }
+
+    /// **Le titre du récit, ou le pays, avant le numéro** (T351) — et VoiceOver
+    /// dit le même nom que la carte.
+    func testWithoutAPlaceTheFallbackTitleNamesTheStep() {
+        let sansLieu = step(number: 4, place: nil, fallback: "Une nuit sous l’orage", companions: [])
+        XCTAssertEqual(sansLieu.title, "Une nuit sous l’orage")
+        XCTAssertEqual(sansLieu.spokenLabel, "Étape 4, Une nuit sous l’orage")
+        XCTAssertEqual(step(fallback: "Une nuit sous l’orage").title, "Trastevere")
     }
 
     /// Le titre ne porte plus les co-voyageurs, sous aucune forme.

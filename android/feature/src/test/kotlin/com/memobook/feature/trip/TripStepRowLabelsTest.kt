@@ -24,12 +24,14 @@ class TripStepRowLabelsTest {
     private fun step(
         number: Int = 1,
         place: String? = "Trastevere",
+        fallback: String? = null,
         companions: List<TripCompanion> = listOf(TripCompanion(id = "c-1", name = "Léa Martin")),
         validated: Boolean = false,
     ) = TripStep(
         id = "step-$number",
         number = number,
         placeName = place,
+        fallbackTitle = fallback,
         companions = companions,
         validatedAt = if (validated) Instant.EPOCH else null,
     )
@@ -46,6 +48,15 @@ class TripStepRowLabelsTest {
     @Test
     fun `sans lieu le numero revient dans le titre`() {
         assertEquals("Etape n°4", step(number = 4, place = null).title)
+    }
+
+    /** Le titre du récit, ou le pays, avant le numéro (T351) — et TalkBack dit le même nom que la carte. */
+    @Test
+    fun `sans lieu le titre du recit nomme l'etape`() {
+        val sansLieu = step(number = 4, place = null, fallback = "Une nuit sous l’orage", companions = emptyList())
+        assertEquals("Une nuit sous l’orage", sansLieu.title)
+        assertEquals("Étape 4, Une nuit sous l’orage", sansLieu.spokenLabel)
+        assertEquals("Trastevere", step(fallback = "Une nuit sous l’orage").title)
     }
 
     @Test
