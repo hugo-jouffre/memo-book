@@ -300,6 +300,11 @@ public struct ChatView: View {
             if isWriting { isWriting = false }
             if holdsKeyboard { holdsKeyboard = false }
         }
+        // L'app passe derrière : iOS peut la tuer sans prévenir, le brouillon
+        // s'écrit maintenant (T328).
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { model.saveDraftNow() }
+        }
         // L'autorisation des notifications, pour la bulle qui les propose :
         // relue au retour au premier plan — des Réglages, souvent.
         .task(id: scenePhase) {

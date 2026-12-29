@@ -452,13 +452,14 @@ public struct RootView: View {
             Text(message)
         }
         .task { await restore() }
-        // « Ce qui n'a pas eu le temps de partir repart au retour dans
-        // l'app » : un envoi ne survit pas à la mise en arrière-plan, et le
+        // L'app passe derrière : la file finit ce qui part, puis confie le
+        // reste à iOS (T328). Au retour elle le reprend et se vide — le
         // moniteur réseau ne dit rien quand c'est le serveur, et non le
         // réseau, qui manquait. Sans effet quand la file est vide.
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { BackgroundSending.begin(for: dependencies.outbox) }
             guard phase == .active else { return }
-            Task { await dependencies.outbox.flush() }
+            Task { await dependencies.outbox.returnToForeground() }
             Task { await leaveIfSessionWasRefused() }
             // Même raison pour un achat qu'Apple a encaissé et que le serveur
             // n'a pas reçu (`awaitingServer`) : StoreKit garde la transaction
