@@ -273,7 +273,8 @@ describe("la tâche d'effacement", () => {
     await queue.publish(JOB_NAMES.render, { renderId: "r" });
 
     expect(send.mock.calls[0]?.[2]).toMatchObject({ retryLimit: 12, retryBackoff: true });
-    expect(send.mock.calls[1]?.[2]).toEqual({});
+    // Le rendu a plus de temps (un gros carnet part en morceaux), pas plus d'essais.
+    expect(send.mock.calls[1]?.[2]).toEqual({ expireInMinutes: 60 });
   });
 });
 
