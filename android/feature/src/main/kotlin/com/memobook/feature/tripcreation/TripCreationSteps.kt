@@ -72,6 +72,7 @@ import com.memobook.core.InviteLink
 import com.memobook.core.NarrationPace
 import com.memobook.core.TripTheme
 import com.memobook.design.BrandButton
+import com.memobook.design.BrandLongWait
 import com.memobook.design.BrandOptionRow
 import com.memobook.design.BrandRangeCalendar
 import com.memobook.design.BrandSkeleton
@@ -873,6 +874,9 @@ internal fun TripAccessCode(
                 BrandSkeleton(width = 88.dp)
             }
         }
+
+        // En ligne, c'est le serveur qui tarde : le mot commun (T331).
+        BrandLongWait(isWaiting = code == null && waitingNote == null)
 
         // Sous la barre d'attente, et seulement hors ligne : pourquoi elle
         // dure, et quand elle cessera (T240, Hugo, 06/10/2026).

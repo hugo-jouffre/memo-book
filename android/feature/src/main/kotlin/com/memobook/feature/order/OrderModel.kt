@@ -127,6 +127,10 @@ class OrderModel(
      * @property errorMessage l'erreur d'une étape, posée en bandeau sous son en-tête.
      * @property ordersWithoutRender on commande un carnet que le serveur n'a pas
      *   encore composé — voir [orderWithoutRender].
+     * @property isConfirmingPayment la carte est acceptée, et on attend que notre
+     *   serveur l'apprenne — voir [settled]. **Distinct de [isSubmitting]**, qui
+     *   court dès l'appui et pendant toute la saisie de la carte : « On confirme
+     *   ton paiement… » y annoncerait un paiement qui n'a pas eu lieu (T331).
      * @property isSavingWhatsApp l'accord de suivi est en train de partir. Le
      *   bouton tourne plutôt que de basculer avant que le serveur ait confirmé.
      * @property shareLink le lien de prévisualisation, une fois demandé. Gardé :
@@ -144,6 +148,7 @@ class OrderModel(
         val quoteError: String? = null,
         val order: PrintOrder? = null,
         val isSubmitting: Boolean = false,
+        val isConfirmingPayment: Boolean = false,
         val paymentError: String? = null,
         val isMissingRender: Boolean = false,
         val errorMessage: String? = null,
@@ -499,7 +504,7 @@ class OrderModel(
                 _state.update { it.copy(paymentError = describe(error)) }
             }
         } finally {
-            _state.update { it.copy(isSubmitting = false) }
+            _state.update { it.copy(isSubmitting = false, isConfirmingPayment = false) }
         }
     }
 
@@ -568,6 +573,7 @@ class OrderModel(
     private suspend fun settled(placed: PrintOrder): PrintOrder {
         val reload = reloadOrder ?: return placed
 
+        _state.update { it.copy(isConfirmingPayment = true) }
         repeat(SETTLEMENT_ATTEMPTS) {
             delay(1.seconds)
             val fresh = try {

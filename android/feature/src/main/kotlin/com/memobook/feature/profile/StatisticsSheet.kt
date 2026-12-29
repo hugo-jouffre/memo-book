@@ -66,6 +66,7 @@ import com.memobook.core.CurrentTripStatistics
 import com.memobook.core.TravelFigures
 import com.memobook.core.TravelStatistics
 import com.memobook.design.ActivitySpinner
+import com.memobook.design.BrandLongWait
 import com.memobook.design.BrandRefreshFlash
 import com.memobook.design.BrandSheet
 import com.memobook.design.BrandSheetHost
@@ -125,6 +126,7 @@ internal fun StatisticsSheet(model: StatisticsModel) {
             Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.s)) {
                 StatisticsCard(
                     statistics = state.statistics,
+                    isLoading = state.isLoading,
                     showsOverall = showsOverall,
                     onShowsOverallChange = { showsOverall = it },
                     showsCurrentTrip = showsCurrentTrip,
@@ -144,6 +146,7 @@ internal fun StatisticsSheet(model: StatisticsModel) {
 @Composable
 private fun StatisticsCard(
     statistics: TravelStatistics?,
+    isLoading: Boolean,
     showsOverall: Boolean,
     onShowsOverallChange: (Boolean) -> Unit,
     showsCurrentTrip: Boolean,
@@ -177,6 +180,13 @@ private fun StatisticsCard(
         )
         CurrentTripSection(statistics, showsCurrentTrip, onShowsCurrentTripChange)
         DetectingLine(statistics?.detectingLabel)
+        BrandLongWait(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = MemoBookSpacing.s)
+                .padding(bottom = MemoBookSpacing.snug),
+            isWaiting = isLoading,
+        )
     }
 }
 

@@ -35,6 +35,7 @@ struct ChatSkeleton: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(BrandBackdrop())
+        .brandLongWait(true, clearance: MemoBookSpacing.controlHeight + MemoBookSpacing.xl * 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Chargement de la conversation")
     }

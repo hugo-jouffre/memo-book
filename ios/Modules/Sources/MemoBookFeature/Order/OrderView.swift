@@ -41,6 +41,10 @@ public struct OrderView: View {
         .environment(\.colorScheme, .light)
         .sheet(item: $systemShare) { BookShareSheet(payload: $0) }
         .task { await model.load() }
+        .brandLongWait(
+            model.phase == .loading || model.isQuoting,
+            clearance: MemoBookSpacing.controlHeight + MemoBookSpacing.xl
+        )
     }
 
     // MARK: - L'en-tête

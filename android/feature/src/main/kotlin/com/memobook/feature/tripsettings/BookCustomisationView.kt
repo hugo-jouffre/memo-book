@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.memobook.core.BookCopy
 import com.memobook.design.BrandHeaderAction
 import com.memobook.design.BrandScreenHeader
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandText
 import com.memobook.design.ErrorBanner
@@ -171,6 +172,8 @@ fun BookCustomisationView(
             onBack = onBack,
             modifier = Modifier.onSizeChanged { headerHeight = it.height },
         )
+
+        BrandScreenLongWait(state.isLoading, Modifier.navigationBarsPadding())
     }
 
     // Le changement de nombre de pages cible, quand il compte : une seule

@@ -226,6 +226,15 @@ dit en une ligne, à l'endroit où il diffère.
 barre masquée emporte, et Android a son geste de retour. `StatusBadge` et
 `EmptyStateView` non plus : seuls les écrans abandonnés d'iOS s'en servent.
 
+### Un chargement long s'explique
+
+La règle est celle d'iOS (`ios/CLAUDE.md`, « Un chargement long s'explique,
+partout », T331) : rien avant 4 s, un mot à 4 s, « C'est plus long que prévu, on
+continue. » à 15 s. `BrandButton(isLoading = …)` le fait tout seul ; un écran en
+barres d'attente pose `BrandScreenLongWait(state.isLoading)` en dernier dans sa
+`Box` ; une roue a `BrandLongWait()` à côté d'elle. Un seul mot diffère : le
+store, « On attend Google Play… ».
+
 ### Captures de référence
 
 Chaque `@Preview` de `:design` est aussi un test de capture (Roborazzi, rendu

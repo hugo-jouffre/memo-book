@@ -8,6 +8,7 @@ import com.memobook.core.OrderSettlement
 import com.memobook.core.OrderStep
 import com.memobook.core.PlacedPrintOrder
 import com.memobook.core.PrintOrder
+import com.memobook.core.PrintOrderStatus
 import com.memobook.core.ResumedOrderPayment
 import com.memobook.payments.PaymentOutcome
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +123,38 @@ class OrderPaymentResumeTest {
             """{"amountCents":4990,"currency":"eur","clientSecret":"pi_x_secret_y","publishableKey":"pk_test_x"}""",
         )
         assertFalse(assertIs<OrderSettlement.Card>(olderServer.settlement, "carte attendue").ticket.googlePayEnabled)
+    }
+
+    /**
+     * « On confirme ton paiement… » ne se dit qu'**une fois la carte acceptée**
+     * (T331) : pendant qu'on la saisit, il n'y a encore rien à confirmer.
+     */
+    @Test
+    fun confirmingStartsOnceTheCardIsAccepted() = runTest {
+        val seen = mutableMapOf<String, Boolean>()
+        lateinit var model: OrderModel
+        lateinit var placed: PrintOrder
+        model = OrderModel(
+            memoId = "memo-1",
+            submit = { memoId, request ->
+                placed = PrintOrder.fixture(memoId = memoId, request = request)
+                PlacedPrintOrder(order = placed, payment = ticket)
+            },
+            presentPayment = {
+                seen["saisie"] = model.state.value.isConfirmingPayment
+                PaymentOutcome.Succeeded
+            },
+            reloadOrder = {
+                seen["relecture"] = model.state.value.isConfirmingPayment
+                placed.copy(status = PrintOrderStatus.Submitted)
+            },
+        )
+        model.load()
+
+        model.pay()
+
+        assertEquals(mapOf("saisie" to false, "relecture" to true), seen)
+        assertFalse(model.state.value.isConfirmingPayment, "L'attente finie, le mot s'en va.")
     }
 
     /**

@@ -180,6 +180,7 @@ public struct ProfileView: View {
             await loadProfile()
             if let opening, sheet == nil { sheet = opening }
         }
+        .brandLongWait(model.isLoading)
         // Ce que le profil sait de l'abonnement sert aux autres écrans : la
         // version du paywall, et l'illimité, qu'on ouvre l'offre depuis la
         // conversation ou les réglages d'un voyage.
@@ -538,6 +539,9 @@ public struct ProfileView: View {
                     isUploading: model.isUploadingAvatar,
                     onTap: avatarPhotos.begin
                 )
+
+                // La roue tourne dans le rond, trop petit pour un mot.
+                if model.isUploadingAvatar { BrandLongWait() }
 
                 if let denied = avatarPhotos.deniedMessage {
                     BrandNotice(denied, tone: .information)

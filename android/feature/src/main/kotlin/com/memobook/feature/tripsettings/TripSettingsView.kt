@@ -71,6 +71,7 @@ import com.memobook.design.BrandRefreshFlash
 import com.memobook.design.BrandRow
 import com.memobook.design.BrandRowGroup
 import com.memobook.design.BrandScreenHeader
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandSkeleton
 import com.memobook.design.BrandTagPill
@@ -326,6 +327,8 @@ fun TripSettingsView(
                     }
                 }
             }
+
+            BrandScreenLongWait(state.isLoading, Modifier.navigationBarsPadding())
 
             AnimatedVisibility(
                 visible = showsPaywall,

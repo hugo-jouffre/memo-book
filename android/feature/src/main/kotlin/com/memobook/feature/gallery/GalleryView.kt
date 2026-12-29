@@ -45,6 +45,7 @@ import com.memobook.core.Gallery
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandFilterChip
 import com.memobook.design.BrandRefreshFlash
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandText
 import com.memobook.design.DeviceScreen
@@ -197,6 +198,11 @@ fun GalleryView(
                 val tripId = state.resumableTripId
                 if (tripId != null) onIntent(HomeIntent.OpenTrip(tripId)) else isCreatingNotebook = true
             }
+
+            BrandScreenLongWait(
+                state.isLoading,
+                clearance = with(density) { callToActionHeight.toDp() } + MemoBookSpacing.xs,
+            )
         }
     }
 

@@ -139,6 +139,7 @@ public struct TripSettingsView: View {
         // `MemoBookColor`.
         .environment(\.colorScheme, .light)
         .task { await model.load() }
+        .brandLongWait(model.isLoading)
         .brandSheet(item: $sheet) { destination in
             switch destination {
             case .dates: TripDatesSheet(model: model)

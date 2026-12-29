@@ -402,6 +402,33 @@ police ou marge codée en dur ailleurs.
   son **contenu**, il remonte jusqu'à l'`UIScrollView`. Une seule vue s'en
   sert, la carte de l'écran d'entrée, qui doit bloquer en bas.
 
+### Un chargement long s'explique, partout
+
+**Aucune attente ne reste muette plus de quatre secondes** (T331, Hugo,
+09/12/2026). Une roue dit « ça travaille » ; au bout d'un moment, elle ne dit
+plus rien, et une requête peut tourner 60 s avant d'échouer. Trois temps, écrits
+une fois dans `MemoBookCore/LongWait.swift` :
+
+| Depuis | Ce qu'on lit |
+|---|---|
+| moins de 4 s | rien — un mot qui paraît et s'en va clignote |
+| 4 s | le mot de l'écran, sinon « Encore un instant… » |
+| 15 s | « C'est plus long que prévu, on continue. » |
+
+Un écran ne compte jamais lui-même. Il choisit l'un des trois :
+
+- **un bouton** : rien à faire, `BrandButton(isLoading:)` change son libellé
+  tout seul. `waitingTitle:` quand on sait ce qu'on attend ;
+- **des barres d'attente** : `.brandLongWait(model.isLoading)` sur l'écran, avec
+  `clearance:` s'il a un bouton en pied ;
+- **une roue** : `BrandLongWait()` à côté d'elle.
+
+⚠️ **Le mot dit ce qui se passe vraiment.** « On confirme ton paiement… » ne
+paraît qu'une fois la carte acceptée (`OrderModel.isConfirmingPayment`), pas
+pendant qu'on la saisit ; et il s'arrête avec l'attente, échec compris. Un écran
+qui a déjà mieux à dire — les phases de la composition, « J'écoute ton
+vocal… », le bandeau hors ligne — garde ses mots, et n'en reçoit pas un second.
+
 ### Une `ScrollView` dans une barre doit se voir imposer sa hauteur
 
 Elle est gourmande sur ses deux axes. Posée dans une barre d'outils, elle se

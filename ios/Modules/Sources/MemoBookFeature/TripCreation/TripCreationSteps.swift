@@ -659,6 +659,9 @@ struct TripAccessCode: View {
 
             // Sous la barre d'attente, et seulement hors ligne : pourquoi elle
             // dure, et quand elle cessera (T240, Hugo, 06/10/2026).
+            // En ligne, c'est le serveur qui tarde : le mot commun (T331).
+            if code == nil, waitingNote == nil { BrandLongWait() }
+
             if code == nil, let waitingNote {
                 Text(waitingNote)
                     .font(MemoBookFont.caption)

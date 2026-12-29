@@ -55,6 +55,10 @@ public struct PublicBookView: View {
             NewNotebookSheet(resumableTrip: nil, onIntent: onIntent)
         }
         .task { await model.load() }
+        .brandLongWait(
+            model.isLoading,
+            clearance: MemoBookSpacing.controlHeight + MemoBookSpacing.xl
+        )
         .animation(.smooth(duration: 0.35), value: model.book)
     }
 

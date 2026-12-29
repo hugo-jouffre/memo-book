@@ -397,6 +397,7 @@ struct TripCreationSkeleton: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Chargement")
+        .brandLongWait(true, clearance: MemoBookSpacing.controlHeight + MemoBookSpacing.xl)
     }
 }
 

@@ -18,7 +18,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +68,7 @@ import com.memobook.core.ChatCopy
 import com.memobook.core.ChatMessageBody
 import com.memobook.core.PhotoAttachment
 import com.memobook.design.ActivitySpinner
+import com.memobook.design.BrandLongWait
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandText
 import com.memobook.design.MemoBookColor
@@ -290,6 +293,9 @@ private fun ViewerHeader(
 private fun ZoomablePhoto(attachment: PhotoAttachment, model: ChatModel, isCurrent: Boolean, onZoomChange: (Boolean) -> Unit) {
     val url = attachment.displayUrl
     var full by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    // Faux dès que la requête a répondu, échec compris : le mot de l'attente ne
+    // promet pas la suite de ce qui s'est arrêté.
+    var isLoading by remember(url) { mutableStateOf(true) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val reduceMotion = isReduceMotionEnabled()
@@ -304,7 +310,12 @@ private fun ZoomablePhoto(attachment: PhotoAttachment, model: ChatModel, isCurre
     LaunchedEffect(url) {
         url ?: return@LaunchedEffect
         model.loadImage(url)
-        full = model.fullScreenImage(url)
+        isLoading = true
+        try {
+            full = model.fullScreenImage(url)
+        } finally {
+            isLoading = false
+        }
     }
     // Quittée, la photo repart à 1×.
     LaunchedEffect(isCurrent) { if (!isCurrent && scale != 1f) reset() }
@@ -360,7 +371,13 @@ private fun ZoomablePhoto(attachment: PhotoAttachment, model: ChatModel, isCurre
                     },
             )
         } else {
-            ActivitySpinner(MemoBookColor.paper)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.snug),
+            ) {
+                ActivitySpinner(MemoBookColor.paper)
+                BrandLongWait(isWaiting = isLoading, color = MemoBookColor.paper)
+            }
         }
     }
 }

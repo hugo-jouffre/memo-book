@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,7 @@ import com.memobook.core.CoverFace
 import com.memobook.design.BrandHeaderAction
 import com.memobook.design.BrandNotice
 import com.memobook.design.BrandScreenHeader
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSegmentedPicker
 import com.memobook.design.BrandSkeleton
 import com.memobook.design.BrandText
@@ -95,73 +97,77 @@ fun CoversView(model: CoversModel, onIntent: (CoversIntent) -> Unit, onBack: () 
     val acceptsText = covers?.acceptsText(state.face) ?: true
 
     CompositionLocalProvider(LocalRefreshCoverPhotos provides { model.refreshPhotoLinks() }) {
-        Column(
-            modifier
-                .fillMaxSize()
-                .background(MemoBookColor.background)
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = MemoBookSpacing.screenMargin)
-                .padding(top = MemoBookSpacing.xs, bottom = MemoBookSpacing.l),
-            verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.s),
-        ) {
-            // **Le chemin vers les personnalisations** (Hugo, 19/10/2026) : les
-            // couvertures et le reste du style se règlent ensemble, et chacun
-            // des deux écrans mène à l'autre par l'angle supérieur droit. Le
-            // signe est celui de la pastille « Décorations » des
-            // personnalisations, pas l'engrenage des réglages du voyage.
-            BrandScreenHeader(BookCopy.Covers.title, onBack = onBack, trailing = {
-                BrandHeaderAction(R.drawable.icon_category_decorations, BookCopy.Preview.customise) {
-                    onIntent(CoversIntent.OpenCustomisation)
-                }
-            })
-
-            CoverFaceTabs(state.face, onFaceChange = model::setFace)
-
-            CoverPlateBlock(model, state, plateWidth = 300.dp)
-
-            // Les trois façons d'en changer.
+        Box(modifier.fillMaxSize()) {
             Column(
                 Modifier
-                    .blocksTouches(covers == null)
-                    .animateContentSize(SwiftMotion.snappy(0.25f)),
-                verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs),
+                    .fillMaxSize()
+                    .background(MemoBookColor.background)
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = MemoBookSpacing.screenMargin)
+                    .padding(top = MemoBookSpacing.xs, bottom = MemoBookSpacing.l),
+                verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.s),
             ) {
-                CoverActionRow(R.drawable.icon_layers, BookCopy.Covers.changeStyle) {
-                    onIntent(CoversIntent.OpenStyle)
-                }
-
-                // **Les deux lignes suivantes pâlissent** quand le style du plat
-                // qu'on regarde ne les porte pas : un aplat n'a pas de photo, une
-                // photo pleine page au dos n'a pas de texte. Elles restent
-                // tapables et posent l'explication.
-                CoverActionRow(R.drawable.icon_picture_frame, BookCopy.Covers.changePhoto, isAvailable = acceptsPhoto) {
-                    if (!acceptsPhoto) {
-                        blockedMessage = BookCopy.Covers.noPhotoHere(state.face)
-                        return@CoverActionRow
+                // **Le chemin vers les personnalisations** (Hugo, 19/10/2026) : les
+                // couvertures et le reste du style se règlent ensemble, et chacun
+                // des deux écrans mène à l'autre par l'angle supérieur droit. Le
+                // signe est celui de la pastille « Décorations » des
+                // personnalisations, pas l'engrenage des réglages du voyage.
+                BrandScreenHeader(BookCopy.Covers.title, onBack = onBack, trailing = {
+                    BrandHeaderAction(R.drawable.icon_category_decorations, BookCopy.Preview.customise) {
+                        onIntent(CoversIntent.OpenCustomisation)
                     }
-                    onIntent(CoversIntent.OpenPhoto)
-                }
+                })
 
-                CoverActionRow(R.drawable.icon_pen, BookCopy.Covers.editTexts, isAvailable = acceptsText) {
-                    if (!acceptsText) {
-                        blockedMessage = BookCopy.Covers.noTextHere(state.face)
-                        return@CoverActionRow
+                CoverFaceTabs(state.face, onFaceChange = model::setFace)
+
+                CoverPlateBlock(model, state, plateWidth = 300.dp)
+
+                // Les trois façons d'en changer.
+                Column(
+                    Modifier
+                        .blocksTouches(covers == null)
+                        .animateContentSize(SwiftMotion.snappy(0.25f)),
+                    verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs),
+                ) {
+                    CoverActionRow(R.drawable.icon_layers, BookCopy.Covers.changeStyle) {
+                        onIntent(CoversIntent.OpenStyle)
                     }
-                    onIntent(CoversIntent.OpenTexts)
+
+                    // **Les deux lignes suivantes pâlissent** quand le style du plat
+                    // qu'on regarde ne les porte pas : un aplat n'a pas de photo, une
+                    // photo pleine page au dos n'a pas de texte. Elles restent
+                    // tapables et posent l'explication.
+                    CoverActionRow(R.drawable.icon_picture_frame, BookCopy.Covers.changePhoto, isAvailable = acceptsPhoto) {
+                        if (!acceptsPhoto) {
+                            blockedMessage = BookCopy.Covers.noPhotoHere(state.face)
+                            return@CoverActionRow
+                        }
+                        onIntent(CoversIntent.OpenPhoto)
+                    }
+
+                    CoverActionRow(R.drawable.icon_pen, BookCopy.Covers.editTexts, isAvailable = acceptsText) {
+                        if (!acceptsText) {
+                            blockedMessage = BookCopy.Covers.noTextHere(state.face)
+                            return@CoverActionRow
+                        }
+                        onIntent(CoversIntent.OpenTexts)
+                    }
+
+                    val retained = remember { arrayOfNulls<String>(1) }
+                    blockedMessage?.let { retained[0] = it }
+                    AnimatedVisibility(blockedMessage != null, enter = fadeIn(), exit = fadeOut()) {
+                        retained[0]?.let { BrandNotice(it, tone = BrandNotice.Tone.Information) }
+                    }
                 }
 
-                val retained = remember { arrayOfNulls<String>(1) }
-                blockedMessage?.let { retained[0] = it }
-                AnimatedVisibility(blockedMessage != null, enter = fadeIn(), exit = fadeOut()) {
-                    retained[0]?.let { BrandNotice(it, tone = BrandNotice.Tone.Information) }
+                state.errorMessage?.let { message ->
+                    ErrorBanner(message = message, retry = { scope.launch { model.reload() } })
                 }
             }
 
-            state.errorMessage?.let { message ->
-                ErrorBanner(message = message, retry = { scope.launch { model.reload() } })
-            }
+            BrandScreenLongWait(state.isLoading, Modifier.navigationBarsPadding())
         }
     }
 }

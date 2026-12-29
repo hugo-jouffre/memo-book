@@ -385,7 +385,10 @@ struct DeletedTripRow: View {
             Spacer(minLength: MemoBookSpacing.xs)
 
             if isRestoring {
-                ProgressView().controlSize(.mini)
+                HStack(spacing: MemoBookSpacing.xs) {
+                    BrandLongWait()
+                    ProgressView().controlSize(.mini)
+                }
             } else {
                 // `isSubdued` : la section est un filet, pas un appel. Un
                 // « Récupérer » plus sombre que le titre du voyage qu'il

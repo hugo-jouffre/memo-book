@@ -45,6 +45,9 @@ struct LaunchView: View {
                 scale: settle
             )
         }
+        // Le M ne dit rien de plus au bout de dix secondes qu'au bout d'une :
+        // sur un réseau qui traîne, la session met longtemps à répondre (T331).
+        .brandLongWait(true, clearance: MemoBookSpacing.xl)
         .environment(\.colorScheme, .light)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("MemoBook, chargement en cours")

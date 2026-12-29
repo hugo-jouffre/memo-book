@@ -126,6 +126,7 @@ public struct TripHomeView: View {
         // L'écran s'ouvre sur le voyage qu'on avait ; quand le serveur en dit
         // plus — une étape de plus, des pages composées —, ça s'anime.
         .brandRefreshFlash(model.freshness.isUpdated)
+        .brandLongWait(model.isLoading)
         .animation(.smooth(duration: 0.35), value: model.detail)
     }
 

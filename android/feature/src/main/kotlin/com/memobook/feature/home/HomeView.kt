@@ -77,6 +77,7 @@ import com.memobook.design.BrandButton
 import com.memobook.design.BrandMarkBackdrop
 import com.memobook.design.BrandNotice
 import com.memobook.design.BrandRefreshFlash
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandSwipeAction
 import com.memobook.design.BrandSwipeDrawer
@@ -472,6 +473,12 @@ fun HomeView(
                     }
                 }
             }
+
+            BrandScreenLongWait(
+                state.isShowingFirstLoad,
+                Modifier.navigationBarsPadding(),
+                clearance = MemoBookSpacing.controlHeight + MemoBookSpacing.xl,
+            )
 
             // **Le paywall, par « Me réabonner ».** Le même écran que celui du
             // profil, dans la version que la session a apprise de l'accueil : un

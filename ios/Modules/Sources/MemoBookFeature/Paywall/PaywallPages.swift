@@ -1,3 +1,4 @@
+import MemoBookCore
 import MemoBookDesign
 import SwiftUI
 
@@ -621,6 +622,7 @@ struct PaywallOffer: View {
                 icon: Image(brand: "IconArrowForward"),
                 iconPlacement: .trailing,
                 isLoading: isPurchasing,
+                waitingTitle: LongWaitCopy.store,
                 fillsWidth: true,
                 action: onSubscribe
             )
@@ -658,6 +660,7 @@ struct PaywallOffer: View {
                 style: .secondary,
                 size: .medium,
                 isLoading: isRestoring,
+                waitingTitle: LongWaitCopy.store,
                 action: onRestore
             )
             .disabled(isPurchasing)

@@ -66,6 +66,7 @@ public struct CoversView: View {
         // `MemoBookColor`.
         .environment(\.colorScheme, .light)
         .task { await model.load() }
+        .brandLongWait(model.isLoading)
         .environment(\.refreshCoverPhotos, { await model.refreshPhotoLinks() })
         // Changer de plat referme l'explication : elle parlait de l'autre.
         .onChange(of: model.face) { _, _ in blockedMessage = nil }

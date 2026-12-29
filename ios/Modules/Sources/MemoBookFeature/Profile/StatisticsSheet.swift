@@ -59,6 +59,12 @@ struct StatisticsSheet: View {
             divider
             currentTripSection
             detectingLine
+            if model.isLoading {
+                BrandLongWait()
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, MemoBookSpacing.s)
+                    .padding(.bottom, MemoBookSpacing.snug)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(MemoBookColor.surface, in: shape)

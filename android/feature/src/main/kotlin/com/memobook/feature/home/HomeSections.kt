@@ -50,6 +50,7 @@ import com.memobook.core.HomeFeed
 import com.memobook.core.Showcase
 import com.memobook.design.ActivitySpinner
 import com.memobook.design.BrandButton
+import com.memobook.design.BrandLongWait
 import com.memobook.design.BrandTagPill
 import com.memobook.design.BrandText
 import com.memobook.design.MemoBookColor
@@ -536,6 +537,7 @@ fun DeletedTripRow(
         }
 
         if (isRestoring) {
+            BrandLongWait()
             ActivitySpinner(MemoBookColor.inkMuted)
         } else {
             // `isSubdued` : la section est un filet, pas un appel. Un

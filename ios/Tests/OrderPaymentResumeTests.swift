@@ -60,6 +60,45 @@ final class OrderPaymentResumeTests: XCTestCase {
         XCTAssertNil(cardsOnly.applePayMerchantId)
     }
 
+    /// « On confirme ton paiement… » ne se dit qu'**une fois la carte acceptée**
+    /// (T331) : pendant qu'on la saisit, il n'y a encore rien à confirmer.
+    func testConfirmingStartsOnceTheCardIsAccepted() async {
+        var model: OrderModel!
+        var seen: [String: Bool] = [:]
+        let ticket = self.ticket
+        var paid: PrintOrder?
+        model = OrderModel(
+            memoId: "memo-1",
+            submit: { memoId, request in
+                paid = PrintOrder(
+                    id: "order-1",
+                    memoId: memoId,
+                    renderId: "render-rome",
+                    status: .submitted,
+                    copies: request.copies,
+                    shipping: request.shipping,
+                    createdAt: .now,
+                    updatedAt: .now
+                )
+                return PlacedPrintOrder(order: .fixture(memoId: memoId, request: request), payment: ticket)
+            },
+            presentPayment: { _ in
+                seen["saisie"] = model.isConfirmingPayment
+                return .succeeded
+            },
+            reloadOrder: { _ in
+                seen["relecture"] = model.isConfirmingPayment
+                return try XCTUnwrap(paid)
+            }
+        )
+        await model.load()
+
+        await model.pay()
+
+        XCTAssertEqual(seen, ["saisie": false, "relecture": true])
+        XCTAssertFalse(model.isConfirmingPayment, "L'attente finie, le mot s'en va.")
+    }
+
     /// « Payer » sur un carnet qu'aucune composition n'a rendu (T224) : le
     /// serveur répond `409 no_render`, et l'étape le dit au lieu de ne rien
     /// faire. Le jeu d'essai du modèle répond comme le serveur.

@@ -158,6 +158,9 @@ private struct ZoomablePhoto: View {
     @Binding var isZoomed: Bool
 
     @State private var image: UIImage?
+    /// Faux dès que la requête a répondu, échec compris : le mot de l'attente
+    /// ne promet pas la suite de ce qui s'est arrêté.
+    @State private var isLoading = true
     @State private var scale: CGFloat = 1
     @State private var baseScale: CGFloat = 1
     @State private var offset: CGSize = .zero
@@ -175,8 +178,11 @@ private struct ZoomablePhoto: View {
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .accessibilityLabel(ChatCopy.PhotoViewer.photo)
                 } else {
-                    ProgressView()
-                        .tint(MemoBookColor.paper)
+                    VStack(spacing: MemoBookSpacing.snug) {
+                        ProgressView()
+                            .tint(MemoBookColor.paper)
+                        BrandLongWait(isWaiting: isLoading, color: MemoBookColor.paper)
+                    }
                         .frame(width: proxy.size.width, height: proxy.size.height)
                 }
             }
@@ -187,6 +193,8 @@ private struct ZoomablePhoto: View {
         }
         .task(id: attachment.displayUrl) {
             guard let url = attachment.displayUrl else { return }
+            isLoading = true
+            defer { isLoading = false }
             image = await model.fullScreenImage(url)
         }
         .onChange(of: isZoomed) { _, zoomed in

@@ -1,5 +1,6 @@
 package com.memobook.feature.tripcreation
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.memobook.core.InviteBase
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.memobook.design.BrandBackdrop
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandKeyboardDismissBar
+import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandSkeleton
 import com.memobook.design.BrandText
 import com.memobook.design.DeviceScreen
@@ -230,7 +232,14 @@ fun TripCreationView(model: TripCreationModel, inviteBase: InviteBase?, onIntent
                     )
 
                     if (showsSkeleton) {
-                        TripCreationSkeleton(Modifier.weight(1f))
+                        Box(Modifier.weight(1f)) {
+                            TripCreationSkeleton(Modifier.fillMaxSize())
+                            BrandScreenLongWait(
+                                isWaiting = true,
+                                Modifier.navigationBarsPadding(),
+                                clearance = MemoBookSpacing.controlHeight + MemoBookSpacing.xl,
+                            )
+                        }
                     } else {
                         // **Tout défile, sauf le bouton.** Même parti pris que
                         // l'écran de bienvenue, et pour la même raison : en
