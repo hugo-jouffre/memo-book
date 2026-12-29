@@ -235,6 +235,7 @@ export function registerOrderRoutes(app: FastifyInstance, context: AppContext): 
             include: { account: true },
             orderBy: { invitedAt: "asc" as const },
           },
+          owner: true,
           renders: {
             where: { status: "ready" },
             orderBy: { createdAt: "desc" as const },

@@ -65,6 +65,8 @@ const tripInclude = {
     include: { account: true },
     orderBy: { invitedAt: "asc" as const },
   },
+  // Un invité voit le visage du propriétaire (T344), qui n'est pas un membre.
+  owner: true,
   // **La photo du voyage quand aucune n'a été choisie** : la règle vit dans
   // `tripPhotos.ts`, et toutes les routes la lisent là — la conversation
   // comprise, qui ne l'élisait pas (28/10/2026). ⚠️ À ne pas confondre avec la
