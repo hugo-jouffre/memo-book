@@ -124,7 +124,9 @@ properties:
         type: object
         description: >
           Un morceau du carnet, quand l'atelier le coupe pour tenir dans les 6 Mo
-          d'une requête APITemplate (`merge-pdfs` recolle les morceaux). `debut` :
+          d'une requête APITemplate, ou le serveur pour tenir dans ses 100
+          secondes (`merge-pdfs` recolle les morceaux). Jamais posé par l'IA.
+          `debut` :
           le rang, dans les `days` du carnet entier, de la première page de
           journée du morceau — il fixe les pages de gauche et le tracé. `tete` :
           le morceau porte la couverture, le colophon et l'introduction. `fin` :

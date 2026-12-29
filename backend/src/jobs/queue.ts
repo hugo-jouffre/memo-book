@@ -61,6 +61,10 @@ export type JobName = (typeof JOB_NAMES)[keyof typeof JOB_NAMES];
  */
 const RETRY_POLICIES: Partial<Record<JobName, PgBoss.SendOptions>> = {
   [JOB_NAMES.eraseTrace]: { retryLimit: 12, retryDelay: 60, retryBackoff: true },
+  // Un gros carnet se compose en morceaux, l'un après l'autre
+  // (`services/bookSlices.ts`) : au bout du quart d'heure par défaut, pg-boss
+  // le croirait perdu et en lancerait un second à côté.
+  [JOB_NAMES.render]: { expireInMinutes: 60 },
   // Le relevé du jour échoue exprès sur une instance sans feuille configurée
   // (`jobs/exportStats.ts`) : on le repropose toutes les 5 minutes, une heure
   // durant, le temps que la bonne instance le prenne.
