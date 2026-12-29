@@ -330,6 +330,18 @@ final class ChatThreadDecodingTests: XCTestCase {
         XCTAssertEqual(intent, .openPreview)
     }
 
+    /// Une étape sans lieu se nomme par le titre de son récit, comme sur
+    /// l'accueil du voyage — et par son seul numéro d'un serveur plus ancien (T350).
+    func testAStepWithoutAPlaceTakesItsFallbackTitle() throws {
+        func label(_ json: String) throws -> String {
+            try JSONDecoder.memoBook.decode(ChatContextStep.self, from: Data(json.utf8)).label
+        }
+        XCTAssertEqual(try label(#"{"id":"a","number":4,"fallbackTitle":"Une nuit"}"#), "Étape 4 · Une nuit")
+        XCTAssertEqual(
+            try label(#"{"id":"a","number":4,"placeName":"Ubud","fallbackTitle":"Une nuit"}"#), "Étape 4 · Ubud")
+        XCTAssertEqual(try label(#"{"id":"a","number":4}"#), "Étape 4")
+    }
+
     /// Un temps ou un classement que cette version ne connaît pas ne casse pas
     /// le fil — même parti que `Status.unknown`.
     func testUnknownPhaseAndDispositionSurvive() throws {

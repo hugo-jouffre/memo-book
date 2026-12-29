@@ -61,6 +61,7 @@ import {
   suggestionIdsOf,
   type ChatTurnStatus,
   type MemoForChat,
+  type StoryTitle,
   type ThreadOutlineRow,
 } from "./chatSerializers.js";
 
@@ -204,22 +205,18 @@ interface ThreadOutline {
    * et les fiches dont le souvenir a bougé — une transcription qui arrive
    * n'écrit aucun message, c'est `entries.updatedAt` qui la fait revenir.
    *
-   * **Le prédicat est celui d'avant, au caractère près.** Il ne se calcule
-   * plus sur le fil rattaché, mais sur cette lecture légère : c'est tout ce
-   * qui change. Et il se calcule sur **les mêmes lignes** que la numérotation
-   * des fiches et les puces, donc un message rendu a toujours son numéro
-   * d'étape — ce qu'une seconde requête, lue à un autre instant, ne
-   * garantirait pas.
+   * **Et les fiches dont l'étape a bougé** (T350) : un récit rangé au milieu
+   * du voyage renumérote les étapes d'après, sans toucher à leurs souvenirs.
+   * Sans elles, une fiche déjà lue garderait son ancien numéro.
    */
   changedSince(since: Date): string[];
 }
 
 /**
- * Le fil entier **sans rien rattacher** : juste de quoi numéroter les fiches
- * (``stepNumbersOf``), choisir les puces (``currentSuggestionIds``) et dire ce
- * qui a changé.
+ * Le fil entier **sans rien rattacher** : juste de quoi choisir les puces
+ * (``currentSuggestionIds``) et dire ce qui a changé.
  *
- * **Trois petites lectures en parallèle plutôt qu'une grosse.** Mesuré le
+ * **Plusieurs petites lectures en parallèle plutôt qu'une grosse.** Mesuré le
  * 19/11/2026 depuis le worker de production, sur « 100 jours de miel »
  * (200 messages), un même passage :
  *
@@ -241,7 +238,7 @@ interface ThreadOutline {
  * dépend plus du poids du fil, et c'est ça qu'on est venu chercher.
  */
 async function loadOutline(context: AppContext, memoId: string): Promise<ThreadOutline> {
-  const [messages, withSuggestions, entries, reactions] = await Promise.all([
+  const [messages, withSuggestions, entries, reactions, steps] = await Promise.all([
     context.prisma.chatMessage.findMany({
       where: { memoId },
       select: { id: true, seq: true, author: true, kind: true, entryId: true, createdAt: true },
@@ -254,7 +251,7 @@ async function loadOutline(context: AppContext, memoId: string): Promise<ThreadO
     }),
     context.prisma.entry.findMany({
       where: { memoId },
-      select: { id: true, validatedAt: true, updatedAt: true },
+      select: { id: true, validatedAt: true, updatedAt: true, stepId: true },
     }),
     // Les 👍 (T296). Une lecture de plus, mais minuscule et bornée : seul un
     // tour « Ça me convient » peut en porter un, et le `payload` d'un vocal —
@@ -263,11 +260,13 @@ async function loadOutline(context: AppContext, memoId: string): Promise<ThreadO
       where: { memoId, author: "traveller", suggestionId: "accept" },
       select: { id: true, payload: true },
     }),
+    context.prisma.memoStep.findMany({ where: { memoId }, select: { id: true, updatedAt: true } }),
   ]);
 
   const suggestions = new Map(withSuggestions.map((row) => [row.id, suggestionIdsOf(row.payload)]));
   const reactionTargets = new Map(reactions.map((row) => [row.id, reactionTargetOf(row.payload)]));
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
+  const stepChangedAt = new Map(steps.map((step) => [step.id, step.updatedAt.getTime()]));
   // `entryId` non nul vaut « le souvenir est là » : la clé est posée
   // `SetNull`. La ligne ne manquerait que si un souvenir disparaissait entre
   // les deux lectures — il se lirait alors comme non relu, le temps d'un
@@ -292,9 +291,12 @@ async function loadOutline(context: AppContext, memoId: string): Promise<ThreadO
       messages
         .filter((message) => {
           const entry = entryOf(message.entryId);
+          const stepChanged =
+            message.kind === "transcript" && entry?.stepId ? (stepChangedAt.get(entry.stepId) ?? 0) : 0;
           return (
             message.createdAt.getTime() > since.getTime() ||
-            (entry !== undefined && entry.updatedAt.getTime() > since.getTime())
+            (entry !== undefined && entry.updatedAt.getTime() > since.getTime()) ||
+            stepChanged > since.getTime()
           );
         })
         .map((message) => message.id),
@@ -311,7 +313,7 @@ async function loadOutline(context: AppContext, memoId: string): Promise<ThreadO
  * le plus courant.
  */
 type ThreadReads =
-  | { kind: "thread"; messages: ChatMessageRow[] }
+  | { kind: "thread"; messages: ChatMessageRow[]; storyTitles: StoryTitle[] }
   | { kind: "update"; outline: readonly ThreadOutlineRow[]; changed: ChatMessageRow[] };
 
 async function loadThreadReads(
@@ -319,7 +321,17 @@ async function loadThreadReads(
   memoId: string,
   since: Date | null,
 ): Promise<ThreadReads> {
-  if (!since) return { kind: "thread", messages: await loadMessages(context, memoId) };
+  if (!since) {
+    const [messages, storyTitles] = await Promise.all([
+      loadMessages(context, memoId),
+      context.prisma.entry.findMany({
+        where: { memoId, stepId: { not: null }, kind: { not: "photo" } },
+        select: { id: true, kind: true, stepId: true, suggestedTitle: true },
+        orderBy: [{ capturedAt: "asc" }, { createdAt: "asc" }],
+      }),
+    ]);
+    return { kind: "thread", messages, storyTitles };
+  }
   const outline = await loadOutline(context, memoId);
   return {
     kind: "update",
@@ -612,8 +624,8 @@ export function registerChatRoutes(app: FastifyInstance, context: AppContext): v
    * voyage raconté depuis l'accueil retrouve ses vocaux dans son fil.
    *
    * **Et elle n'hydrate que ce qu'elle rend** — ``loadThreadReads``. La
-   * réponse a besoin du fil entier pour deux choses seulement (numéroter les
-   * fiches, choisir les puces) ; rattacher le souvenir, son média et le compte
+   * réponse a besoin du fil entier pour une chose seulement (choisir les
+   * puces) ; rattacher le souvenir, son média et le compte
    * de chaque message ne concerne que les bulles réellement rendues. Un
    * sondage, qui ne rapporte presque jamais rien, ne paie donc plus
    * l'hydratation de tout l'historique.
@@ -685,6 +697,7 @@ export function registerChatRoutes(app: FastifyInstance, context: AppContext): v
     return serializeChatThread({
       memo,
       messages: reads.messages,
+      storyTitles: reads.storyTitles,
       viewer,
       activeStep: activeStepOf(memo.steps, now),
       memoryCount,
@@ -738,10 +751,6 @@ export function registerChatRoutes(app: FastifyInstance, context: AppContext): v
         viewerAccountId: accountId,
         showsAuthors,
         publicBaseUrl,
-        cards: await context.prisma.chatMessage.findMany({
-          where: { memoId, kind: "transcript" },
-          select: { id: true, kind: true, seq: true, entryId: true },
-        }),
         turn,
         now,
         dailyCredit:

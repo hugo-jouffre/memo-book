@@ -1230,17 +1230,23 @@ public struct ChatContextStep: Codable, Sendable, Hashable, Identifiable {
     /// Le lieu tel qu'on le dirait : « Trastevere ».
     public let placeName: String?
 
-    public init(id: String, number: Int, placeName: String? = nil) {
+    /// Ce qui la nomme quand le lieu manque : ``TripStep/fallbackTitle``,
+    /// servi pareil (T350). `nil` d'un serveur qui ne le sert pas encore.
+    public let fallbackTitle: String?
+
+    public init(id: String, number: Int, placeName: String? = nil, fallbackTitle: String? = nil) {
         self.id = id
         self.number = number
         self.placeName = placeName
+        self.fallbackTitle = fallbackTitle
     }
 
-    /// « Étape 3 · Trastevere », ou « Étape 3 » tant que l'étape n'a pas de
-    /// lieu. Le même ordre que la carte de l'étape, qui dit le numéro d'abord.
+    /// « Étape 3 · Trastevere », ou « Étape 3 » quand on ne sait ni son lieu
+    /// ni le titre de son récit. Le même ordre que la carte de l'étape, qui dit le numéro d'abord.
     public var label: String {
-        guard let placeName, !placeName.isEmpty else { return "Étape \(number)" }
-        return "Étape \(number) · \(placeName)"
+        let name = [placeName, fallbackTitle].compactMap(\.self).first { !$0.isEmpty }
+        guard let name else { return "Étape \(number)" }
+        return "Étape \(number) · \(name)"
     }
 }
 

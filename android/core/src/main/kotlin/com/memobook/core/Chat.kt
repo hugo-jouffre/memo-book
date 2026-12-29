@@ -1017,13 +1017,21 @@ data class ChatContextStep(
     val number: Int,
     /** Le lieu tel qu'on le dirait : « Trastevere ». */
     val placeName: String? = null,
+    /**
+     * Ce qui la nomme quand le lieu manque : [TripStep.fallbackTitle], servi
+     * pareil (T350). `null` d'un serveur qui ne le sert pas encore.
+     */
+    val fallbackTitle: String? = null,
 ) {
     /**
-     * « Étape 3 · Trastevere », ou « Étape 3 » tant que l'étape n'a pas de
-     * lieu. Le même ordre que la carte de l'étape, qui dit le numéro d'abord.
+     * « Étape 3 · Trastevere », ou « Étape 3 » quand on ne sait ni son lieu ni
+     * le titre de son récit. Le même ordre que la carte de l'étape, qui dit le numéro d'abord.
      */
     val label: String
-        get() = if (placeName.isNullOrEmpty()) "Étape $number" else "Étape $number · $placeName"
+        get() {
+            val name = listOf(placeName, fallbackTitle).firstOrNull { !it.isNullOrEmpty() }
+            return if (name == null) "Étape $number" else "Étape $number · $name"
+        }
 }
 
 /**

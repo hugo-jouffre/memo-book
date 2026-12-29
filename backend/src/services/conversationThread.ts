@@ -45,7 +45,7 @@ export type EntryWithMedia = Entry & {
    * souvenir sait de lui-même, c'est-à-dire souvent rien, et n'affiche pas de
    * ligne de date.
    */
-  step?: { placeName: string | null; livedFromDay: Date | null; livedToDay: Date | null } | null;
+  step?: { number: number; placeName: string | null; livedFromDay: Date | null; livedToDay: Date | null } | null;
 };
 
 /** Un message avec ce qu'il faut pour le dessiner : son souvenir, et qui l'a dit. */
@@ -64,9 +64,9 @@ export const chatMessageInclude = {
     include: {
       media: true,
       // La fiche montre le lieu et les dates de **l'étape**, pas l'écho que
-      // l'app avait envoyé avec le vocal (T308) : trois colonnes, et une
+      // l'app avait envoyé avec le vocal (T308), et son numéro (T350) : quatre colonnes, et une
       // jointure que toutes les lectures du fil partagent.
-      step: { select: { placeName: true, livedFromDay: true, livedToDay: true } },
+      step: { select: { number: true, placeName: true, livedFromDay: true, livedToDay: true } },
     },
   },
   // La photo et le nom de celui qui a parlé : la bulle d'un vocal porte son

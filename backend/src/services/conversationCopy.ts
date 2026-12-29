@@ -57,8 +57,8 @@ export const TRANSCRIPT_TITLE = "Retranscription";
 
 /**
  * L'intitulé de la fiche d'un souvenir : « Retranscription étape 2 ». Le
- * numéro est le rang de la fiche dans le fil — une étape = un souvenir (Hugo,
- * 01/10/2026). Sans numéro connu, l'intitulé nu.
+ * numéro est celui de l'étape sur l'accueil du voyage (T350,
+ * `chatSerializers.cardStepNumber`). Sans numéro connu, l'intitulé nu.
  */
 export function transcriptTitle(stepNumber: number | null): string {
   return stepNumber ? `${TRANSCRIPT_TITLE} étape ${stepNumber}` : TRANSCRIPT_TITLE;

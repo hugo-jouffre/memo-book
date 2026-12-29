@@ -53,7 +53,8 @@ extension ChatThread {
                 // elles, le menu d'un appui long n'offrirait pas le geste, et
                 // on ne pourrait pas le regarder sans serveur.
                 steps: detail.steps.map {
-                    ChatContextStep(id: $0.id, number: $0.number, placeName: $0.placeName)
+                    ChatContextStep(
+                        id: $0.id, number: $0.number, placeName: $0.placeName, fallbackTitle: $0.fallbackTitle)
                 }
             )
         )
