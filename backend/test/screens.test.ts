@@ -260,6 +260,52 @@ describe("l'accueil", () => {
     expect(ownerHome.json<HomeBody>().trips[0]?.companions).toHaveLength(1);
   });
 
+  it("montre à chacun les autres, jamais lui-même — le propriétaire en tête pour un invité", async () => {
+    const owner = await registerAccount(harness.app, "proprietaire@memobook.app");
+    const guest = await registerAccount(harness.app, "invitee@memobook.app");
+    const other = await registerAccount(harness.app, "autre@memobook.app");
+    const memo = await seedTrip(owner.accountId);
+    const photo = "avatars/0b7f7a52-3f0e-4c0e-9d53-6f0f6a1c2d3e.jpg";
+    await harness.prisma.account.update({
+      where: { id: owner.accountId },
+      data: { avatarStorageKey: photo },
+    });
+    for (const [index, account] of [guest, other].entries()) {
+      await harness.prisma.memoMember.create({
+        data: {
+          memoId: memo.id,
+          accountId: account.accountId,
+          displayName: index === 0 ? "Invitée" : "Autre",
+          status: "active",
+          acceptedAt: new Date(),
+        },
+      });
+    }
+
+    type Face = { name: string; isOwner: boolean; avatarUrl: string | null };
+    const facesSeenBy = async (authorization: string) => {
+      const home = await harness.app.inject({ method: "GET", url: "/v1/home", headers: { authorization } });
+      const trip = await harness.app.inject({
+        method: "GET",
+        url: `/v1/trips/${memo.id}`,
+        headers: { authorization },
+      });
+      const onHome = home.json<{ trips: { companions: Face[] }[] }>().trips[0]?.companions ?? [];
+      // L'accueil et le voyage disent la même chose.
+      expect(trip.json<{ trip: { companions: Face[] } }>().trip.companions).toEqual(onHome);
+      return onHome;
+    };
+
+    const seenByGuest = await facesSeenBy(guest.authorization);
+    expect(seenByGuest).toHaveLength(2);
+    expect(seenByGuest[0]).toMatchObject({ isOwner: true });
+    expect(seenByGuest[0]?.avatarUrl).toMatch(/\/v1\/avatars\/0b7f7a52-3f0e-4c0e-9d53-6f0f6a1c2d3e\.jpg$/);
+    expect(seenByGuest[1]).toMatchObject({ name: "Autre", isOwner: false });
+
+    const seenByOwner = await facesSeenBy(owner.authorization);
+    expect(seenByOwner.map((face) => face.name).sort()).toEqual(["Autre", "Invitée"]);
+  });
+
   it("retire ses voyages à un invité qu'on a sorti", async () => {
     const owner = await registerAccount(harness.app, "proprietaire@memobook.app");
     const guest = await registerAccount(harness.app, "invitee@memobook.app");

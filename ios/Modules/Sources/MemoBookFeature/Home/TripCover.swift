@@ -213,17 +213,15 @@ struct CompanionStack: View {
         Text(companion.initials)
     }
 
-    @ViewBuilder
+    /// ``RemoteImage`` et non `AsyncImage` (T344), comme la couverture qui la
+    /// porte : un visage déjà vu est là au premier dessin, au lieu de repasser
+    /// par ses initiales à chaque défilement, et une photo qui n'est pas venue
+    /// se redemande quand la pastille réapparaît.
     private func avatar(_ companion: Companion) -> some View {
-        AsyncImage(url: companion.avatarUrl) { image in
-            image
-                .resizable()
-                .scaledToFill()
-                .clipShape(.circle)
-                .overlay { Circle().strokeBorder(MemoBookColor.surface, lineWidth: 2) }
-        } placeholder: {
-            // Les initiales dessinées dessous restent visibles.
-            Color.clear
-        }
+        // Sans photo, rien : les initiales dessinées dessous restent visibles.
+        RemoteImage(url: companion.avatarUrl)
+            .frame(width: diameter, height: diameter)
+            .clipShape(.circle)
+            .overlay { Circle().strokeBorder(MemoBookColor.surface, lineWidth: 2) }
     }
 }
