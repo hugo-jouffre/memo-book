@@ -580,7 +580,7 @@ describe("parler à MEMO", () => {
     const card = thread.messages.find((message) => message.body.kind === "transcript");
     expect(card?.body.kind === "transcript" && card.body.transcript.phase).toBe("ready");
     expect(card?.body.kind === "transcript" && card.body.transcript.text).toContain("Bogotá");
-    // La première fiche du fil est l'étape 1, et le récit porte son titre.
+    // La fiche porte le numéro de son étape, et le récit porte son titre.
     expect(card?.body.kind === "transcript" && card.body.transcript.title).toBe("Retranscription étape 1");
     // Le transcripteur a reçu les noms que le carnet connaît : qui raconte, et où.
     expect(transcriber.hints.at(-1)).toBe("Récit de voyage de Hugo (Rome).");
@@ -958,6 +958,12 @@ describe("grouper deux récits en une étape (Hugo, 28/10/2026)", () => {
     const grouped = await readSteps(memo.id);
     expect(grouped).toHaveLength(1);
     expect(grouped[0]?.storyCount).toBe(2);
+
+    // Leurs deux fiches portent le numéro de cette étape (T350).
+    const titles = (await readThread(memo.id)).messages.flatMap((message) =>
+      message.body.kind === "transcript" ? [message.body.transcript.title] : [],
+    );
+    expect(titles).toEqual(["Retranscription étape 1", "Retranscription étape 1"]);
 
     // « Séparer ces récits » : la main l'emporte sur la machine.
     const separated = await harness.app.inject({
@@ -1593,8 +1599,8 @@ describe("le sondage et le plafond", () => {
   /**
    * **Le sondage ne rattache plus tout l'historique** (19/11/2026) : il relit
    * le fil entier en version légère et n'hydrate que les messages qu'il rend.
-   * Deux choses se calculent encore sur le fil entier — le numéro d'étape des
-   * fiches et les puces — et ce test les tient : un sondage doit rendre
+   * Les puces se calculent encore sur le fil entier, le numéro d'une fiche se
+   * lit sur son étape, et ce test les tient : un sondage doit rendre
    * exactement ce qu'une ouverture rendrait au même instant.
    */
   it("sonde sans rien rattacher : mêmes puces et mêmes numéros d'étape qu'à l'ouverture", async () => {
@@ -1609,8 +1615,7 @@ describe("le sondage et le plafond", () => {
     const ouverture = await readThread(memo.id);
     const sondage = await readThread(memo.id, owner.authorization, repere);
 
-    // La deuxième fiche est l'étape 2, et le sondage le sait aussi — c'est ce
-    // que le fil entier sert à calculer.
+    // La deuxième fiche est à l'étape 2, et le sondage le sait aussi.
     const titre = (thread: ChatThreadJson, index: number) => {
       const cards = thread.messages.filter((message) => message.body.kind === "transcript");
       const body = cards[index]?.body;

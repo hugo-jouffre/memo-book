@@ -14,6 +14,7 @@ import { reactionFor } from "../services/chatReaction.js";
 import { firstNameOf, type ChatMessageRow, type EntryWithMedia } from "../services/conversationThread.js";
 import { avatarUrlOf } from "../services/avatars.js";
 import { livedDaysOf } from "../services/livedDays.js";
+import { fallbackStepTitle } from "./appSerializers.js";
 import { displayablePhotoUrl } from "./tripPhotos.js";
 import {
   LIMITED_AUDIENCE,
@@ -205,8 +206,6 @@ export interface SerializeMessageOptions {
   /** Le fil est-il à plusieurs ? Seul, personne n'a besoin d'une légende. */
   showsAuthors: boolean;
   publicBaseUrl: string;
-  /** Le numéro d'étape de chaque fiche, par identifiant de message — ``stepNumbersOf``. */
-  stepNumbers?: ReadonlyMap<string, number>;
   /**
    * Celui qui lit raconte-t-il sans limite ? Il décide de ce qu'il voit : ni
    * la bulle « reviens demain » (`isVisibleTo`), ni une offre d'abonnement
@@ -251,37 +250,26 @@ export interface SerializeMessageOptions {
 }
 
 /**
- * « Retranscription étape N » : une fiche par souvenir, une étape par
- * souvenir — la N-ième fiche du fil est l'étape N. Calculé sur le fil entier,
- * jamais sur une page de messages.
+ * **« Retranscription étape N » : le numéro de l'étape sur l'accueil du
+ * voyage** (T350), `memo_steps.number`, et lui seul.
  *
- * **Une fiche reposée garde son numéro** (12/10/2026) : quand MEMO revient à
- * une étape laissée en plan, il repose sa fiche au bas du fil — c'est la même
- * étape, pas une de plus.
+ * La fiche comptait les fiches dans leur ordre d'arrivée. Dès qu'une étape se
+ * racontait en deux fois, ou après coup, tout ce qui suivait se décalait : sur
+ * un vrai carnet, 62 fiches sur 72 portaient un autre numéro que l'accueil.
+ * Deux récits d'une même étape portent donc le même numéro.
+ *
+ * ⚠️ **Rien tant que le texte n'est pas là.** Un vocal qui arrive est rattaché
+ * à l'étape où le voyage en était ; la sienne ne se décide qu'à la fin de la
+ * rédaction (`refreshTripFacts`). Son numéro serait faux jusque-là.
  */
-export function stepNumbersOf(
-  messages: readonly Pick<ChatMessageRow, "id" | "kind" | "seq" | "entryId">[],
-): Map<string, number> {
-  const cards = messages.filter((message) => message.kind === "transcript").sort((a, b) => a.seq - b.seq);
-  const numbers = new Map<string, number>();
-  const numberOfEntry = new Map<string, number>();
-  let count = 0;
-  for (const card of cards) {
-    let number = card.entryId ? numberOfEntry.get(card.entryId) : undefined;
-    if (number === undefined) {
-      count += 1;
-      number = count;
-      if (card.entryId) numberOfEntry.set(card.entryId, number);
-    }
-    numbers.set(card.id, number);
-  }
-  return numbers;
+export function cardStepNumber(entry: EntryWithMedia): number | null {
+  const phase = transcriptPhaseOf(entry);
+  return phase === "ready" || phase === "unwritten" ? (entry.step?.number ?? null) : null;
 }
 
 function serializeBody(
   message: ChatMessageRow,
   publicBaseUrl: string,
-  stepNumbers?: ReadonlyMap<string, number>,
   cover?: SerializeMessageOptions["cover"],
   photoSizes?: SerializeMessageOptions["photoSizes"],
 ) {
@@ -337,7 +325,7 @@ function serializeBody(
       return {
         kind: "transcript" as const,
         transcript: {
-          title: transcriptTitle(stepNumbers?.get(message.id) ?? null),
+          title: transcriptTitle(cardStepNumber(entry)),
           // Le titre que la rédaction a donné au récit — celui de l'étape dans le carnet.
           heading: phase === "ready" || phase === "unwritten" ? entry.suggestedTitle : null,
           // **Quand on en a parlé**, et c'est tout ce que ça dit : la fiche
@@ -445,7 +433,6 @@ export function serializeChatMessage(message: ChatMessageRow, options: Serialize
   const body = serializeBody(
     message,
     options.publicBaseUrl,
-    options.stepNumbers,
     options.cover,
     options.photoSizes,
   );
@@ -601,6 +588,17 @@ export interface SerializeThreadOptions {
 
   /** **La taille de chaque photo** (T305) — voir ``SerializeMessageOptions.photoSizes``. */
   photoSizes?: ReadonlyMap<string, { widthPx: number; heightPx: number }>;
+
+  /** Les récits rangés, dans l'ordre du voyage : ils nomment les étapes sans lieu (T350). */
+  storyTitles?: readonly StoryTitle[];
+}
+
+/** De quoi nommer une étape sans lieu — ``fallbackStepTitle``. */
+export interface StoryTitle {
+  id: string;
+  kind: string;
+  stepId: string | null;
+  suggestedTitle: string | null;
 }
 
 /**
@@ -652,9 +650,8 @@ export interface SuggestionsRow {
 }
 
 /**
- * Ce que la réponse du fil demande au fil **entier** : de quoi numéroter les
- * fiches (``stepNumbersOf``) et de quoi choisir les puces
- * (``currentSuggestionIds``). Rien de plus — c'est la liste qui rend le
+ * Ce que la réponse du fil demande au fil **entier** : de quoi choisir les
+ * puces (``currentSuggestionIds``). Rien de plus — c'est la liste qui rend le
  * sondage léger.
  */
 export type ThreadOutlineRow = Pick<ChatMessageRow, "id" | "seq"> & SuggestionsRow;
@@ -760,7 +757,6 @@ export function serializeChatThread(options: SerializeThreadOptions) {
     viewerAccountId: viewer.id,
     showsAuthors: memberCount > 1,
     publicBaseUrl: options.publicBaseUrl,
-    stepNumbers: stepNumbersOf(options.messages),
     viewerIsUnlimited: options.dailyCredit.isUnlimited,
     cover: coverOf(options.memo),
     photoSizes: options.photoSizes,
@@ -848,6 +844,11 @@ export function serializeChatThread(options: SerializeThreadOptions) {
         id: step.id,
         number: step.number,
         placeName: step.placeName,
+        // Le même nom de secours que l'accueil du voyage (T351).
+        fallbackTitle: fallbackStepTitle({
+          ...step,
+          entries: (options.storyTitles ?? []).filter((story) => story.stepId === step.id),
+        }),
       })),
     },
     messages,
@@ -868,8 +869,8 @@ export function serializeChatThread(options: SerializeThreadOptions) {
 export function serializeChatUpdate(options: {
   memo: MemoForChat;
   /**
-   * Le fil entier, en version légère : la numérotation des fiches et les puces
-   * se calculent sur **tout** le fil, jamais sur une page de messages. Rien
+   * Le fil entier, en version légère : les puces et les 👍 se calculent sur
+   * **tout** le fil, jamais sur une page de messages. Rien
    * n'y est rattaché — voir ``ThreadOutlineRow``.
    */
   allMessages: readonly ThreadOutlineRow[];
@@ -890,7 +891,6 @@ export function serializeChatUpdate(options: {
     viewerAccountId: options.viewer.id,
     showsAuthors: memberCount > 1,
     publicBaseUrl: options.publicBaseUrl,
-    stepNumbers: stepNumbersOf(options.allMessages),
     viewerIsUnlimited: options.dailyCredit.isUnlimited,
     cover: coverOf(options.memo),
     photoSizes: options.photoSizes,
@@ -937,8 +937,6 @@ export function serializeChatReceipt(options: {
   viewerAccountId: string;
   showsAuthors: boolean;
   publicBaseUrl: string;
-  /** Les fiches du fil entier (`id`, `kind`, `seq`), pour numéroter celles du reçu. */
-  cards: Pick<ChatMessageRow, "id" | "kind" | "seq" | "entryId">[];
   turn: ChatTurnStatus;
   now: Date;
   dailyCredit: DailyCredit;
@@ -947,7 +945,6 @@ export function serializeChatReceipt(options: {
     viewerAccountId: options.viewerAccountId,
     showsAuthors: options.showsAuthors,
     publicBaseUrl: options.publicBaseUrl,
-    stepNumbers: stepNumbersOf(options.cards),
     viewerIsUnlimited: options.dailyCredit.isUnlimited,
   };
   return {

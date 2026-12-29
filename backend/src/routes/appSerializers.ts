@@ -696,7 +696,11 @@ export function displayedStepDates(step: { livedFromDay: Date | null; livedToDay
  * et jamais écrit dedans : le lieu nourrit la relance (« Comment ça se passe à
  * … ? ») et la météo, qu'un titre ferait dérailler.
  */
-export function fallbackStepTitle(step: StepWithMembers): string | null {
+export function fallbackStepTitle(
+  step: Pick<StepWithMembers, "placeName" | "destinationName"> & {
+    entries?: { kind?: string; suggestedTitle?: string | null }[];
+  },
+): string | null {
   if (step.placeName?.trim()) return null;
   const titled = (step.entries ?? []).find((entry) => entry.kind !== "photo" && entry.suggestedTitle?.trim());
   return titled?.suggestedTitle?.trim() || step.destinationName?.trim() || null;

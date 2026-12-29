@@ -94,7 +94,6 @@ import {
   type Db,
 } from "../services/conversationThread.js";
 import { splitEntryIntoMoments } from "../services/entrySplit.js";
-import { stepNumbersOf } from "../routes/chatSerializers.js";
 import { finalTextOf, parseCoherenceSheet, type RedactJob } from "./redact.js";
 import { JOB_NAMES } from "./queue.js";
 import { settleTripTheme } from "../services/tripTheme.js";
@@ -985,7 +984,10 @@ async function stepToClose(
   const previousId = index > 0 ? order[index - 1]! : null;
   if (!previousId || state.closingAskedFor.includes(previousId)) return null;
 
-  const previous = await prisma.entry.findUnique({ where: { id: previousId } });
+  const previous = await prisma.entry.findUnique({
+    where: { id: previousId },
+    include: { step: { select: { number: true } } },
+  });
   const text = previous ? finalTextOf(previous) : null;
   if (!previous || previous.kind === "photo" || !text?.trim()) return null;
 
@@ -1000,12 +1002,8 @@ async function stepToClose(
     return null;
   }
 
-  const cards = await prisma.chatMessage.findMany({
-    where: { memoId, kind: "transcript" },
-    select: { id: true, kind: true, seq: true, entryId: true },
-  });
-  const card = cards.find((candidate) => candidate.entryId === previousId);
-  const number = card ? stepNumbersOf(cards).get(card.id) : undefined;
+  // Le numéro de l'accueil du voyage, celui que la fiche porte aussi (T350).
+  const number = previous.step?.number;
   if (!number) return null;
 
   return {

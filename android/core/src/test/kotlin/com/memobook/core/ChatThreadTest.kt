@@ -578,4 +578,15 @@ class ChatThreadDecodingTest {
         assertFalse(delivery.hasFailed)
         assertFalse(ChatDelivery.WaitingForCredit(until = null).isWaitingForUnlimited)
     }
+
+    /**
+     * Une étape sans lieu se nomme par le titre de son récit, comme sur
+     * l'accueil du voyage — et par son seul numéro d'un serveur plus ancien (T350).
+     */
+    @Test
+    fun aStepWithoutAPlaceTakesItsFallbackTitle() {
+        assertEquals("Étape 4 · Une nuit", ChatContextStep("a", 4, fallbackTitle = "Une nuit").label)
+        assertEquals("Étape 4 · Ubud", ChatContextStep("a", 4, "Ubud", "Une nuit").label)
+        assertEquals("Étape 4", ChatContextStep("a", 4).label)
+    }
 }

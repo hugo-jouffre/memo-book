@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupIntoSteps, stepFields } from "./tripFacts.js";
+import { groupIntoSteps, sortSteps, stepFields } from "./tripFacts.js";
 import { EMPTY_INSIGHTS } from "./redaction.js";
 
 /**
@@ -244,5 +244,34 @@ describe("qui nomme une étape", () => {
 
   it("sans photo qui sache, l'étape reste sans lieu — on n'invente pas", () => {
     expect(nomme([story("muet"), photo("photo-muette")])).toEqual([null]);
+  });
+});
+
+/** T350 : le numéro d'une étape est son rang ici. */
+describe("l'ordre des étapes", () => {
+  const le = <T extends { capturedAt: Date }>(entry: T, day: string): T => ({
+    ...entry,
+    capturedAt: new Date(`${day}T10:00:00Z`),
+  });
+
+  it("suit les récits : une vieille photo ne fait pas remonter son étape", () => {
+    const novembre = le(story("novembre", { stepId: "a" }), "2026-12-04");
+    const noel = le(story("noel", { stepId: "b" }), "2026-12-25");
+    const vieille = le(photo("vieille"), "2026-11-25");
+    const groupes = groupIntoSteps([vieille, novembre, noel], {
+      stepOf: new Map([["vieille", "b"]]),
+      illustrates: new Map(),
+    });
+    expect(shape(sortSteps(groupes))).toEqual([["novembre"], ["noel", "vieille"]]);
+  });
+
+  it("garde la date de ses photos à une étape sans récit", () => {
+    const recit = le(story("recit", { stepId: "a" }), "2026-12-04");
+    const seule = le(photo("seule"), "2026-11-25");
+    const groupes = groupIntoSteps([recit, seule], {
+      stepOf: new Map([["seule", "photos"]]),
+      illustrates: new Map(),
+    });
+    expect(shape(sortSteps(groupes))).toEqual([["seule"], ["recit"]]);
   });
 });

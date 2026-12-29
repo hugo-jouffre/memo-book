@@ -189,8 +189,8 @@ export interface StepPins {
  * un autre** (Hugo, 28/10/2026 : « 1 message n'est pas toujours égal à
  * 1 étape »).
  *
- * C'est la règle du fil : la N-ième fiche « Retranscription étape N » est
- * l'étape N, MEMO compose « la page de cette étape » à chaque récit validé,
+ * C'est la règle du fil : la fiche « Retranscription étape N » porte le
+ * numéro de son étape (T350), MEMO compose « la page de cette étape » à chaque récit validé,
  * et le dos de couverture compte ces étapes. Le découpage par lieu successif
  * d'avant (T227) rangeait deux récits du même lieu dans une seule carte :
  * le chat annonçait une étape de plus, l'accueil n'en montrait aucune.
@@ -568,10 +568,7 @@ async function writeSteps(
     kept.push(group);
   }
 
-  // Dans l'ordre du voyage : la première date de chaque étape.
-  const firstAt = (group: StepGroup) =>
-    Math.min(...group.entries.map((entry) => entry.capturedAt.getTime()));
-  kept.sort((a, b) => firstAt(a) - firstAt(b));
+  sortSteps(kept);
 
   // --- Les étapes qui ne portent plus rien disparaissent --------------------
   //
@@ -632,6 +629,24 @@ async function writeSteps(
     written.push({ id: group.stepId!, placeName: fields.placeName });
   }
   return written;
+}
+
+/**
+ * **Dans l'ordre du voyage : le premier récit de chaque étape** (T350), et
+ * c'est cet ordre qui la numérote.
+ *
+ * Les photos n'y comptent pas : une photo choisie dans la photothèque porte le
+ * jour de sa prise de vue, et une seule vieille photo faisait remonter toute
+ * l'étape. Sur un vrai carnet, le 24 décembre était l'étape 24, juste avant le
+ * 12 novembre. Une étape sans aucun récit garde la date de ses photos : elle
+ * n'a rien d'autre.
+ */
+export function sortSteps(groups: StepGroup[]): StepGroup[] {
+  const firstAt = (group: StepGroup) => {
+    const stories = group.entries.filter((entry) => entry.kind !== "photo");
+    return Math.min(...(stories.length > 0 ? stories : group.entries).map((entry) => entry.capturedAt.getTime()));
+  };
+  return groups.sort((a, b) => firstAt(a) - firstAt(b));
 }
 
 /** Ce qu'une étape dit d'elle-même, tiré de ses souvenirs. */
