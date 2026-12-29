@@ -397,9 +397,9 @@ struct TripStepCard: View {
             HStack(spacing: MemoBookSpacing.xs) {
                 // Le numéro quitte le titre pour sa pastille : la ligne dit
                 // alors **où on était**, et non « Etape n°3 » trois fois de
-                // suite (Hugo, 25/10/2026). Sans lieu, il reste dans le titre
-                // — la pastille ne doublerait rien d'autre que lui.
-                if step.placeName != nil {
+                // suite (Hugo, 25/10/2026). Sans nom, il reste dans le
+                // titre — la pastille ne doublerait rien d'autre que lui.
+                if step.name != nil {
                     BrandTagPill("\(step.number)", tone: .info, shrinksToFit: true)
                 }
 
@@ -485,7 +485,11 @@ private struct TripStepsEmptyState: View {
 // MARK: - Mise en forme
 
 extension TripStep {
-    /// **Le lieu**, et « Etape n°1 » seulement quand l'étape n'en a pas
+    /// **Le lieu**, sinon le titre de son récit ou son pays (T351,
+    /// ``TripStep/fallbackTitle``). `nil` quand on ne sait rien de tout ça.
+    var name: String? { placeName ?? fallbackTitle }
+
+    /// **Son nom**, et « Etape n°1 » seulement quand l'étape n'en a pas
     /// (Hugo, 25/10/2026 : « la ville à la place du co-voyageur répété »).
     ///
     /// Le numéro part alors dans sa pastille, à gauche du titre : une liste
@@ -494,7 +498,7 @@ extension TripStep {
     ///
     /// ⚠️ Sans accent sur le E dans le repli : c'est la copie de la maquette,
     /// recopiée telle quelle (R8). Signalée dans la fiche écran.
-    var title: String { placeName ?? "Etape n°\(number)" }
+    var title: String { name ?? "Etape n°\(number)" }
 
     /// Les dates de l'étape, avec l'année écrite une seule fois. Même règle que
     /// celles d'un voyage.
@@ -514,13 +518,13 @@ extension TripStep {
     /// « avec Mila », « avec Léa et Tom ». La liste est assemblée par le
     /// système : c'est lui qui sait mettre « et » en français et « and »
     /// ailleurs.
-    /// Ce que VoiceOver lit d'une carte d'étape : le numéro, le lieu, les
+    /// Ce que VoiceOver lit d'une carte d'étape : le numéro, le nom, les
     /// dates, et **les co-voyageurs que la carte ne dessine plus**.
     ///
     /// Une carte dit moins qu'avant à l'œil, pour qu'on la parcoure ; elle ne
     /// doit pas dire moins à l'oreille, où rien ne se parcourt.
     var spokenLabel: String {
-        var dit = ["Étape \(number)", placeName].compactMap(\.self)
+        var dit = ["Étape \(number)", name].compactMap(\.self)
         if let dateRangeLabel { dit.append(dateRangeLabel) }
         if let companionsLabel { dit.append(companionsLabel) }
         if validatedAt != nil { dit.append("validée") }

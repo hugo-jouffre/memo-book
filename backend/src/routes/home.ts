@@ -155,6 +155,8 @@ export async function loadTripDetail(context: AppContext, accountId: string, mem
             select: {
               id: true,
               kind: true,
+              // Ce qui nomme l'étape quand son lieu manque (T351).
+              suggestedTitle: true,
               weatherKey: true,
               temperatureC: true,
               media: { select: { storageKey: true, thumbStorageKey: true, cdnUrl: true } },

@@ -26,6 +26,13 @@ class TripDetailTest {
         assertNull(step.validatedAt)
     }
 
+    /** Un serveur plus ancien ne sert pas `fallbackTitle` : l'écran s'ouvre quand même (T351). */
+    @Test
+    fun fallbackTitleDecodesAndMayBeAbsent() {
+        assertEquals("Une nuit", decode("""{"id":"s1","number":4,"companions":[],"fallbackTitle":"Une nuit"}""").fallbackTitle)
+        assertNull(decode("""{"id":"s1","number":4,"companions":[]}""").fallbackTitle)
+    }
+
     @Test
     fun validatedKeepsEveryOtherFieldAndSetsTheDate() {
         val step = TripStep(id = "s1", number = 1, placeName = "Trastevere")

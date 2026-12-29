@@ -652,6 +652,8 @@ type StepWithMembers = MemoStep & {
     id: string;
     kind?: string;
     media?: { storageKey: string; cdnUrl: string | null } | null;
+    // Le titre que la rédaction a donné au récit : il nomme l'étape sans lieu.
+    suggestedTitle?: string | null;
     // Le temps qu'il faisait, relevé souvenir par souvenir par la rédaction :
     // l'étape le déduit des siens (T263, `services/stepWeather.ts`).
     weatherKey?: string | null;
@@ -676,6 +678,21 @@ export function displayedStepDates(step: { livedFromDay: Date | null; livedToDay
   return { startDate: step.livedFromDay, endDate: step.livedToDay ?? step.livedFromDay };
 }
 
+/**
+ * **Le nom d'une étape qui n'a pas de lieu** (T351) : le titre de son premier
+ * récit titré, sinon son pays, sinon `null` — l'app écrit alors son numéro.
+ *
+ * Tous les récits ne disent pas où ils se passent, et l'accueil du voyage
+ * affichait « Etape n°4 » pour chacun d'eux. Servi **à part** de `placeName`,
+ * et jamais écrit dedans : le lieu nourrit la relance (« Comment ça se passe à
+ * … ? ») et la météo, qu'un titre ferait dérailler.
+ */
+export function fallbackStepTitle(step: StepWithMembers): string | null {
+  if (step.placeName?.trim()) return null;
+  const titled = (step.entries ?? []).find((entry) => entry.kind !== "photo" && entry.suggestedTitle?.trim());
+  return titled?.suggestedTitle?.trim() || step.destinationName?.trim() || null;
+}
+
 export function serializeTripStep(
   step: StepWithMembers,
   companions: ReturnType<typeof serializeCompanion>[],
@@ -690,6 +707,7 @@ export function serializeTripStep(
     id: step.id,
     number: step.number,
     placeName: step.placeName,
+    fallbackTitle: fallbackStepTitle(step),
     destination: step.destinationName
       ? { name: step.destinationName, countryCode: step.destinationCountryCode }
       : null,
