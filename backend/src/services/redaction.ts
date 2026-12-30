@@ -5,7 +5,7 @@ import type { Env } from "../env.js";
 import { logModelUsage } from "./modelUsage.js";
 import { loadWritingRules } from "../lib/templates.js";
 import { EDITORIAL_LIMITS, STEP_SIZES } from "./payloadValidator.js";
-import { localDate, type LocalDate } from "./localCalendar.js";
+import { calendarColumn, calendarDate, localDate, tripDate, type LocalDate } from "./localCalendar.js";
 import { mannerBlock } from "./redactionManners.js";
 
 /**
@@ -142,6 +142,13 @@ export interface RedactedNeighbour {
   placeLabel: string | null;
   title: string | null;
   text: string;
+  /**
+   * **Les jours que cette étape raconte** (T337-C), main du voyageur comprise.
+   * C'est d'eux que part « le lendemain ». Nuls : elle ne s'est pas située, et
+   * le prompt le dit — sa date d'envoi n'en est pas un substitut.
+   */
+  livedFrom?: Date | null;
+  livedTo?: Date | null;
 }
 
 /**
@@ -233,6 +240,12 @@ export interface RedactionInput {
      * le jour raconté, et la date reculait d'un jour. Absent : `capturedAt`.
      */
     spokenAt?: Date;
+    /**
+     * Le fuseau du voyageur (T337-C) : à 7 h du matin à Tokyo il est encore la
+     * veille en temps universel, et « hier » tombait un jour trop tôt. Absent :
+     * temps universel.
+     */
+    timeZone?: string;
     /** Le jour que ce récit raconte, quand on le sait déjà (`knownDayOf`). */
     knownDay?: LocalDate | null;
     placeLabel: string | null;
@@ -670,8 +683,10 @@ export function parseMomentDay(
   if (typeof value !== "string") return null;
   const day = value.trim();
   if (!ISO_DAY.test(day) || Number.isNaN(Date.parse(`${day}T12:00:00Z`))) return null;
-  if (trip?.startDate && day < localDate(trip.startDate, "UTC")) return null;
-  if (trip?.endDate && day > localDate(trip.endDate, "UTC")) return null;
+  // `tripDate`, comme partout : la fin du voyage est un minuit **local**, donc la
+  // veille au soir en temps universel, et le dernier jour était refusé (T337-C).
+  if (trip?.startDate && day < tripDate(trip.startDate)) return null;
+  if (trip?.endDate && day > tripDate(trip.endDate)) return null;
   return day;
 }
 
@@ -930,7 +945,7 @@ const REDACTION_SCHEMA = {
       description:
         "Le premier jour que ce récit raconte, au format AAAA-MM-JJ, UNIQUEMENT si le récit le " +
         "situe — « hier », « le premier jour », « mardi », « le lendemain » — et que la date " +
-        "d'envoi du vocal et les dates du voyage te permettent de le poser sans deviner. null " +
+        "d'envoi du vocal, les dates du voyage et les jours des étapes précédentes te permettent de le poser sans deviner. null " +
         "dès qu'il y a le moindre doute, et c'est le cas le plus fréquent : un voyageur qui " +
         "raconte sa journée ne la date pas. Ne le déduis jamais de la date d'envoi : parler le " +
         "dimanche ne veut pas dire avoir vécu le dimanche.",
@@ -1186,7 +1201,8 @@ const REDACTION_SCHEMA = {
             description:
               "Le jour que ce moment raconte, au format AAAA-MM-JJ, UNIQUEMENT si le récit le " +
               "situe — « hier », « le premier jour », « mardi », « le lendemain » — et que les " +
-              "dates du voyage et celle de ce souvenir te permettent de le poser sans deviner. " +
+              "dates du voyage, celle de ce souvenir et les jours des étapes précédentes te " +
+              "permettent de le poser sans deviner. " +
               "null dès qu'il y a le moindre doute, et c'est le cas le plus fréquent : un " +
               "voyageur qui raconte sa journée ne la date pas.",
           },
@@ -1431,6 +1447,34 @@ function longDate(date: Date): string {
   return DATE_FORMATTER.format(date).replace(/^(\S+) 1 /, "$1 1er ");
 }
 
+/** Un jour de calendrier (minuit UTC), dit en toutes lettres et sous la forme que le modèle doit rendre. */
+function toldDay(column: Date): string {
+  return `${longDate(column)} (${calendarDate(column)})`;
+}
+
+/** Les jours qu'une étape raconte, ou `null` : une journée seule n'est pas un « à partir du ». */
+function toldDays(from: Date | null | undefined, to: Date | null | undefined): string | null {
+  if (!from) return null;
+  return to ? `du ${toldDay(from)} au ${toldDay(to)}` : toldDay(from);
+}
+
+/**
+ * **Comment poser un jour dit en mots** (T337-C). Chaque repère a son point de
+ * départ, et c'est de s'en tromper que viennent les dates fausses : « le
+ * lendemain » se comptait depuis l'envoi, faute de savoir où en était le récit.
+ *
+ * Mesuré par `npm run dates:eval`, dont chaque exemple tient une de ces lignes.
+ */
+const DAY_RULES = [
+  "  - « hier », « avant-hier », « aujourd'hui », « ce matin », « ce soir » : depuis la **date d'envoi**.",
+  "  - « le lendemain », « deux jours après » : depuis le **dernier jour raconté** — plus haut dans ce",
+  "    récit, sinon par la dernière des étapes précédentes. Si son jour est inconnu : `null`.",
+  "  - « mardi » : le mardi du voyage qui suit le dernier jour raconté quand il est connu, sinon le",
+  "    dernier avant l'envoi. S'il y en a plusieurs possibles et que rien ne tranche : `null`.",
+  "  - « le premier jour », « le dernier jour » : ceux du voyage, sauf si le récit parle d'un lieu.",
+  "  - « comme si c'était hier », un projet pour demain, un souvenir d'un autre voyage ne datent rien.",
+];
+
 /** Le barème, en une ligne, tiré de `STEP_SIZES` : la rédaction et la validation comptent la même chose. */
 function sizeScale(): string {
   return (Object.entries(STEP_SIZES) as [string, { min: number; max: number; paragraphes: number }][])
@@ -1536,6 +1580,7 @@ export function buildRedactionPrompt(input: RedactionInput): string {
       lines.push(
         "",
         `### ${neighbour.title ?? "(sans titre)"}${neighbour.placeLabel ? ` — ${neighbour.placeLabel}` : ""}`,
+        `Jour raconté : ${toldDays(neighbour.livedFrom, neighbour.livedTo) ?? "inconnu"}`,
         neighbour.text,
       );
     }
@@ -1550,7 +1595,7 @@ export function buildRedactionPrompt(input: RedactionInput): string {
 
   lines.push("", "## L'étape à rédiger");
   if (entry.step) {
-    const stepDays = dayRange(entry.step.livedFrom ?? null, entry.step.livedTo ?? null);
+    const stepDays = toldDays(entry.step.livedFrom, entry.step.livedTo);
     lines.push(
       `Étape n°${entry.step.number} du voyage` +
         (entry.step.placeName ? ` — ${entry.step.placeName}` : "") +
@@ -1559,7 +1604,7 @@ export function buildRedactionPrompt(input: RedactionInput): string {
   }
   lines.push(
     entry.placeLabel ? `Lieu : ${entry.placeLabel}` : "Lieu : non précisé par le voyageur",
-    `${entry.typed ? "Texte" : "Vocal"} envoyé le ${longDate(entry.spokenAt ?? entry.capturedAt)}. Le jour raconté est celui que dit le voyageur : ` +
+    `${entry.typed ? "Texte" : "Vocal"} envoyé le ${longDate(calendarColumn(localDate(entry.spokenAt ?? entry.capturedAt, entry.timeZone ?? "UTC")))}. Le jour raconté est celui que dit le voyageur : ` +
       "souvent le jour même ou la veille, parfois bien avant — on raconte aussi après coup.",
     ...(entry.knownDay
       ? [
@@ -1661,7 +1706,8 @@ function buildRelevePrompt(input: RedactionInput, texte: string): string {
     "  à poser « hier » ou « le premier jour », jamais à supposer qu'on raconte le jour même. Une",
     "  seule journée ne remplit que `livedFrom` ; `livedTo` est pour une période que le récit",
     "  borne lui-même. `null` au moindre doute — c'est le cas le plus fréquent, et une étape sans",
-    "  date vaut mieux qu'une étape mal datée.",
+    "  date vaut mieux qu'une étape mal datée. Chaque repère a son point de départ :",
+    ...DAY_RULES,
   ].join("\n");
 }
 
@@ -1782,6 +1828,32 @@ export class AnthropicRedactor implements Redactor {
     return JSON.parse(text) as T;
   }
 
+  /**
+   * Le second appel, seul : il n'écrit rien, il lit le texte et en tire des
+   * listes. Un effort bas suffit, et un plafond bien plus court.
+   *
+   * Public pour le banc des dates (`scripts/dates-eval.ts`) : juger « le
+   * lendemain » n'a pas à payer la rédaction du texte.
+   */
+  async relever(input: RedactionInput, texte: string): Promise<RelevePart> {
+    const releve = await this.demander<RelevePart>(
+      "releve",
+      RELEVE_SCHEMA,
+      buildRelevePrompt(input, texte),
+      RELEVE_EFFORT,
+      RELEVE_MAX_TOKENS,
+    );
+    return {
+      ...releve,
+      // Relus contre la fenêtre du voyage, comme le jour d'un moment : un
+      // « hier » mal posé rangerait l'étape hors du carnet (``parseLivedDays``).
+      ...parseLivedDays(releve, {
+        startDate: input.memo.startDate ?? null,
+        endDate: input.memo.endDate ?? null,
+      }),
+    };
+  }
+
   async redact(input: RedactionInput): Promise<RedactionResult> {
     const recit = await this.demander<RecitPart>(
       "recit",
@@ -1791,26 +1863,14 @@ export class AnthropicRedactor implements Redactor {
       RECIT_MAX_TOKENS,
     );
 
-    // Le relevé n'écrit rien : il lit le texte qui vient d'être écrit et en
-    // tire des listes. Un effort bas suffit, et un plafond bien plus court.
-    const releve = await this.demander<RelevePart>(
-      "releve",
-      RELEVE_SCHEMA,
-      buildRelevePrompt(input, recit.text),
-      RELEVE_EFFORT,
-      RELEVE_MAX_TOKENS,
-    );
+    const releve = await this.relever(input, recit.text);
 
     const parsed: Omit<RedactionResult, "model"> = {
       ...recit,
       insights: releve.insights,
       temperatureC: releve.temperatureC,
-      // Relus contre la fenêtre du voyage, comme le jour d'un moment : un
-      // « hier » mal posé rangerait l'étape hors du carnet (``parseLivedDays``).
-      ...parseLivedDays(releve, {
-        startDate: input.memo.startDate ?? null,
-        endDate: input.memo.endDate ?? null,
-      }),
+      livedFrom: releve.livedFrom,
+      livedTo: releve.livedTo,
       // La fiche entière se recoud **ici** : le modèle n'a rendu que le neuf.
       coherenceSheet: mergeCoherenceSheet(input.coherenceSheet, releve.coherenceAdditions),
     };

@@ -43,6 +43,7 @@
     "validateur:build": "tsx scripts/build-payload-validator.ts",
     "plancher": "tsx scripts/mesurer-remplissage.ts",
     "conversation:eval": "tsx --env-file-if-exists=.env scripts/conversation-eval.ts",
+    "dates:eval": "tsx --env-file-if-exists=.env scripts/dates-eval.ts",
     "redaction:eval": "tsx --env-file-if-exists=.env scripts/redaction-eval.ts",
     "emails:assets": "tsx scripts/publish-email-assets.ts",
     "emails:sync": "tsx scripts/resend-templates.ts",

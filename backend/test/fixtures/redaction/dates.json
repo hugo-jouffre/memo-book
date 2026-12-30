@@ -1,0 +1,240 @@
+{
+  "name": "Les jours d'un voyage au Japon",
+  "why": "Exemples inventés pour T337-C : chacun tient une seule façon de situer un récit.",
+  "memo": {
+    "title": "Japon 2026",
+    "startDate": "2026-11-09",
+    "endDate": "2026-11-29",
+    "destination": "Japon"
+  },
+  "timeZone": "Asia/Tokyo",
+  "examples": [
+    {
+      "id": "hier",
+      "why": "« Hier » part de l'envoi.",
+      "sentAt": "2026-11-13T12:00:00Z",
+      "transcript": "Hier on a pris le train pour Nikko, il pleuvait des cordes mais les temples dans la brume c'était magnifique.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-12",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "avant-hier",
+      "why": "« Avant-hier » recule de deux jours.",
+      "sentAt": "2026-11-18T12:00:00Z",
+      "transcript": "Avant-hier on a visité le château de Himeji, on a fait la queue une heure et ça valait le coup.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-16",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "ce-soir",
+      "why": "« Ce soir » est le jour de l'envoi.",
+      "sentAt": "2026-11-14T13:00:00Z",
+      "transcript": "On vient de rentrer, ce soir on a mangé des okonomiyaki dans un tout petit comptoir de six places.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-14",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "matin-a-tokyo",
+      "why": "À 7 h 30 le 21 à Tokyo, il est encore le 20 en temps universel : « hier » est le 20.",
+      "sentAt": "2026-11-20T22:30:00Z",
+      "transcript": "Je raconte ça au petit déjeuner. Hier on a marché toute la journée dans les bambous d'Arashiyama.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-20",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "lendemain-du-precedent",
+      "why": "« Le lendemain » part de l'étape d'avant, pas de l'envoi.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Le lendemain on a repris le train vers Kanazawa et on a mangé des sushis au marché.",
+      "previous": [
+        {
+          "title": "Shibuya de nuit",
+          "place": "Tokyo",
+          "text": "On a traversé le carrefour dix fois, juste pour le plaisir.",
+          "livedFrom": "2026-11-14",
+          "livedTo": null
+        }
+      ],
+      "expected": {
+        "livedFrom": "2026-11-15",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "lendemain-d-une-periode",
+      "why": "Après une étape de plusieurs jours, il part du dernier.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Le lendemain on est partis tôt pour l'île de Miyajima, la marée était haute.",
+      "previous": [
+        {
+          "title": "Trois jours à Hiroshima",
+          "place": "Hiroshima",
+          "text": "On a pris notre temps, entre le parc et les ruelles.",
+          "livedFrom": "2026-11-14",
+          "livedTo": "2026-11-16"
+        }
+      ],
+      "expected": {
+        "livedFrom": "2026-11-17",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "lendemain-sans-depart",
+      "why": "L'étape d'avant n'a pas de jour : on ne sait pas.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Le lendemain on a repris le train vers Kanazawa et on a mangé des sushis au marché.",
+      "previous": [
+        {
+          "title": "Une soirée au comptoir",
+          "place": "Tokyo",
+          "text": "On a parlé deux heures avec le patron, sans se comprendre.",
+          "livedFrom": null,
+          "livedTo": null
+        }
+      ],
+      "expected": {
+        "livedFrom": null,
+        "livedTo": null
+      }
+    },
+    {
+      "id": "lendemain-dans-le-recit",
+      "why": "Le récit donne lui-même son point de départ.",
+      "sentAt": "2026-11-19T12:00:00Z",
+      "transcript": "Mardi on a visité Nara, les daims nous ont mangé le plan, et le lendemain on a fait la randonnée du mont Wakakusa.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-17",
+        "livedTo": "2026-11-18"
+      }
+    },
+    {
+      "id": "mardi-tout-proche",
+      "why": "« Mardi » dit un jeudi : l'avant-veille.",
+      "sentAt": "2026-11-19T12:00:00Z",
+      "transcript": "Mardi on a pris un cours de cuisine, j'ai raté tous mes ramen.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-17",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "mardi-parmi-trois",
+      "why": "Trois mardis dans le voyage, raconté après le retour : rien ne tranche.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Un mardi, je ne sais plus lequel, on a loué des vélos et on s'est perdus dans les rizières.",
+      "previous": [],
+      "expected": {
+        "livedFrom": null,
+        "livedTo": null
+      }
+    },
+    {
+      "id": "samedi-apres-un-jeudi",
+      "why": "Le samedi qui suit l'étape d'avant, même raconté bien plus tard.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Et puis samedi on est montés au Fushimi Inari, on s'est arrêtés à mi-chemin tellement il faisait chaud.",
+      "previous": [
+        {
+          "title": "Arrivée à Kyoto",
+          "place": "Kyoto",
+          "text": "On a posé les sacs et on a filé manger.",
+          "livedFrom": "2026-11-19",
+          "livedTo": null
+        }
+      ],
+      "expected": {
+        "livedFrom": "2026-11-21",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "premier-jour",
+      "why": "Le premier jour du voyage.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Le premier jour on était complètement décalés, on s'est endormis à dix-huit heures à l'hôtel.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-09",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "dernier-jour",
+      "why": "Le dernier jour du voyage compte dans le voyage.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Le dernier jour du voyage on a couru partout pour acheter des couteaux avant l'avion.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-29",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "date-dite",
+      "why": "Une date en toutes lettres l'emporte sur tout.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Le vingt novembre c'était mon anniversaire, Clara m'avait réservé un ryokan avec un bain chaud dehors.",
+      "previous": [
+        {
+          "title": "Shibuya de nuit",
+          "place": "Tokyo",
+          "text": "On a traversé le carrefour dix fois.",
+          "livedFrom": "2026-11-14",
+          "livedTo": null
+        }
+      ],
+      "expected": {
+        "livedFrom": "2026-11-20",
+        "livedTo": null
+      }
+    },
+    {
+      "id": "periode-bornee",
+      "why": "Une période que le récit borne lui-même.",
+      "sentAt": "2026-11-20T12:00:00Z",
+      "transcript": "Du lundi au mercredi on est restés à Hiroshima, on a pris notre temps, on a beaucoup marché.",
+      "previous": [],
+      "expected": {
+        "livedFrom": "2026-11-16",
+        "livedTo": "2026-11-18"
+      }
+    },
+    {
+      "id": "sans-repere",
+      "why": "Rien ne situe le récit : la date d'envoi ne le date pas.",
+      "sentAt": "2026-11-18T12:00:00Z",
+      "transcript": "On a visité un musée incroyable avec des salles remplies de lumières, on y est restés trois heures.",
+      "previous": [],
+      "expected": {
+        "livedFrom": null,
+        "livedTo": null
+      }
+    },
+    {
+      "id": "comme-si-c-etait-hier",
+      "why": "Une expression n'est pas une date.",
+      "sentAt": "2026-12-04T10:00:00Z",
+      "transcript": "Je m'en souviens comme si c'était hier, le patron du bar nous a chanté du Johnny en japonais.",
+      "previous": [],
+      "expected": {
+        "livedFrom": null,
+        "livedTo": null
+      }
+    }
+  ]
+}

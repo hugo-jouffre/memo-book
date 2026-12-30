@@ -20,7 +20,8 @@ import {
   firstNameOf,
   typedTextsOf,
 } from "../services/conversationThread.js";
-import { knownDayOf } from "../services/livedDays.js";
+import { timeZoneOf } from "../services/dailyCredit.js";
+import { knownDayOf, livedDaysOf } from "../services/livedDays.js";
 import { calendarColumn } from "../services/localCalendar.js";
 import { refreshTripFactsQuietly } from "../services/tripFacts.js";
 import { fillMissingStepTemperaturesQuietly } from "../services/weatherLookup.js";
@@ -95,7 +96,7 @@ export function parseCoherenceSheet(value: unknown): CoherenceSheet {
 export const ENTRY_FOR_REDACTION = {
   memo: {
     include: {
-      owner: { select: { firstName: true, lastName: true } },
+      owner: { select: { firstName: true, lastName: true, timeZone: true } },
       members: {
         where: { status: "active" },
         select: { accountId: true, displayName: true, account: { select: { firstName: true, lastName: true } } },
@@ -212,9 +213,12 @@ export async function redactEntry(
     const previous: RedactedNeighbour[] = earlier.flatMap((neighbour) => {
       const text = neighbour.editedText ?? neighbour.redactedText;
       if (!text) return [];
+      const lived = livedDaysOf(neighbour);
       return [
         {
           capturedAt: neighbour.capturedAt,
+          livedFrom: lived.from,
+          livedTo: lived.to,
           placeLabel: neighbour.placeLabel,
           title: neighbour.suggestedTitle,
           text,
@@ -262,6 +266,7 @@ export async function redactEntry(
         typed,
         capturedAt: entry.capturedAt,
         spokenAt,
+        timeZone: timeZoneOf({ timeZone: memo.owner?.timeZone ?? null }),
         knownDay,
         placeLabel: entry.placeLabel,
         precisions,

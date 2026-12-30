@@ -82,6 +82,14 @@ describe("ce que la rédaction est autorisée à dire du jour vécu", () => {
     expect(parseLivedDays({ livedFrom: "2026-08-28", livedTo: "2026-12-01" }, GRECE).livedTo).toBeNull();
   });
 
+  it("garde le dernier jour d'un voyage saisi à Paris (T337-C)", () => {
+    // Minuit à Paris : la veille à 22 h en temps universel.
+    const saisi = { startDate: new Date("2026-08-25T22:00:00Z"), endDate: new Date("2026-09-04T22:00:00Z") };
+    expect(parseLivedDays({ livedFrom: "2026-09-05" }, saisi).livedFrom).toBe("2026-09-05");
+    expect(parseLivedDays({ livedFrom: "2026-09-06" }, saisi).livedFrom).toBeNull();
+    expect(parseLivedDays({ livedFrom: "2026-08-25" }, saisi).livedFrom).toBeNull();
+  });
+
   it("refuse ce qui n'est pas une date", () => {
     expect(parseLivedDays({ livedFrom: "hier", livedTo: null }, GRECE).livedFrom).toBeNull();
     expect(parseLivedDays({ livedFrom: 42, livedTo: null }, GRECE).livedFrom).toBeNull();
