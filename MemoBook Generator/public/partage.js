@@ -479,7 +479,7 @@ Les photos de l'étape suivent, chacune précédée de son identifiant (${ids ||
    "trajets" : les déplacements que le récit raconte, dans l'ordre — y compris le voyage aller depuis la maison et le retour. Pour chacun, le lieu de départ et le lieu d'arrivée (nom, pays, coordonnées) et le "mode" : "avion", "bateau" (ferry, navette maritime, croisière), "train", "voiture" (taxi, scooter, camping-car), "bus" (autocar), "velo", "pied" (marche, randonnée) ou "metro" (tram, funiculaire) — et "terre" si c'est par la route ou le rail sans que le récit dise lequel. Seulement ce qui est raconté : on ne devine pas comment le voyageur est passé d'une île à l'autre s'il ne le dit pas. Seulement ce qui a eu lieu : une excursion annulée, une escale manquée ou un projet qui ne s'est pas fait n'est pas un trajet, et son lieu n'entre pas non plus dans "lieux". Une liste vide si aucun.
 
 2. **Chaque photo.** Pour chaque identifiant :
-   - "paragraphe" : le numéro du paragraphe dont la photo illustre le contenu — la plage pour le passage sur la plage, le plat pour le passage sur le restaurant. Juge sur ce que montre la photo et ce que raconte le texte, pas sur l'ordre des photos. null si aucun paragraphe ne s'y rattache ;
+   - "paragraphe" : le numéro du paragraphe dont la photo illustre le contenu — la plage pour le passage sur la plage, le plat pour le passage sur le restaurant. Juge sur ce que montre la photo et ce que raconte le texte, pas sur l'ordre des photos. Quand le voyageur a envoyé la photo avec un message, il est indiqué à côté d'elle : c'est souvent sa légende (« Notre repas : », « Pour la digestion. »), et la photo va au paragraphe qui raconte ce message. null si aucun paragraphe ne s'y rattache ;
    - "scene" : un court libellé du lieu de prise de vue, identique pour toutes les photos prises au même endroit, devant le même arrière-plan (« terrasse du restaurant au port », « plage de sable blanc », « ruelle blanchie à la chaux »). Deux photos d'un même lieu portent exactement le même libellé ;
    - "sujet" : ce que montre la photo, en quelques mots ;
    - "legende" : une étiquette de titre à poser sur la photo, comme on l'écrirait dans un carnet — un nom de lieu ou de moment, 30 signes au plus (« Rizières de Banaue », « Coucher de soleil à Oia »). Seulement si le récit ou la photo le dit clairement ; sinon une chaîne vide ;
@@ -519,7 +519,8 @@ Réponds uniquement par un objet JSON, sans texte autour :
   function messagesAnalyse(consigne, images, anthropic) {
     const contenu = [{ type: "text", text: consigne }];
     for (const image of images || []) {
-      contenu.push({ type: "text", text: `Photo ${image.id}` });
+      const message = String(image.message || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      contenu.push({ type: "text", text: message ? `Photo ${image.id} — envoyée avec le message : « ${message} »` : `Photo ${image.id}` });
       if (anthropic) {
         const [entete, base64] = String(image.data).split(",");
         const media = (entete.match(/data:([^;]+)/) || [])[1] || "image/jpeg";

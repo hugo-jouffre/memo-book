@@ -51,7 +51,7 @@ async function photo(graine: number): Promise<string> {
   return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
 }
 
-async function avancement(etapes: number, photosParEtape: number): Promise<string> {
+async function avancement(etapes: number, photosParEtape: number, carnet: Record<string, unknown> = {}): Promise<string> {
   const jours = await Promise.all(
     Array.from({ length: etapes }, async (_, i) => ({
       id: `e${i}`,
@@ -79,12 +79,12 @@ async function avancement(etapes: number, photosParEtape: number): Promise<strin
   return JSON.stringify({
     format: "memobook-generator",
     version: 1,
-    carnet: { titre: "Croisière", destination: "Méditerranée", voyageurs: "Gaëlle, Séb", funFacts: false, quiz: false },
+    carnet: { titre: "Croisière", destination: "Méditerranée", voyageurs: "Gaëlle, Séb", funFacts: false, quiz: false, ...carnet },
     etapes: jours,
   });
 }
 
-type Envoi = { taille: number; tranche?: { debut: number; tete: boolean; fin: boolean }; pages: number; photos: string[]; tete: string[] };
+type Envoi = { taille: number; tranche?: { debut: number; tete: boolean; fin: boolean }; pages: number; photos: string[]; tete: string[]; parPage: string[][]; intercalees: boolean };
 
 describe.runIf(disponible)("l'envoi du carnet à APITemplate", () => {
   let browser: Browser;
@@ -118,6 +118,8 @@ describe.runIf(disponible)("l'envoi du carnet à APITemplate", () => {
           pages: corps.days.length,
           photos,
           tete: ["cover_photo", "intro_photos", "back_cover"].filter((c) => c in corps),
+          parPage: corps.days.map((d) => (d.photos ?? []).map((p) => (typeof p === "string" ? p : p.url))),
+          intercalees: (corps as { photos_intercalees?: boolean }).photos_intercalees === true,
         });
         return repondre(200, { status: "success", download_url: `https://pdf.test/morceau-${vu.envois.length}.pdf` });
       }
@@ -201,6 +203,23 @@ describe.runIf(disponible)("l'envoi du carnet à APITemplate", () => {
       expect(statut.texte).toMatch(/morceaux du carnet sont prêts, mais leur assemblage a échoué/);
       expect(pdf).toBeNull();
       for (const k of vu.envois.keys()) expect(journal).toContain(`https://pdf.test/morceau-${k + 1}.pdf`);
+    } finally {
+      await fermer();
+    }
+  });
+
+  it("toutes les photos au fil du récit : aucune écartée, chacune à la taille de sa case (30/12/2026)", async () => {
+    const { page, vu, fermer } = await atelier(await avancement(1, 12, { photos: "intercalees" }));
+    try {
+      const { statut } = await generer(page);
+      expect(statut.type, statut.texte).not.toBe("erreur");
+      const pages = vu.envois.flatMap((e) => e.parPage);
+      expect(pages.flat().filter((p) => p.startsWith("data:image/jpeg"))).toHaveLength(12);
+      expect(vu.envois.every((e) => e.intercalees)).toBe(true);
+      // 1600 px seule sur sa page, 1500 à deux, 1300 à trois, 1100 à partir de quatre.
+      const attendu = (n: number) => (n >= 4 ? 1100 : n === 3 ? 1300 : n === 2 ? 1500 : 1600);
+      for (const photos of pages) for (const p of photos) expect(await coteDe(p)).toBe(attendu(photos.length));
+      expect(pages.some((photos) => photos.length >= 4)).toBe(true);
     } finally {
       await fermer();
     }

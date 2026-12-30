@@ -550,3 +550,31 @@ describe("la redondance d'un encart dans validatePayload", () => {
     expect(redondances(loadSamplePayload())).toEqual([]);
   });
 });
+
+describe("un récit coupé par des pages de photos (30/12/2026)", () => {
+  /**
+   * Le récit d'une étape se lit d'un seul tenant (LAYOUT_KB § « Structure
+   * d'une étape ») — sauf quand le carnet porte toutes les photos du voyageur
+   * au fil du récit (`photos_intercalees`, Gaëlle, 29/12/2026) : l'album d'un
+   * passage vient alors juste après lui.
+   */
+  const recit = (intro = false) => ({
+    title: "Cadix",
+    ...(intro ? { day_intro: { day_number: "05", location: "Cadix" } } : {}),
+    body_html: "<p>" + "Une belle journée à Cadix, entre le port et la cathédrale. ".repeat(4) + "</p>",
+    photos: ["https://exemple.test/a.jpg"],
+    layout_story_opener: true,
+  });
+  const album = { title: "", body_html: "", photos: ["https://exemple.test/b.jpg", "https://exemple.test/c.jpg", "https://exemple.test/d.jpg"], layout_photo_page: true };
+  const coupe = (extra: Record<string, unknown> = {}) =>
+    validatePayload({ book_title: "Carnet", days: [recit(true), album, recit()], ...extra });
+  const messages = (r: ReturnType<typeof validatePayload>) => r.errors.map((e) => e.message).join(" ");
+
+  it("le refuse en temps normal", () => {
+    expect(messages(coupe())).toMatch(/le récit est coupé/);
+  });
+
+  it("l'admet quand toutes les photos vont au fil du récit", () => {
+    expect(messages(coupe({ photos_intercalees: true }))).not.toMatch(/le récit est coupé/);
+  });
+});

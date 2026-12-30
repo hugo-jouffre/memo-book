@@ -397,6 +397,22 @@ textes » et § « Structure d'une étape » :
    est belle (note `couverture` de 6 au moins). L'étape peut donc être
    impaire, et la suivante s'ouvrir à droite ; une étape sans photo garde un
    nombre de pages pair.
+
+   **Sauf avec toutes les photos** (réglage « Photos », 30/12/2026 — Gaëlle :
+   « je souhaite que toutes les photos transmises soient incluses
+   chronologiquement dans le carnet ») : aucune photo n'est écartée, ni par le
+   ratio ni par la cible de pages, et chacune va près du passage qu'elle
+   illustre, dans l'ordre où elle a été prise (le nom daté du fichier). Le
+   paragraphe vient de l'analyse, qui voit le message envoyé avec la photo — sa
+   légende, souvent —, ajusté pour suivre le temps ; sans analyse, les photos
+   se répartissent sur le récit dans l'ordre. « Toutes, au fil du récit » : la
+   page de récit garde les premières photos de son passage, et les autres font
+   un album juste après elle, avant la suite du récit (trois photos au moins,
+   cinq au plus ; un passage qui en laisse une ou deux les joint à l'album
+   suivant). « Toutes, après le récit » : les albums attendent la fin de
+   l'étape. Le payload porte alors `photos_intercalees`, et le validateur
+   admet le récit coupé. Chaque photo part à la taille de sa case : 1600 px
+   seule, 1500 à deux, 1300 à trois, 1100 à partir de quatre.
 3. **Les photos vont d'abord sur les pages de récit**, jusqu'à trois chacune,
    à parts égales. Le gabarit suit leur nombre :
 
