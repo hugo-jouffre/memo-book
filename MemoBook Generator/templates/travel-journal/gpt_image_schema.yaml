@@ -136,6 +136,15 @@ properties:
           debut: { type: integer, minimum: 0 }
           tete: { type: boolean }
           fin: { type: boolean }
+      photos_intercalees:
+        type: boolean
+        default: false
+        description: >
+          Toutes les photos du voyageur au fil du récit (réglage « Photos » de
+          l'atelier, Gaëlle, 29/12/2026) : l'album d'un passage vient juste après
+          sa page de récit, avant la suite. Le validateur admet alors un récit
+          coupé par des pages de photos ; sans ce champ, il le refuse (LAYOUT_KB
+          § « Structure d'une étape »). Le gabarit ne le lit pas.
       photo_ratio:
         type: integer
         enum: [0, 25, 50, 75, 100]

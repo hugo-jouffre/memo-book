@@ -15,6 +15,7 @@ type Jour = Record<string, unknown> & { photos: (string | { url: string })[]; bo
 const M = require("../../MemoBook Generator/public/mise-en-page.js") as {
   composerJours: (etapes: unknown[], options?: Record<string, unknown>) => Jour[];
   encartDejaDit: (texte: string, recit: string) => boolean;
+  paragraphesDansLOrdre: (photos: { paragraphe?: number | null }[], n: number) => number[];
   famillesDeLaPage: (page: string, enFace: string, etape: unknown, bibliotheque: unknown[]) => Map<string, { force: number }>;
   passagesEnMer: (de: unknown, vers: unknown, terres: unknown) => [number, number][] | null;
   cadreDuVoyage: (lieux: unknown[], pays: string, contours: unknown) => [number, number, number, number] | null;
@@ -2431,5 +2432,66 @@ describe("rien sur le texte, l'étiquette sous la photo", () => {
       expect((j["fun_facts"] as string[]) || []).toEqual([]);
       expect(places(j).filter((p) => p.startsWith("band-bottom"))).toEqual([]);
     }
+  });
+});
+
+/**
+ * **Toutes les photos du voyageur, dans l'ordre** (Gaëlle, 29/12/2026 : « je
+ * souhaite que toutes les photos transmises soient incluses chronologiquement
+ * dans le carnet » ; Paul, 30/12/2026 : « intercaler »). Ses messages sont la
+ * légende de ses photos — « Notre repas : », « Pour la digestion. » — : aucune
+ * n'est écartée, chacune va près de son passage, dans l'ordre où elle a été
+ * prise. `intercalees` : l'album d'un passage juste après sa page de récit ;
+ * `apres` : les albums en fin d'étape, le récit d'un seul tenant.
+ */
+describe("toutes les photos, dans l'ordre", () => {
+  const recit = ["le port", "la cathédrale", "le marché", "la plage"].map((s) => paragrapheDe(s, 3)).join("\n\n");
+  const photos = Array.from({ length: 23 }, (_, i) => ({ ...photo(`p${String(i).padStart(2, "0")}`, [0.75, 1.33, 1.5, 0.6][i % 4]), quand: `2026-11-17 ${String(10 + i).padStart(2, "0")}.00.00` }));
+  // L'analyse rattache les photos aux paragraphes dans l'ordre, une exception près : p06, vue au dernier.
+  const analyse = { photos: photos.map((p, i) => ({ id: p.id, paragraphe: i === 6 ? 3 : Math.floor(i / 6), couverture: 5 })) };
+  // Données dans le désordre : c'est l'heure de prise qui fait l'ordre.
+  const etapeMelangee = etape(recit, [...photos].reverse(), analyse, "Cadix");
+  const nom = (p: string | { url: string }) => url(p).split("/").pop()!.replace(".jpg", "");
+  const composer = (mode: string | null) => M.composerJours([etapeMelangee], { toutesPhotos: mode, ratio: 50, budgetPhotos: () => 6 });
+
+  for (const mode of ["intercalees", "apres"]) {
+    it(`${mode} : n'écarte aucune photo, même au-delà du ratio`, () => {
+      expect(composer(mode).flatMap((j) => j.photos.map(nom)).sort()).toEqual(photos.map((p) => p.id));
+    });
+  }
+
+  it("intercalees : imprime les photos dans l'ordre où elles ont été prises, d'une page à l'autre", () => {
+    // Dans une page, les photos se placent au mieux de leurs formats ; d'une page à l'autre, l'ordre est celui de la prise.
+    const pages = composer("intercalees").map((j) => j.photos.map(nom).sort());
+    for (let k = 1; k < pages.length; k += 1) expect(pages[k]![0]! > pages[k - 1]!.at(-1)!).toBe(true);
+  });
+
+  it("apres : les albums de fin d'étape gardent l'ordre de la prise", () => {
+    const albums = composer("apres").filter((j) => !j.body_html).map((j) => j.photos.map(nom).sort());
+    for (let k = 1; k < albums.length; k += 1) expect(albums[k]![0]! > albums[k - 1]!.at(-1)!).toBe(true);
+  });
+
+  it("intercalees : l'album d'un passage vient juste après sa page de récit, avant la suite", () => {
+    const jours = composer("intercalees");
+    const sortes = jours.map((j) => (j.body_html ? "T" : "A")).join("");
+    expect(sortes).toMatch(/^T+A+T+A+/);
+    // Pas d'album presque vide au milieu du récit : trois photos au moins, sauf le dernier.
+    const albums = jours.filter((j) => !j.body_html);
+    for (const a of albums.slice(0, -1)) expect(a.photos.length).toBeGreaterThanOrEqual(3);
+    for (const a of albums) expect(a.photos.length).toBeLessThanOrEqual(5);
+  });
+
+  it("apres : le récit d'un seul tenant, les albums à la fin de l'étape", () => {
+    const sortes = composer("apres").map((j) => (j.body_html ? "T" : "A")).join("");
+    expect(sortes).toMatch(/^T+A+$/);
+  });
+
+  it("suit le temps même quand l'analyse rattache une photo plus loin", () => {
+    // p06 vue au dernier paragraphe, entre deux photos du deuxième : elle reste avec elles.
+    const par = M.paragraphesDansLOrdre(analyse.photos.map((a) => ({ paragraphe: a.paragraphe })), 4);
+    expect(par).toEqual([...par].sort((a, b) => a - b));
+    expect(par[6]).toBe(1);
+    // Sans analyse, les photos se répartissent sur le récit dans l'ordre.
+    expect(M.paragraphesDansLOrdre(Array.from({ length: 8 }, () => ({ paragraphe: null })), 4)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
   });
 });

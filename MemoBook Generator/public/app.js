@@ -319,6 +319,10 @@ const etat = {
     funFacts: true,
     ratioPhotos: 50,
     reglure: true,
+    // « selection » : les photos que le ratio demande ; « intercalees » : toutes,
+    // chacune près de son passage, albums entre les pages de récit ; « apres » :
+    // toutes, albums en fin d'étape (Gaëlle, 29/12/2026).
+    photos: "selection",
     decorations: 2,
     zonesLibres: true,
     quiz: true,
@@ -1617,6 +1621,9 @@ function etapesPourMiseEnPage(photoDe) {
         format: p.largeur && p.hauteur ? p.largeur / p.hauteur : 0,
         largeur: p.largeur || 0,
         hauteur: p.hauteur || 0,
+        // L'ordre où elle a été prise : le nom daté du fichier (« 2026-11-17 18.50.12 - 0293.jpg »,
+        // à la seconde, puis le rang d'envoi), à défaut sa date et son heure.
+        quand: /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}/.test(p.nomFichier || "") ? p.nomFichier : `${p.date || ""} ${p.heure || ""}`,
         groupe: Boolean(p.groupe),
         // L'étiquette écrite sous la photo par le voyageur.
         etiquette: p.legende || "",
@@ -1747,9 +1754,11 @@ function reglagesDuCarnet() {
     quizEnabled: c.quiz !== false,
     photoTextRatio: Number.isFinite(ratio) ? ratio : 50,
     rulesEnabled: c.reglure !== false,
+    toutesPhotos: ["intercalees", "apres"].includes(c.photos) ? c.photos : null,
     decorationQuota: Number.isFinite(quota) ? quota : 2,
     freeZonesEnabled: c.zonesLibres !== false,
-    targetPageCount: pagesDuFormat(c),
+    // Toutes les photos : c'est leur nombre qui fait celui des pages, pas de cible.
+    targetPageCount: ["intercalees", "apres"].includes(c.photos) ? null : pagesDuFormat(c),
   };
 }
 
@@ -1814,6 +1823,8 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
     // qu'elles illustrent, chapitres sur une carte, doubles pages variées.
     // Voir `mise-en-page.js` et LAYOUT_KB.
     rules_enabled: reglages.rulesEnabled,
+    // Toutes les photos au fil du récit : le validateur admet un récit coupé par l'album d'un passage.
+    ...(reglages.toutesPhotos === "intercalees" ? { photos_intercalees: true } : {}),
     // Le trait autour des photos, **toujours** dans l'atelier (Paul, 21/12/2026) :
     // seule l'app le laisse retirer, dans « Extras ».
     photo_frames_enabled: true,
@@ -1833,6 +1844,7 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
       decorations: reglages.decorationQuota,
       ratio: RatioPhotos.normaliserRatio(reglages.photoTextRatio),
       budgetPhotos: budgetDuRatio(reglages, plansDeRatio),
+      toutesPhotos: reglages.toutesPhotos,
       // Les pages hors des étapes comptent dans la cible : colophon,
       // introduction, page libre d'avant, pages libres de fin.
       ...(reglages.targetPageCount
@@ -1980,14 +1992,35 @@ function compresserPhoto(dataUrl, { cote, qualite }) {
   });
 }
 
-/** Compresse toutes les photos des étapes à un palier donné. Map data d'origine → data compressée. */
-async function photosAuPalier(palier) {
-  const originales = [
-    ...new Set(etat.etapes.flatMap((e) => e.photos.map((p) => p.data)).filter(Boolean)),
-  ];
-  const table = new Map();
-  for (const data of originales) table.set(data, await compresserPhoto(data, palier));
-  return table;
+/**
+ * **Chaque photo à la taille où elle s'imprime** (30/12/2026). 1600 px pour
+ * une photo seule sur sa page, et moins quand la page en porte plusieurs : dans
+ * un album de cinq, une photo fait un cinquième de la page, et 1100 px y
+ * donnent encore 250 dpi. Avec les 629 photos de Gaëlle, tout en 1600 px aurait
+ * fait une soixantaine d'envois à APITemplate.
+ */
+const PALIERS_PAR_PHOTOS = [
+  { des: 4, palier: { cote: 1100, qualite: 0.85 } },
+  { des: 3, palier: { cote: 1300, qualite: 0.85 } },
+  { des: 2, palier: { cote: 1500, qualite: 0.85 } },
+  { des: 0, palier: PALIER_IMPRESSION },
+];
+const palierDeLaPage = (n) => PALIERS_PAR_PHOTOS.find((p) => n >= p.des).palier;
+
+/** Met chaque photo du payload (des data URL d'origine) à la taille de sa case, en place. */
+async function photosALeurTaille(payload) {
+  const reduire = async (url, palier) => (String(url).startsWith("data:image") ? (await compresserPhoto(url, palier)) || url : url);
+  for (const jour of payload.days || []) {
+    const palier = palierDeLaPage((jour.photos || []).length);
+    for (const [k, photo] of (jour.photos || []).entries()) {
+      if (typeof photo === "string") jour.photos[k] = await reduire(photo, palier);
+      else if (photo?.url) photo.url = await reduire(photo.url, palier);
+    }
+  }
+  if (Array.isArray(payload.intro_photos)) {
+    for (const [k, url] of payload.intro_photos.entries()) payload.intro_photos[k] = await reduire(url, palierDeLaPage(payload.intro_photos.length));
+  }
+  if (payload.cover_photo) payload.cover_photo = await reduire(payload.cover_photo, PALIER_IMPRESSION);
 }
 
 /** Le poids d'un objet une fois envoyé, en octets (UTF-8). */
@@ -2062,14 +2095,15 @@ function decouperCarnet(payload, plafond) {
 async function preparerEnvoi() {
   const baseStandard = (etat.reglages.baseApitemplate || "https://rest-de.apitemplate.io/v2").replace(/\/$/, "");
   const sansPhoto = !etat.etapes.some((e) => e.photos.some((p) => p.data));
-  const table = sansPhoto ? new Map() : await photosAuPalier(PALIER_IMPRESSION);
-  const payload = construirePayloadCarnet((data) => table.get(data) || "");
+  // Les photos d'origine d'abord, puis chacune à la taille de sa case (`photosALeurTaille`).
+  const payload = construirePayloadCarnet((data) => data);
+  if (!sansPhoto) await photosALeurTaille(payload);
   const poids = poidsJson(payload);
   const envois = decouperCarnet(payload, PLAFOND_MORCEAU).map((morceau) => {
     const p = morceau === payload ? poids : poidsJson(morceau);
     return { payload: morceau, poids: p, base: p <= PLAFOND_STANDARD ? baseStandard : baseAlternative(baseStandard) };
   });
-  debugCarnet(`photos en ${PALIER_IMPRESSION.cote} px q${PALIER_IMPRESSION.qualite} → ${(poids / 1024).toFixed(0)} Ko, ${envois.length} envoi(s)`);
+  debugCarnet(`photos à la taille de leur case (${PALIER_IMPRESSION.cote} px au plus) → ${(poids / 1024).toFixed(0)} Ko, ${envois.length} envoi(s)`);
   return { payload, poids, envois, baseStandard, palier: sansPhoto ? null : PALIER_IMPRESSION };
 }
 
@@ -3670,7 +3704,9 @@ async function analyserEtapes(statut = () => {}) {
   const unePasse = async (etape) => {
     const photos = etape.photos.filter((p) => p.data);
     try {
-      const images = await Promise.all(photos.map(async (p) => ({ id: p.id, data: await vignette(p.data) })));
+      // Avec le message que le voyageur a envoyé avec elle, s'il y en a un : c'est souvent sa
+      // légende (« Notre repas : », « Pour la digestion. »), et il dit à quel passage elle va.
+      const images = await Promise.all(photos.map(async (p) => ({ id: p.id, data: await vignette(p.data), message: p.message || "" })));
       const consigne = consigneAnalyseEtape({
         lieu: etape.lieu,
         destination: etat.carnet.destination,
@@ -4106,7 +4142,7 @@ async function genererCarnet(bouton) {
       );
     }
 
-    const photos = palier ? `, photos en ${palier.cote} px` : "";
+    const photos = palier ? `, photos à la taille de leur case` : "";
     const imprimeur = Boolean(etat.reglages.versionImprimeur);
     if (imprimeur && !templateImprimeur()) {
       noter("version imprimeur sans fond perdu : renseigne le template imprimeur (feuille 154 × 216 mm) dans les réglages.");
@@ -5257,6 +5293,7 @@ function rendreChampsCarnet() {
 function resumePersonnalisation(c) {
   return [
     `${c.ratioPhotos ?? 50} % de photos`,
+    c.photos === "intercalees" ? "toutes les photos, au fil du récit" : c.photos === "apres" ? "toutes les photos, après le récit" : null,
     c.funFacts !== false ? "fun facts" : "sans fun facts",
     c.quiz !== false ? "quiz" : "sans quiz",
     c.reglure !== false ? "pointillés" : "sans pointillés",
@@ -5319,6 +5356,17 @@ function panneauPersonnalisation() {
       "Ratio photo / texte",
       h("select", { onchange: poser("ratioPhotos", Number) }, options([0, 25, 50, 75, 100], c.ratioPhotos ?? 50, (v) => `${v} % de photos`)),
       "La part de surface qu'occupent les photos, sur l'ensemble des pages d'une étape. 0 % : aucune photo. 100 % : aucun récit imprimé — bandeau, fun facts et légendes. C'est le nombre de photos et de pages qui s'adapte, jamais ton texte.",
+    ),
+    ligne(
+      "Photos",
+      h(
+        "select",
+        { onchange: poser("photos") },
+        options(["selection", "intercalees", "apres"], c.photos || "selection", (v) =>
+          v === "intercalees" ? "Toutes, au fil du récit" : v === "apres" ? "Toutes, après le récit de chaque étape" : "Une sélection, selon le ratio",
+        ),
+      ),
+      "« Toutes » : aucune photo écartée, chacune près du passage qu'elle illustre, dans l'ordre où elle a été prise. « Au fil du récit » : les photos qu'une page de récit n'a pas la place de porter font un album juste après elle ; « après le récit » : les albums attendent la fin de l'étape. Le nombre de pages suit le nombre de photos.",
     ),
     ligne(
       "Fun facts",

@@ -3750,6 +3750,115 @@
    * Rend le nombre de pages ajoutées (zéro, voire moins, quand les photos se
    * resserrent sur les pages de photos que l'étape avait déjà).
    */
+  /*
+   * **Toutes les photos du voyageur, dans l'ordre** (Gaëlle, 29/12/2026 : « je
+   * souhaite que toutes les photos transmises soient incluses chronologiquement
+   * dans le carnet […] peu importe si cela rajoute beaucoup de pages, et même
+   * s'il y a des pages entières de photos » ; Paul, 30/12/2026 : « intercaler »).
+   *
+   * Ses messages sont souvent la légende de ses photos — « Notre repas : »,
+   * « Pour la digestion. », « 1ère partie à bord » — : sans la photo à côté,
+   * le texte ne veut plus rien dire. Aucune photo n'est donc écartée, chacune
+   * va près du passage qu'elle illustre, dans l'ordre où elle a été prise :
+   *
+   * - `intercalees` : la page de récit garde les premières photos de son
+   *   passage, autant qu'elle en a la place ; les autres font un album juste
+   *   après elle, avant la page de récit suivante ;
+   * - `apres` : la même chose, mais les albums attendent la fin du récit de
+   *   l'étape — le récit d'un seul tenant (l'option 2 de Paul).
+   */
+  const MIN_PHOTOS_ALBUM_INTERCALE = 3;
+
+  /** Les photos dans l'ordre où elles ont été prises : `quand` (nom du fichier daté, ou date et heure). */
+  const dansLOrdre = (photos) =>
+    photos
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => String(a.p.quand || "").localeCompare(String(b.p.quand || "")) || a.i - b.i)
+      .map(({ p }) => p);
+
+  /**
+   * Le paragraphe de chaque photo, dans l'ordre où elles ont été prises, et
+   * qui ne revient jamais en arrière. Celui que l'analyse a vu
+   * (`paragraphe`), ajusté au plus près pour suivre le temps (régression
+   * isotone) ; sans analyse, les photos se répartissent sur le récit dans
+   * l'ordre.
+   */
+  function paragraphesDansLOrdre(photos, nbParagraphes) {
+    const n = photos.length;
+    if (!n || nbParagraphes <= 0) return photos.map(() => 0);
+    const vus = photos.map((p) => (Number.isInteger(p.paragraphe) ? Math.max(0, Math.min(nbParagraphes - 1, p.paragraphe)) : null));
+    const connus = vus.map((v, i) => (v === null ? null : i)).filter((i) => i !== null);
+    const valeurs = vus.map((v, i) => {
+      if (v !== null) return v;
+      if (!connus.length) return Math.floor((i * nbParagraphes) / n);
+      // Entre deux photos situées, au prorata ; avant la première ou après la dernière, la leur.
+      const avant = connus.filter((k) => k < i).at(-1);
+      const apres = connus.find((k) => k > i);
+      if (avant === undefined) return vus[apres];
+      if (apres === undefined) return vus[avant];
+      return vus[avant] + ((vus[apres] - vus[avant]) * (i - avant)) / (apres - avant);
+    });
+    // Régression isotone (pool adjacent violators) : la suite croissante la plus proche.
+    const blocs = [];
+    for (const v of valeurs) {
+      blocs.push({ somme: v, n: 1 });
+      while (blocs.length > 1 && blocs.at(-2).somme / blocs.at(-2).n > blocs.at(-1).somme / blocs.at(-1).n) {
+        const b = blocs.pop();
+        blocs.at(-1).somme += b.somme;
+        blocs.at(-1).n += b.n;
+      }
+    }
+    const lisse = blocs.flatMap((b) => Array.from({ length: b.n }, () => b.somme / b.n));
+    let precedent = 0;
+    return lisse.map((v) => (precedent = Math.max(precedent, Math.min(nbParagraphes - 1, Math.round(v)))));
+  }
+
+  /** Une suite de photos en albums de cinq au plus, aussi égaux que possible. */
+  function albumsDe(photos) {
+    if (!photos.length) return [];
+    const tailles = partsEgales(photos.length, Math.ceil(photos.length / MAX_PAGE_PHOTOS));
+    let debut = 0;
+    return tailles.map((t) => photos.slice(debut, (debut += t)));
+  }
+
+  /**
+   * Toutes les photos de l'étape réparties sur sa structure : chaque page de
+   * récit garde, parmi les photos de ses paragraphes, autant qu'elle en
+   * portait (`structure.recit`, la place que le récit y laisse) ; les autres
+   * vont en albums juste après elle (`intercalees`) ou en fin d'étape
+   * (`apres`). Un passage qui ne laisse qu'une ou deux photos les joint à
+   * l'album suivant plutôt que d'en faire une page presque vide.
+   */
+  function repartirToutesLesPhotos(structure, photos, paragraphes, mode) {
+    const ordonnees = dansLOrdre(photos);
+    const pages = structure.pages;
+    const pageDuParagraphe = pageDeChaqueParagraphe(paragraphes, pages);
+    const deLaPage = pages.map(() => []);
+    paragraphesDansLOrdre(ordonnees, paragraphes.length).forEach((par, i) => {
+      const page = Math.max(0, Math.min(pages.length - 1, pageDuParagraphe[par] ?? pages.length - 1));
+      deLaPage[page].push(ordonnees[i]);
+    });
+    // Une page ne reprend pas des photos qu'une page précédente a déjà prises : l'ordre tient.
+    const recit = deLaPage.map((liste, p) => liste.slice(0, Math.min(liste.length, structure.recit[p]?.length ?? 0)));
+    const restes = deLaPage.map((liste, p) => liste.slice(recit[p].length));
+    const intercalees = pages.map(() => []);
+    let fin = [];
+    if (mode === "apres") {
+      fin = restes.flat();
+    } else {
+      let attente = [];
+      restes.forEach((reste, p) => {
+        attente.push(...reste);
+        if (attente.length >= MIN_PHOTOS_ALBUM_INTERCALE || (p === pages.length - 1 && attente.length)) {
+          intercalees[p] = albumsDe(attente);
+          attente = [];
+        }
+      });
+    }
+    const tailles = albumsDe(fin).map((a) => a.length);
+    return { ...structure, recit, fin, tailles, intercalees, ecartees: [], total: pages.length + tailles.length + intercalees.flat().length };
+  }
+
   function ajouterSurplus(structure, surplus) {
     if (!surplus.length) return 0;
     const recits = structure.pages.length;
@@ -4456,6 +4565,8 @@
       budgetPhotos = null,
       pagesCible = null,
       pagesFixes = 0,
+      // `intercalees` ou `apres` : toutes les photos du voyageur, dans l'ordre (`repartirToutesLesPhotos`).
+      toutesPhotos = null,
       journal = () => {},
     } = options;
     const plans = [];
@@ -4556,7 +4667,8 @@
       // sont plus écartées, elles vont sur des pages de photos en fin d'étape
       // (`ajouterSurplus`, Hugo, 18/10/2026).
       let surplus = [];
-      const budget = budgetPhotos ? budgetPhotos(etape, index) : null;
+      const budget = budgetPhotos && !toutesPhotos ? budgetPhotos(etape, index) : null;
+      if (toutesPhotos) photos = dansLOrdre(photos);
       if (Number.isFinite(budget) && photos.length > budget) {
         const enTrop = new Set(trierPourEcarter(photos).slice(0, photos.length - Math.max(0, budget)));
         surplus = photos.filter((p) => enTrop.has(p));
@@ -4635,7 +4747,13 @@
       // La structure de l'étape : récit d'un seul tenant, photos en fin
       // d'étape, nombre de pages pair (`structurerEtape`).
       let structure;
-      if (paragraphes.length && pages.length) {
+      if (paragraphes.length && pages.length && toutesPhotos) {
+        // Le récit se découpe avec les photos que ses pages peuvent porter (les premières, dans
+        // l'ordre), puis toutes les photos se répartissent sur ses pages et leurs albums.
+        const pourLeRecit = photos.slice(0, Math.max(1, pages.length) * Math.max(1, maxParPage));
+        structure = structurerEtape({ paragraphes, pagesNaturelles: pages, photos: pourLeRecit, maxParPage, chapitre, memoire });
+        structure = repartirToutesLesPhotos(structure, photos, paragraphes, toutesPhotos);
+      } else if (paragraphes.length && pages.length) {
         structure = structurerEtape({ paragraphes, pagesNaturelles: pages, photos, maxParPage, chapitre, memoire });
       } else if (pages.length) {
         structure = { pages, recit: [photos], fin: [], tailles: [], chapitreDeux: false, total: 1 };
@@ -4648,7 +4766,7 @@
         while (partsEgales(photos.length, q)[0] > MAX_PHOTOS_OUVERTURE) q += 1;
         structure = { pages: [], recit: [], fin: photos, tailles: partsEgales(photos.length, q), chapitreDeux: false, total: q };
       }
-      const ajoutees = ajouterSurplus(structure, surplus);
+      const ajoutees = toutesPhotos ? 0 : ajouterSurplus(structure, surplus);
       if (ajoutees > 0) {
         journal(`étape ${index + 1} : ${surplus.length} photo(s) au-delà du ratio, sur ${ajoutees} page(s) de photos de plus.`);
       }
@@ -4785,7 +4903,7 @@
       // Une photo exceptionnelle de l'album en sort pour sa pleine page, quand
       // le palier en ouvre une ici (`detacherPleinePage`).
       const clePleine = clePleinePage(numeroChapitre, index);
-      if (clePleine !== null && (pleinesPagesIllimitees || !pleinesPages.has(clePleine))) {
+      if (!toutesPhotos && clePleine !== null && (pleinesPagesIllimitees || !pleinesPages.has(clePleine))) {
         detacherPleinePage(structure, pagesEtape.length);
       }
 
@@ -4832,6 +4950,8 @@
             ? "layout_story_full"
             : layoutDeRecit(plan.photos, texte, plan.sorte, plan.ouvreLeCarnet, recitCourt);
         plans.push(plan);
+        // Les albums du passage, avant la page de récit suivante (toutes les photos, intercalées).
+        for (const album of structure.intercalees?.[p] || []) plans.push(planche(album));
       });
       // Les pages de photos seules, toujours après le récit. Sans récit, la
       // première ouvre l'étape : bandeau et fun fact.
@@ -4851,7 +4971,7 @@
 
     // Le nombre de pages cible, avant tout ce qui se pose sur les pages
     // composées : doubles pages, quiz, encarts et décors suivent les planches.
-    if (Number.isFinite(pagesCible) && pagesCible > 0) {
+    if (Number.isFinite(pagesCible) && pagesCible > 0 && !toutesPhotos) {
       recalerSurLaCible(plans, { pagesCible, pagesFixes, ratio, ecarteesParEtape, journal });
     }
 
@@ -5182,6 +5302,8 @@
     corpsAmple,
     paragraphesEnHtml,
     typographie,
+    paragraphesDansLOrdre,
+    repartirToutesLesPhotos,
     chiffresEnChiffres,
     motsDejaDits,
     encartDejaDit,

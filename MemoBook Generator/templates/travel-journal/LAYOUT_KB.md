@@ -970,6 +970,16 @@ de photos, page de texte » sur trois pages :
 1. **Le texte d'une étape n'est jamais séparé.** Ses pages de récit se suivent ;
    les pages de photos seules (`layout_photo_page`) viennent **toujours après le
    texte**, jamais entre deux de ses pages. Le validateur le refuse.
+   **Exception : toutes les photos, au fil du récit** (Gaëlle, 29/12/2026 —
+   « je souhaite que toutes les photos transmises soient incluses
+   chronologiquement dans le carnet […] même s'il y a des pages entières de
+   photos » ; Paul, 30/12/2026 : « intercaler »). Ses messages sont souvent la
+   légende de ses photos (« Notre repas : », « 1ère partie à bord ») : sans la
+   photo à côté, le texte ne veut plus rien dire. Avec le réglage « Photos » sur
+   « toutes, au fil du récit », aucune photo n'est écartée et l'album d'un
+   passage vient juste après sa page de récit, avant la suite ; le payload
+   porte `photos_intercalees`, et le validateur l'admet. « Toutes, après le
+   récit » garde la règle : les albums en fin d'étape.
 2. **Les photos de fin d'étape font un album** (Paul, 21/12/2026). Une étape
    avait toujours un nombre de pages pair, pour s'ouvrir à gauche, et ses
    photos de fin d'étape se partageaient pour y arriver : chez Gaëlle (V7),

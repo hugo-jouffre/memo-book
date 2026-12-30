@@ -501,6 +501,7 @@ function checkStep(
   step: { start: number; days: Record<string, unknown>[] },
   errors: ValidationIssue[],
   warnings: ValidationIssue[],
+  photosIntercalees = false,
 ): void {
   // Les planches ne rendent pas de récit : ces pages ne comptent ni dans la
   // longueur de l'étape, ni dans son nombre de pages.
@@ -512,8 +513,10 @@ function checkStep(
 
   // Le récit d'une étape se lit d'un seul tenant : ses pages de photos seules
   // viennent après lui, jamais entre deux de ses pages (LAYOUT_KB § « Structure
-  // d'une étape »).
-  const premierePlanche = step.days.findIndex((day) => mainLayout(day) === "layout_photo_page");
+  // d'une étape »). Sauf quand le carnet porte toutes les photos du voyageur au
+  // fil du récit (`photos_intercalees`, Gaëlle, 29/12/2026) : l'album d'un
+  // passage vient alors juste après lui, avant la suite du récit.
+  const premierePlanche = photosIntercalees ? -1 : step.days.findIndex((day) => mainLayout(day) === "layout_photo_page");
   const recitApres =
     premierePlanche >= 0
       ? step.days.slice(premierePlanche).findIndex((day) => mainLayout(day) !== "layout_photo_page")
@@ -829,7 +832,8 @@ function checkEditorialRules(payload: Record<string, unknown>): {
     const objets = days.filter(
       (day): day is Record<string, unknown> => Boolean(day) && typeof day === "object",
     );
-    for (const step of groupSteps(objets)) checkStep(step, errors, warnings);
+    const photosIntercalees = payload["photos_intercalees"] === true;
+    for (const step of groupSteps(objets)) checkStep(step, errors, warnings, photosIntercalees);
 
     // Une étape commence toujours sur une page de gauche (Hugo, 12/10/2026) :
     // le colophon est la page 1, à droite ; ce qui le suit avant la première
