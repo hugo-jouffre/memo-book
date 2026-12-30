@@ -57,7 +57,7 @@ public struct ChatView: View {
     /// alors agrandissait le pied, et ``keepPinned(_:footerHeight:)``
     /// ramenait le fil en bas. Elle se lit maintenant sur l'`UIScrollView`,
     /// pendant le geste seulement — ce qui reste à défiler sous l'écran
-    /// (``bottomTolerance``) — et repasse à vrai quand on redescend, ou qu'on
+    /// (``ChatReadingBar/bottomTolerance``) — et repasse à vrai quand on redescend, ou qu'on
     /// est ramené en bas. Un pied qui grandit, une bulle qui arrive ne la
     /// changent pas : on n'a pas bougé.
     @State private var isAtBottom = true
@@ -67,10 +67,6 @@ public struct ChatView: View {
     /// fait paraître la flèche du retour (T314) : dans les dix derniers, on y
     /// est presque, et une flèche de plus ne servirait qu'à encombrer.
     @State private var isFarFromBottom = false
-
-    /// Ce qui peut rester sous l'écran en étant encore « en bas » : le rebond
-    /// d'un doigt qui s'arrête ne fait pas paraître la pastille.
-    private static let bottomTolerance: CGFloat = 32
 
     @FocusState private var isWriting: Bool
 
@@ -229,18 +225,6 @@ public struct ChatView: View {
     /// objet **non observé** gardé par `@State` : ses compteurs changent à
     /// chaque image de défilement, et rien à l'écran n'en dépend directement.
     @State private var scroll = ChatScrollTracker()
-
-    /// **Les seuils de la barre d'envoi** (T289) — remonter, c'est lire.
-    ///
-    /// Remonter demande un geste franc (60 pt) ; redescendre en demande un
-    /// aussi (40 pt, et non 20 : à vingt points, le rebond d'un doigt qui
-    /// s'arrête suffisait à la faire revenir).
-    ///
-    /// Ils portaient le nom de la bannière « Ton carnet prend forme », qu'ils
-    /// pilotaient aussi : le petit livre de T297 ne va plus et ne vient plus,
-    /// et ils ne servent qu'ici.
-    private static let readingHideDistance: CGFloat = 60
-    private static let readingRevealDistance: CGFloat = 40
 
     public var body: some View {
         Group {
@@ -445,13 +429,13 @@ public struct ChatView: View {
                         // puis se rendait dans la même image — elle ne partait
                         // jamais. On sait donc où l'on est **avant** de décider
                         // ce que le geste veut dire.
-                        let atBottom = bottomGap <= Self.bottomTolerance
+                        let atBottom = ChatReadingBar.isAtBottom(gap: bottomGap)
                         if atBottom != isAtBottom { isAtBottom = atBottom }
                         // **La flèche du retour ne paraît que de loin** (T314) :
                         // dans les dix derniers messages, on y est presque.
                         let far = bottomGap > ChatMetrics.backToBottomDistance
                         if far != isFarFromBottom { isFarFromBottom = far }
-                        trackScroll(to: top)
+                        trackScroll(to: top, bottomGap: bottomGap)
                         // Revenu en bas, on n'est plus en train de lire (T289).
                         if atBottom { revealComposer() }
                     } else {
@@ -781,7 +765,12 @@ public struct ChatView: View {
     /// anciens. On cumule chaque sens tant qu'il dure ; un changement de sens
     /// remet l'autre compteur à zéro, pour qu'un tremblement du doigt ne
     /// compte pas.
-    private func trackScroll(to top: CGFloat) {
+    ///
+    /// ⚠️ **La barre ne part que s'il reste de quoi lire une fois qu'elle est
+    /// partie** (T339) : effacée trop près du bas, elle y ramenait le fil, et
+    /// revenait aussitôt — en boucle, tant que le doigt bougeait. Voir
+    /// ``ChatReadingBar``.
+    private func trackScroll(to top: CGFloat, bottomGap: CGFloat) {
         defer { scroll.lastContentTop = top }
         guard let previous = scroll.lastContentTop else { return }
 
@@ -790,12 +779,16 @@ public struct ChatView: View {
             scroll.scrolledDown = 0
             scroll.scrolledUp += delta
             // On remonte pour lire : la barre s'en va (T289).
-            if scroll.scrolledUp >= Self.readingHideDistance { hideComposer() }
+            if scroll.scrolledUp >= ChatReadingBar.hideDistance,
+                ChatReadingBar.canHide(gap: bottomGap, footerHeight: scroll.footerHeight)
+            {
+                hideComposer()
+            }
         } else if delta < 0 {
             scroll.scrolledUp = 0
             scroll.scrolledDown -= delta
             // On redescend : elle revient (T289).
-            if scroll.scrolledDown >= Self.readingRevealDistance { revealComposer() }
+            if scroll.scrolledDown >= ChatReadingBar.revealDistance { revealComposer() }
         }
     }
 
@@ -1010,6 +1003,8 @@ public struct ChatView: View {
         // il reste de la place, faux sur un fil long.
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(40))
+            // Le doigt est reparti entre-temps : on ne lui reprend pas le fil (T339).
+            guard isAtBottom else { return }
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
                 proxy.scrollTo(Self.bottomAnchor, anchor: .bottom)
             }

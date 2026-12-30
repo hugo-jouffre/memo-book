@@ -12,6 +12,7 @@ import {
   type CurrentEntry,
   type MemoResponder,
 } from "./conversation.js";
+import { KEPT_TEXT_CALL_TO_ACTION } from "./callsToAction.js";
 import {
   OPENING_PAUSE_MS,
   REDACTION_UNWRITTEN,
@@ -25,7 +26,7 @@ import {
 } from "./conversationCopy.js";
 import { localDate } from "./localCalendar.js";
 import { forTargetOf, photoRequestFor } from "./photoRequest.js";
-import type { RedactedNeighbour } from "./redaction.js";
+import { firstUnwrittenName, type RedactedNeighbour } from "./redaction.js";
 import { contextVoiceOf } from "./tripContext.js";
 
 /**
@@ -518,6 +519,15 @@ export async function askToSplit(
   return true;
 }
 
+/** Tout ce que les voyageurs ont **tapé** dans la conversation de ce voyage (T334). */
+export async function typedTextsOf(db: Db, memoId: string): Promise<string[]> {
+  const rows = await db.chatMessage.findMany({
+    where: { memoId, author: "traveller", kind: "text", text: { not: null } },
+    select: { text: true },
+  });
+  return rows.flatMap((row) => (row.text ? [row.text] : []));
+}
+
 /**
  * **« Ça s'écrit comment ? »** (T282, 20/11/2026).
  *
@@ -531,6 +541,12 @@ export async function askToSplit(
  * formulaire. Et aucune puce — une orthographe ne se choisit pas dans une
  * liste.
  *
+ * **Jamais un nom déjà tapé, jamais deux fois le même** (T334). Le voyageur a
+ * écrit ce qu'il voulait (``firstUnwrittenName``) ; et un nom demandé une fois
+ * dans ce voyage ne se redemande pas, même resté sans réponse — la bulle a dit
+ * « sinon je le garde tel quel », et la rédaction qui repasse après la réponse
+ * peut très bien douter encore.
+ *
  * - Returns: `true` quand la question a été posée ; l'appelant ne confirme
  *   alors pas la rédaction, exactement comme pour le découpage.
  */
@@ -539,8 +555,7 @@ export async function askToConfirmName(
   entryId: string,
   names: readonly string[],
 ): Promise<boolean> {
-  const name = names[0]?.trim();
-  if (!name) return false;
+  if (names.length === 0) return false;
 
   const card = await db.chatMessage.findFirst({
     where: { entryId, author: "memo", kind: "transcript" },
@@ -550,6 +565,25 @@ export async function askToConfirmName(
   // Un souvenir déjà validé ne se rouvre pas pour une orthographe : on ne
   // revient pas sur ce qui est réglé.
   if (!card || card.entry?.validatedAt) return false;
+
+  const [typed, asked] = await Promise.all([
+    typedTextsOf(db, card.memoId),
+    db.chatMessage.findMany({
+      where: {
+        memoId: card.memoId,
+        author: "memo",
+        kind: "text",
+        OR: names.map((name) => ({ text: { equals: nameQuestionFor(name.trim()), mode: "insensitive" as const } })),
+      },
+      select: { text: true },
+    }),
+  ]);
+  const alreadyAsked = new Set(asked.map((row) => row.text?.toLowerCase()));
+  const name = firstUnwrittenName(
+    names.filter((candidate) => !alreadyAsked.has(nameQuestionFor(candidate.trim()).toLowerCase())),
+    typed,
+  );
+  if (!name) return false;
 
   const question = nameQuestionFor(name);
   await db.chatMessage.create({
@@ -713,6 +747,10 @@ export async function askForPlace(db: Db, entryId: string): Promise<boolean> {
  * dans le carnet, le souvenir compte, et MEMO le dit — mais sans prétendre
  * l'avoir écrit (``REDACTION_UNWRITTEN``).
  *
+ * **Le bouton vers l'aperçu est sous « Voilà ton texte »** (T336), pas sous la
+ * demande de photos qui la suit. Aucun quand la rédaction a échoué : on
+ * n'invite pas à admirer un texte qui manque.
+ *
  * Rend `false` quand il n'y a rien à dire — pas de fiche, ou un souvenir déjà
  * validé —, exactement comme la question qu'elle remplace.
  */
@@ -744,7 +782,8 @@ export async function confirmRedaction(db: Db, entryId: string): Promise<boolean
   // oublie de passer rendrait le mensonge silencieux. Le `catch` écrit
   // `failed` avant d'appeler, et le chemin heureux `ready` : la fiche relue
   // juste au-dessus porte déjà le bon état.
-  const kept = card.entry.redactionStatus === "failed" ? REDACTION_UNWRITTEN : redactionKept();
+  const unwritten = card.entry.redactionStatus === "failed";
+  const kept = unwritten ? REDACTION_UNWRITTEN : redactionKept();
   const written = finalTextOf(card.entry)?.trim() ?? "";
   const budget = written ? await photoRequestFor(db, card.memoId, written) : null;
   // À 0 % de photos, le carnet n'en porte aucune : on ne réclame pas au
@@ -767,16 +806,19 @@ export async function confirmRedaction(db: Db, entryId: string): Promise<boolean
         stepId: card.stepId,
         pauseMilliseconds: pauseBeforeSaying(text),
         model: "scripted",
-        payload: isLast
-          ? {
-              suggestions: [
-                ...(asksPhotos
-                  ? SUGGESTION_SETS.afterRedaction
-                  : SUGGESTION_SETS.afterRedactionWithoutPhotos),
-              ],
-              ...(asksPhotos ? { asksPhotosFor: entryId, photosAsked: budget.photos } : {}),
-            }
-          : undefined,
+        payload: {
+          ...(index === 0 && !unwritten ? { callToAction: { id: KEPT_TEXT_CALL_TO_ACTION } } : {}),
+          ...(isLast
+            ? {
+                suggestions: [
+                  ...(asksPhotos
+                    ? SUGGESTION_SETS.afterRedaction
+                    : SUGGESTION_SETS.afterRedactionWithoutPhotos),
+                ],
+                ...(asksPhotos ? { asksPhotosFor: entryId, photosAsked: budget.photos } : {}),
+              }
+            : {}),
+        },
       },
     });
   }

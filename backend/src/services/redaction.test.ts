@@ -8,6 +8,7 @@ import {
   FakeRedactor,
   MAX_MOMENTS,
   buildRedactionPrompt,
+  firstUnwrittenName,
   createRedactor,
   parseDoubts,
   parseMoments,
@@ -387,6 +388,13 @@ describe("buildRedactionPrompt", () => {
     expect(prompt).toContain("Le narrateur : prénom inconnu.");
     expect(prompt).not.toContain("Avec lui sur le carnet");
   });
+
+  it("ne dit pas à l'écrivain qu'une machine a mal entendu un texte tapé (T334)", () => {
+    const typed = buildRedactionPrompt({ ...input, entry: { ...input.entry, typed: true } });
+    expect(typed).toContain("Texte tapé par le voyageur lui-même : ses noms propres font foi");
+    expect(typed).not.toContain("une machine qui entend mal");
+    expect(buildRedactionPrompt(input)).toContain("une machine qui entend mal");
+  });
 });
 
 describe("withinFunFactLimit", () => {
@@ -493,6 +501,28 @@ describe("createRedactor", () => {
  * sûr ; MEMO en fait une question. Encore faut-il que la question porte sur
  * un nom qui a été prononcé, et pas sur un qui est déjà réglé.
  */
+describe("firstUnwrittenName", () => {
+  it("laisse passer un nom que personne n'a tapé", () => {
+    expect(firstUnwrittenName(["Kom"], [])).toBe("Kom");
+    expect(firstUnwrittenName(["Kom"], ["On était au port."])).toBe("Kom");
+  });
+
+  it("ne redemande pas un nom tapé, où qu'il soit dans la phrase", () => {
+    expect(firstUnwrittenName(["Kom"], ["Avec kom, au port."])).toBeNull();
+    expect(firstUnwrittenName(["Aurore"], ["C’est l’anniversaire d’Aurore !"])).toBeNull();
+    expect(firstUnwrittenName(["Jean-Loup"], ["jean-loup nous attendait"])).toBeNull();
+  });
+
+  it("cherche le nom entier, avec ses accents", () => {
+    expect(firstUnwrittenName(["Tom"], ["Un bel automne."])).toBe("Tom");
+    expect(firstUnwrittenName(["Come"], ["C’est Côme."])).toBe("Come");
+  });
+
+  it("passe au nom suivant quand le premier est réglé", () => {
+    expect(firstUnwrittenName(["Kom", "Maïlis"], ["Kom est là."])).toBe("Maïlis");
+  });
+});
+
 describe("parseNamesToConfirm", () => {
   const transcript = "On a retrouvé Kom et Clairette au port, ils nous attendaient depuis une heure.";
 
