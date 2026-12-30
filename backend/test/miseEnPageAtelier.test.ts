@@ -2433,3 +2433,51 @@ describe("rien sur le texte, l'étiquette sous la photo", () => {
     }
   });
 });
+
+/**
+ * **Une photo rognée garde son JPEG dans le PDF** (30/12/2026). Le composeur
+ * donne au gabarit le format de chaque photo qu'il rogne, et la partie
+ * visible (`vue`) : le gabarit la dessine entière dans un SVG qui la rogne, et
+ * le Chromium 97 d'APITemplate garde son JPEG au lieu de la réenregistrer en
+ * pixels bruts (152 Mo pour le carnet de Gaëlle, 25 ensuite).
+ */
+describe("le cadre SVG des photos rognées", () => {
+  type Photo = { url?: string; format?: number; vue?: string; haut?: boolean; fit?: string; focus?: string };
+  const photosDes = (jours: Jour[]) => jours.flatMap((j) => j.photos as (string | Photo)[]).filter((p): p is Photo => typeof p === "object");
+
+  it("donne le format et la vue de chaque photo rognée, au centre par défaut", () => {
+    const jours = M.composerJours(
+      [etape(paragrapheDe("le port", 4), [photo("a", 1.5), photo("b", 0.75), photo("c", 1.33)])],
+      {},
+    );
+    const rognees = photosDes(jours).filter((p) => p.fit !== "contain");
+    expect(rognees.length).toBeGreaterThan(0);
+    for (const p of rognees) {
+      expect(p.format).toBeGreaterThan(0);
+      if (!p.haut) expect(p.vue).toBe(`0 0 ${p.format} 1`);
+    }
+  });
+
+  it("cadre en haut une photo en hauteur dans une case en largeur, sur la partie visible", () => {
+    // Six photos, en hauteur et en largeur : celles qui restent font un album, dont les cases ont leur forme.
+    const jours = M.composerJours(
+      [etape(paragrapheDe("la ville", 2), [0.5, 1.5, 0.5, 1.5, 0.6, 1.4].map((f, k) => photo(`p${k}`, f)))],
+      {},
+    );
+    const enHaut = photosDes(jours).filter((p) => p.haut);
+    expect(enHaut.length).toBeGreaterThan(0);
+    for (const p of enHaut) {
+      const [x, y, l, h] = p.vue!.split(" ").map(Number);
+      expect(x).toBe(0);
+      expect(l).toBe(p.format);
+      // La fenêtre est dans l'image, et son haut à 30 % de ce qui dépasse.
+      expect(h).toBeLessThan(1);
+      expect(y).toBeCloseTo(0.3 * (1 - h!), 3);
+    }
+  });
+
+  it("ne cadre pas une photo qu'on ne rogne pas", () => {
+    const jours = M.composerJours([etape(paragrapheDe("le port", 2), [{ ...photo("g", 1.5), groupe: true }, photo("b", 0.75)])], {});
+    for (const p of photosDes(jours).filter((x) => x.fit === "contain")) expect(p.vue).toBeUndefined();
+  });
+});

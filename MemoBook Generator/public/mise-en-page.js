@@ -922,7 +922,7 @@
       if (photo.groupe || rognage(photo.format, cadre) > MAX_ROGNAGE) {
         return { url: photo.src, fit: "contain", ...(photo.format && cadre ? { tirage: tirageReduit(photo.format, cadre) } : {}) };
       }
-      if (photo.format && cadre && photo.format < cadre) return { url: photo.src, focus: "50% 30%" };
+      if (photo.format && cadre && photo.format < cadre) return { url: photo.src, focus: "50% 30%", formatCase: cadre };
       return photo.src;
     });
   }
@@ -1090,11 +1090,42 @@
   /** Le nombre de visages de chaque photo habillée, quand l'analyse l'a dit. */
   const VISAGES = new WeakMap();
 
+  /**
+   * **Le cadre d'une photo rognée, en SVG** (21/12/2026, sur le carnet de
+   * Gaëlle). Rognée par `object-fit: cover`, une photo sort du Chromium 97
+   * d'APITemplate en pixels bruts : il découpe le morceau visible et le
+   * réenregistre sans compression — 182 images du carnet v7 en Flate, 163 Mo
+   * sur 187, 1 951 Ko au lieu de 231 pour une seule photo. Dessinée entière
+   * dans un SVG qui la rogne (`preserveAspectRatio … slice`), elle garde son
+   * JPEG. `format` est celui de l'image (largeur / hauteur) ; `vue`, le
+   * `viewBox` du SVG : l'image entière, que le cadre rogne au centre, ou la
+   * partie visible quand elle n'est pas centrée — le haut d'une photo en
+   * hauteur dans une case en largeur (`focus` à 30 %), dont la forme est
+   * connue. Celle-là s'ancre en haut (`haut`) : si la case perd le bas de sa
+   * hauteur au profit d'une étiquette, l'image garde son haut, là où sont les
+   * visages, au lieu de se recentrer plus bas.
+   */
+  function cadrageSvg(objet, source) {
+    const r = Number(source?.format);
+    if (!(r > 0) || objet.fit === "contain") return;
+    const arrondi = (x) => Math.round(x * 10000) / 10000;
+    objet.format = arrondi(r);
+    objet.vue = `0 0 ${objet.format} 1`;
+    const caseFormat = objet.cadre ? objet.cadre.l / objet.cadre.h : objet.formatCase;
+    if (objet.focus === "50% 30%" && caseFormat > r) {
+      const h = r / caseFormat;
+      objet.vue = `0 ${arrondi(0.3 * (1 - h))} ${objet.format} ${arrondi(h)}`;
+      objet.haut = true;
+    }
+  }
+
   function habillerPhotos(plan, rendues, rangPage) {
     const etiquetee = plan.photos.find((p) => p.id === plan.etiquette);
     return rendues.map((item, k) => {
       const objet = typeof item === "string" ? { url: item } : { ...item };
       const source = plan.photos.find((p) => p.src === objet.url);
+      cadrageSvg(objet, source);
+      delete objet.formatCase;
       if (source?.id != null) GRAINES.set(objet, graineDe(source.id));
       if (typeof source?.personnes === "number") VISAGES.set(objet, source.personnes);
       if (objet.fit !== "contain" && !plan.pleinePage) {
