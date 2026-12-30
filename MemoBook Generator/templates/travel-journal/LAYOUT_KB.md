@@ -2453,6 +2453,21 @@ mais il est réservé à un essai jetable : il rend le rendu dépendant du rése
 intestable hors ligne, et ne doit pas être committé. Un chemin relatif vers un
 `.woff2` du dépôt, lui, ne marche dans aucun cas.
 
+### Une photo rognée se dessine dans un SVG (30/12/2026)
+
+Rognée par `object-fit: cover`, une photo sort du Chromium 97 d'APITemplate en
+**pixels bruts** : il découpe la partie visible et la réenregistre sans
+compression (Flate). Mesuré sur ce Chromium : 1 951 Ko au lieu de 231 pour une
+photo, 152 Mo au lieu de 25 pour le carnet de Gaëlle (60 photos) — un carnet de
+600 photos dépasserait le gigaoctet. Dessinée **entière** dans un SVG qui la
+rogne (`viewBox` + `preserveAspectRatio="… slice"`), elle garde son JPEG.
+
+Le composeur donne donc, pour chaque photo qu'il rogne, `format` (largeur /
+hauteur) et `vue` (le `viewBox` : l'image entière, ou la fenêtre du haut quand
+une photo en hauteur va dans une case en largeur — `focus` à 30 %, `haut`,
+ancrée en haut). Sans `format`, ou pour une photo qu'on ne rogne pas
+(`fit: contain`), le gabarit garde l'`<img>`.
+
 ### Images — URL publique ou base64
 
 Chaque `src` est soit une URL absolue et publique, soit une donnée `data:` :

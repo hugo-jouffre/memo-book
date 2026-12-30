@@ -844,6 +844,13 @@ li { margin: 0; }
   object-fit: cover;
 }
 
+/* **La photo rognée, dans un SVG** (21/12/2026) : `format` dans le payload.
+   Dessinée entière et rognée par le cadre du SVG (`… slice`), elle garde son
+   JPEG dans le PDF ; par `object-fit: cover`, le Chromium 97 d'APITemplate la
+   découpait et la réenregistrait en pixels bruts, huit fois plus lourde. Même
+   place, même cadrage que l'image qu'elle remplace. */
+.mb-photo__image { display: block; width: 100%; height: 100%; overflow: hidden; }
+
 .mb-photo__cadre {
   position: absolute;
   top: -3.5pt;
