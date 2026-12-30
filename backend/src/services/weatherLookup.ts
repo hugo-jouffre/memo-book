@@ -169,6 +169,7 @@ export async function fillMissingStepTemperatures(
       placeName: true,
       destinationName: true,
       destinationCountryCode: true,
+      livedFromDay: true,
       startDate: true,
       endDate: true,
     },

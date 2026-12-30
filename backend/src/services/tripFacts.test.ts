@@ -274,4 +274,31 @@ describe("l'ordre des étapes", () => {
     });
     expect(shape(sortSteps(groupes))).toEqual([["seule"], ["recit"]]);
   });
+
+  /** T337-B : trois récits rattrapés le même soir, dans le désordre. */
+  it("suit le jour vécu, pas celui de l'envoi", () => {
+    const recits = [
+      le(story("envoye-le-24"), "2026-11-24"),
+      le(story("vecu-le-17", { livedFrom: "2026-11-17" }), "2026-12-04"),
+      le(story("vecu-le-12", { livedFrom: "2026-11-12" }), "2026-12-05"),
+    ];
+    const groupes = groupIntoSteps(recits, { stepOf: new Map(), illustrates: new Map() });
+    expect(shape(sortSteps(groupes))).toEqual([["vecu-le-12"], ["vecu-le-17"], ["envoye-le-24"]]);
+  });
+
+  it("range un récit sans date derrière le récit daté qui le précède, sans lui donner de date", () => {
+    const a = (entry: ReturnType<typeof story>, hour: number) => ({
+      ...entry,
+      capturedAt: new Date(Date.UTC(2026, 11, 4, hour)),
+    });
+    const recits = [
+      a(story("le-14", { livedFrom: "2026-11-14" }), 9),
+      a(story("muet"), 10),
+      a(story("le-17", { livedFrom: "2026-11-17" }), 11),
+      a(story("le-3", { livedFrom: "2026-12-03" }), 12),
+    ];
+    const groupes = sortSteps(groupIntoSteps(recits, { stepOf: new Map(), illustrates: new Map() }));
+    expect(shape(groupes)).toEqual([["le-14"], ["muet"], ["le-17"], ["le-3"]]);
+    expect(stepFields(groupes[1]!, undefined).livedFromDay).toBeNull();
+  });
 });

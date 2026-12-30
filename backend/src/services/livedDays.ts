@@ -1,4 +1,4 @@
-import { calendarDate, type LocalDate } from "./localCalendar.js";
+import { addDays, calendarDate, DEFAULT_TIME_ZONE, localDate, type LocalDate } from "./localCalendar.js";
 import { MAX_MOMENTS } from "./redaction.js";
 
 /**
@@ -59,4 +59,63 @@ export function knownDayOf(entry: { capturedAt: Date; livedFromDay: Date | null 
   const noon = entry.livedFromDay.getTime() + DAY_REACH_MS / 2;
   if (Math.abs(entry.capturedAt.getTime() - noon) > DAY_REACH_MS) return null;
   return calendarDate(entry.livedFromDay);
+}
+
+/** Ce qu'il faut d'un récit pour savoir de quels jours il parle, la main du voyageur déjà comprise. */
+export interface ToldStory {
+  capturedAt: Date;
+  livedFromDay: Date | null;
+  livedToDay: Date | null;
+}
+
+/** Au-delà, une période est une erreur de lecture : on n'en déroule pas les jours. */
+const MAX_PERIOD_DAYS = 400;
+
+/**
+ * **Les journées qu'un récit raconte** (T337-B) : le jour vécu, ou chaque jour
+ * de la période. Faute de le savoir, celui de l'envoi — un récit sans date
+ * raconte le plus souvent sa journée, et MEMO n'a pas à réclamer un jour qu'on
+ * vient peut-être de lui dire.
+ */
+export function toldDaysOf(story: ToldStory, timeZone: string = DEFAULT_TIME_ZONE): LocalDate[] {
+  if (!story.livedFromDay) return [localDate(story.capturedAt, timeZone)];
+  const from = calendarDate(story.livedFromDay);
+  const to = story.livedToDay ? calendarDate(story.livedToDay) : from;
+  const days = [from];
+  for (let day = addDays(from, 1); day <= to && days.length < MAX_PERIOD_DAYS; day = addDays(day, 1)) {
+    days.push(day);
+  }
+  return days;
+}
+
+/**
+ * **Le jour où chaque récit se range** (T337-B).
+ *
+ * - Un récit daté se range à son jour vécu.
+ * - Un récit sans date suit le récit **daté** envoyé juste avant lui, le même
+ *   jour : quelqu'un qui rattrape trois semaines d'un coup les raconte à la
+ *   suite, et n'en date pas chacune. Sur un vrai carnet, deux récits envoyés
+ *   entre le 14 et le 17 novembre se seraient rangés sinon à leur jour
+ *   d'envoi, après le 3 décembre.
+ * - Sinon, il reste à son jour d'envoi.
+ *
+ * ⚠️ C'est une **place**, pas une date : rien de tout ça ne s'affiche. Un récit
+ * qui n'a pas dit son jour n'en montre toujours aucun (T308).
+ */
+export function rangedDaysOf<Story extends ToldStory>(
+  stories: readonly Story[],
+  timeZone: string = DEFAULT_TIME_ZONE,
+): Map<Story, LocalDate> {
+  const ranged = new Map<Story, LocalDate>();
+  let last: { sentOn: LocalDate; day: LocalDate } | null = null;
+  for (const story of [...stories].sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime())) {
+    const sentOn = localDate(story.capturedAt, timeZone);
+    if (story.livedFromDay) {
+      last = { sentOn, day: calendarDate(story.livedFromDay) };
+      ranged.set(story, last.day);
+    } else {
+      ranged.set(story, last?.sentOn === sentOn ? last.day : sentOn);
+    }
+  }
+  return ranged;
 }

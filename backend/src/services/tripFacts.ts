@@ -1,7 +1,9 @@
 import type { MemoStep, Prisma, PrismaClient, TripTransport } from "@prisma/client";
 import type { AppContext } from "../context.js";
 import { promptAfterStep } from "./conversationCopy.js";
-import { livedDaysOf } from "./livedDays.js";
+import { timeZoneOf } from "./dailyCredit.js";
+import { livedDaysOf, rangedDaysOf, toldDaysOf } from "./livedDays.js";
+import { calendarColumn, DEFAULT_TIME_ZONE, localDate } from "./localCalendar.js";
 import { parseInsights, type EntryInsights, type TransportKind } from "./redaction.js";
 
 /**
@@ -154,7 +156,7 @@ function storyPlaceOf(entry: FactEntry): string | null {
  */
 export function dayCountOf(
   memo: { startDate: Date | null; endDate: Date | null },
-  capturedAt: Date[],
+  days: Date[],
   now: Date,
 ): number | null {
   const utcDay = (date: Date) => Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
@@ -165,8 +167,8 @@ export function dayCountOf(
     return Math.max(1, Math.round((utcDay(end) - utcDay(memo.startDate)) / DAY_MS) + 1);
   }
 
-  const days = new Set(capturedAt.map((date) => utcDay(date)));
-  return days.size > 0 ? days.size : null;
+  const distinct = new Set(days.map((date) => utcDay(date)));
+  return distinct.size > 0 ? distinct.size : null;
 }
 
 /**
@@ -416,9 +418,11 @@ export async function refreshTripFacts(prisma: PrismaClient, memoId: string, now
           distanceKilometres: true,
           prompt: true,
           steps: true,
+          owner: { select: { timeZone: true } },
         },
       });
       if (!memo) return;
+      const timeZone = timeZoneOf({ timeZone: memo.owner?.timeZone ?? null });
 
       const rows = await tx.entry.findMany({
         where: { memoId },
@@ -463,8 +467,8 @@ export async function refreshTripFacts(prisma: PrismaClient, memoId: string, now
       }));
 
       const before = [...memo.steps].sort((a, b) => b.number - a.number)[0] ?? null;
-      const steps = await writeSteps(tx, memoId, memo.steps, entries);
-      await writeFigures(tx, memoId, memo, entries, now);
+      const steps = await writeSteps(tx, memoId, memo.steps, entries, timeZone);
+      await writeFigures(tx, memoId, memo, entries, now, timeZone);
       await writePrompt(tx, memoId, memo.prompt, before, steps.at(-1) ?? null);
     },
     { timeout: 20_000 },
@@ -528,6 +532,7 @@ async function writeSteps(
   memoId: string,
   existing: ExistingStep[],
   entries: FactEntry[],
+  timeZone: string,
 ): Promise<WrittenStep[]> {
   const byId = new Map(existing.map((step) => [step.id, step]));
   const groups = groupIntoSteps(entries, await pinnedSteps(tx, memoId, existing));
@@ -568,7 +573,7 @@ async function writeSteps(
     kept.push(group);
   }
 
-  sortSteps(kept);
+  sortSteps(kept, timeZone);
 
   // --- Les étapes qui ne portent plus rien disparaissent --------------------
   //
@@ -632,21 +637,40 @@ async function writeSteps(
 }
 
 /**
- * **Dans l'ordre du voyage : le premier récit de chaque étape** (T350), et
- * c'est cet ordre qui la numérote.
+ * **Dans l'ordre où le voyage a été vécu** (T337-B), et c'est cet ordre qui
+ * numérote les étapes.
  *
- * Les photos n'y comptent pas : une photo choisie dans la photothèque porte le
- * jour de sa prise de vue, et une seule vieille photo faisait remonter toute
- * l'étape. Sur un vrai carnet, le 24 décembre était l'étape 24, juste avant le
- * 12 novembre. Une étape sans aucun récit garde la date de ses photos : elle
+ * Une étape se range au premier jour que ses récits racontent ; une étape dont
+ * aucun récit n'est daté, là où `rangedDaysOf` le met. L'envoi ne départage que
+ * les étapes d'un même jour : il ordonnait tout jusque-là, et un vocal du
+ * dimanche qui racontait vendredi était numéroté dimanche.
+ *
+ * Les photos n'y comptent pas (T350) : une photo choisie dans la photothèque
+ * porte le jour de sa prise de vue, et une seule vieille photo faisait remonter
+ * toute l'étape. Une étape sans aucun récit garde la date de ses photos : elle
  * n'a rien d'autre.
  */
-export function sortSteps(groups: StepGroup[]): StepGroup[] {
-  const firstAt = (group: StepGroup) => {
-    const stories = group.entries.filter((entry) => entry.kind !== "photo");
-    return Math.min(...(stories.length > 0 ? stories : group.entries).map((entry) => entry.capturedAt.getTime()));
+export function sortSteps(groups: StepGroup[], timeZone: string = DEFAULT_TIME_ZONE): StepGroup[] {
+  const isStory = (entry: FactEntry) => entry.kind !== "photo";
+  const ranged = rangedDaysOf(
+    groups.flatMap((group) => group.entries.filter(isStory)),
+    timeZone,
+  );
+  const placeOfGroup = (group: StepGroup) => {
+    const stories = group.entries.filter(isStory);
+    const dated = stories.filter((entry) => entry.livedFromDay);
+    const first = Math.min(
+      ...(stories.length > 0 ? stories : group.entries).map((entry) => entry.capturedAt.getTime()),
+    );
+    // Un récit daté suffit à situer l'étape : ceux qui ne le sont pas s'y plient.
+    const days = (dated.length > 0 ? dated : stories).map((entry) => ranged.get(entry)!).sort();
+    return { day: days[0] ?? localDate(new Date(first), timeZone), first };
   };
-  return groups.sort((a, b) => firstAt(a) - firstAt(b));
+  const places = new Map(groups.map((group) => [group, placeOfGroup(group)]));
+  return groups.sort((a, b) => {
+    const [left, right] = [places.get(a)!, places.get(b)!];
+    return left.day.localeCompare(right.day) || left.first - right.first;
+  });
 }
 
 /** Ce qu'une étape dit d'elle-même, tiré de ses souvenirs. */
@@ -783,7 +807,7 @@ type MemoFigures = {
   distanceKilometres: number | null;
 };
 
-async function writeFigures(tx: Tx, memoId: string, memo: MemoFigures, entries: FactEntry[], now: Date) {
+async function writeFigures(tx: Tx, memoId: string, memo: MemoFigures, entries: FactEntry[], now: Date, timeZone: string) {
   const memories = entries.filter((entry) => entry.kind !== "photo");
   const photoCount = entries.length - memories.length;
 
@@ -802,7 +826,14 @@ async function writeFigures(tx: Tx, memoId: string, memo: MemoFigures, entries: 
   if (memo.photoCount !== photoCount) data.photoCount = photoCount;
   if (memo.distanceKilometres !== distanceKilometres) data.distanceKilometres = distanceKilometres;
 
-  const dayCount = dayCountOf(memo, entries.map((entry) => entry.capturedAt), now);
+  // Les jours **vécus** (T337-B) : trois semaines rattrapées en un soir ne font
+  // pas un voyage d'un jour. Une photo compte pour le jour de sa prise de vue.
+  const days = entries.flatMap((entry) =>
+    entry.kind === "photo" || !entry.livedFromDay
+      ? [entry.capturedAt]
+      : toldDaysOf(entry, timeZone).map(calendarColumn),
+  );
+  const dayCount = dayCountOf(memo, days, now);
   if (memo.dayCount !== dayCount) data.dayCount = dayCount;
 
   // **La destination**, quand personne ne l'a posée : le pays le plus cité par

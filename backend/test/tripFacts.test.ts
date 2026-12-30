@@ -235,6 +235,29 @@ describe("les chiffres d'un voyage", () => {
     expect(await stamp()).toEqual(before);
   });
 
+  it("numérotent et comptent selon le jour vécu (T337-B)", async () => {
+    const { authorization } = await registerAccount(harness.app);
+    const memoId = await createTrip(authorization);
+    const envoyeLe8 = await tell(authorization, memoId, "Duomo, Florence", "2026-01-08T10:00:00.000Z");
+    const vecuLe6 = await tell(authorization, memoId, "Colisée, Rome", "2026-01-09T10:00:00.000Z");
+    await harness.prisma.entry.update({
+      where: { id: vecuLe6 },
+      data: { pinnedLivedFromDay: new Date("2026-01-06T00:00:00Z"), pinnedLivedToDay: new Date("2026-01-07T00:00:00Z") },
+    });
+    await harness.prisma.memo.update({ where: { id: memoId }, data: { startDate: null, endDate: null } });
+    await refreshTripFacts(harness.prisma, memoId);
+
+    const steps = await harness.prisma.memoStep.findMany({
+      where: { memoId },
+      orderBy: { number: "asc" },
+      include: { entries: { select: { id: true } } },
+    });
+    expect(steps.map((step) => step.entries.map((entry) => entry.id))).toEqual([[vecuLe6], [envoyeLe8]]);
+    // Le 6, le 7 et le 8 : deux envois, trois journées.
+    const memo = await harness.prisma.memo.findUniqueOrThrow({ where: { id: memoId } });
+    expect(memo.dayCount).toBe(3);
+  });
+
   it("comptent les jours jusqu'à aujourd'hui pendant le voyage", () => {
     const trip = { startDate: new Date("2026-01-05"), endDate: new Date("2026-01-12") };
     expect(dayCountOf(trip, [], new Date("2026-01-07T09:00:00Z"))).toBe(3);

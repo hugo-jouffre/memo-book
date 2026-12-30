@@ -1928,6 +1928,25 @@ describe("l'étape manquante", () => {
     expect(state.gapOffered?.days).toEqual([missing]);
   });
 
+  it("ne réclame pas une journée déjà racontée un autre jour (T337-B)", async () => {
+    const { memo, missing } = await seedHoledTrip();
+    // Le récit envoyé à J-2 raconte J-3 et J-2 : il n'y a plus de trou.
+    const latest = await harness.prisma.entry.findFirstOrThrow({
+      where: { memoId: memo.id, kind: "text" },
+      orderBy: { capturedAt: "desc" },
+    });
+    await harness.prisma.entry.update({
+      where: { id: latest.id },
+      data: {
+        livedFromDay: new Date(`${missing}T00:00:00Z`),
+        livedToDay: new Date(Date.parse(`${missing}T00:00:00Z`) + 86_400_000),
+      },
+    });
+    await validatePhotos(memo.id);
+
+    expect((await stateOf(memo.id)).gapOffered).toBeNull();
+  });
+
   it("le bouton est une commande : aucun souvenir, et la journée s'ouvre", async () => {
     const { memo, missing } = await seedHoledTrip();
     await validatePhotos(memo.id);
