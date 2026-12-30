@@ -2343,7 +2343,7 @@ describe("faire valider un nom propre", () => {
     const memo = await seedTrip(owner.accountId);
     redactor.namesToConfirm = ["Kom"];
 
-    await say(memo.id, "On a retrouvé Kom au port, il nous attendait depuis une heure.");
+    await sendVoice(memo.id);
 
     const bulles = textOf(await readThread(memo.id));
     const question = bulles.find((text) => text.includes("Kom"));
@@ -2367,19 +2367,48 @@ describe("faire valider un nom propre", () => {
   it("la réponse du voyageur atteint le texte, comme une précision", async () => {
     const memo = await seedTrip(owner.accountId);
     redactor.namesToConfirm = ["Kom"];
-    await say(memo.id, "On a retrouvé Kom au port, il nous attendait depuis une heure.");
+    await sendVoice(memo.id);
 
     // Plus de doute à la relance : le nom est réglé.
     redactor.namesToConfirm = [];
     await say(memo.id, "C’est Côme, avec un accent.");
 
     const entry = await harness.prisma.entry.findFirstOrThrow({
-      where: { memoId: memo.id, kind: "text" },
+      where: { memoId: memo.id, kind: "audio" },
       orderBy: { createdAt: "asc" },
     });
     // Le faux rédacteur recopie les précisions dans le texte : c'est ainsi
     // qu'on voit qu'elle a bien atteint la rédaction.
     expect(entry.redactedText ?? "").toContain("Côme");
+  });
+
+  it("ne fait pas vérifier un nom que le voyageur a tapé (T334)", async () => {
+    const memo = await seedTrip(owner.accountId);
+    redactor.namesToConfirm = ["Kom"];
+
+    await say(memo.id, "On a retrouvé Kom au port, il nous attendait depuis une heure.");
+
+    const bulles = textOf(await readThread(memo.id));
+    expect(bulles.some((text) => text.includes("réécris"))).toBe(false);
+    expect(bulles).toContain(redactionKept());
+    expect(redactor.inputs.at(-1)?.entry.typed).toBe(true);
+
+    // Et il reste réglé pour les vocaux qui suivent.
+    await sendVoice(memo.id);
+    const apres = textOf(await readThread(memo.id));
+    expect(apres.some((text) => text.includes("réécris"))).toBe(false);
+    expect(redactor.inputs.at(-1)?.entry.typed).toBe(false);
+  });
+
+  it("ne demande pas deux fois le même nom, même sans réponse (T334)", async () => {
+    const memo = await seedTrip(owner.accountId);
+    redactor.namesToConfirm = ["Kom"];
+
+    await sendVoice(memo.id);
+    await sendVoice(memo.id);
+
+    const bulles = textOf(await readThread(memo.id));
+    expect(bulles.filter((text) => text.includes("réécris"))).toHaveLength(1);
   });
 });
 

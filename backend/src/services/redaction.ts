@@ -217,6 +217,12 @@ export interface RedactionInput {
   entry: {
     transcript: string;
     /**
+     * **Le voyageur l'a tapé** (T334) : aucune machine n'a rien entendu, et
+     * ses noms propres sont écrits comme il les veut. Absent ou faux : une
+     * transcription, avec ses erreurs d'oreille.
+     */
+    typed?: boolean;
+    /**
      * Quand le vocal a été **envoyé** — pas forcément le jour qu'il raconte :
      * on raconte le soir, le lendemain, ou de retour chez soi.
      */
@@ -761,6 +767,27 @@ export function parseNamesToConfirm(
     names.push(clean);
   }
   return names;
+}
+
+/**
+ * **Le premier nom qui mérite encore une question** (T334, Hugo, 09/12/2026 —
+ * « un nom propre déjà écrit ne se fait pas vérifier »).
+ *
+ * La question vient des vocaux, où une machine entend mal. Un nom que le
+ * voyageur a **tapé** quelque part dans ce voyage est donc réglé : dans le
+ * récit lui-même, dans une réponse, dans un message d'il y a dix jours.
+ *
+ * Le nom se cherche **entier** — « Tom » n'est pas écrit dans « automne » — et
+ * avec ses accents : avoir tapé « Côme » ne dit rien d'un « Come » entendu.
+ */
+export function firstUnwrittenName(names: readonly string[], typedTexts: readonly string[]): string | null {
+  const words = (text: string) => ` ${normalizeForMatching(text.normalize("NFC").replace(/[’']/g, " "))} `;
+  const written = typedTexts.map(words);
+  for (const candidate of names) {
+    const name = candidate.trim();
+    if (name && !written.some((text) => text.includes(words(name)))) return name;
+  }
+  return null;
 }
 
 export interface Redactor {
@@ -1524,10 +1551,12 @@ export function buildRedactionPrompt(input: RedactionInput): string {
   }
   lines.push(
     entry.placeLabel ? `Lieu : ${entry.placeLabel}` : "Lieu : non précisé par le voyageur",
-    `Vocal envoyé le ${longDate(entry.capturedAt)}. Le jour raconté est celui que dit le voyageur : ` +
+    `${entry.typed ? "Texte" : "Vocal"} envoyé le ${longDate(entry.capturedAt)}. Le jour raconté est celui que dit le voyageur : ` +
       "souvent le jour même ou la veille, parfois bien avant — on raconte aussi après coup.",
     "",
-    "Transcription brute, faite par une machine qui entend mal les noms propres et l'argot (§ 1.2) :",
+    entry.typed
+      ? "Texte tapé par le voyageur lui-même : ses noms propres font foi, tels qu'il les a écrits (§ 1.2) :"
+      : "Transcription brute, faite par une machine qui entend mal les noms propres et l'argot (§ 1.2) :",
     "```",
     entry.transcript,
     "```",
