@@ -51,7 +51,7 @@ type CallToActionDefinition = {
   kind: CallToActionKind;
   /** Le libellé du bouton, au caractère près. */
   label: string;
-  /** L'en-tête manuscrit de la carte, précédé d'une étoile dans l'app. */
+  /** L'en-tête manuscrit de la carte, précédé d'une étoile dans l'app. Vide : pas d'en-tête. */
   eyebrow: string;
   /** « Ignorer » sous le bouton. */
   dismissible: boolean;
@@ -96,6 +96,20 @@ export const CALLS_TO_ACTION = {
     dismissible: true,
     allowedForModel: true,
   },
+  /**
+   * **Sous « Voilà ton texte »** (T336) : le même bouton, nu. Il revient à
+   * chaque souvenir : un en-tête et « Ignorer » lui feraient prendre trois
+   * fois la place de la phrase qu'il suit. Posé par le code seul
+   * (`confirmRedaction`), et il ne compte pas dans « jamais deux fois de suite
+   * le même bouton » (`jobs/converse.ts`).
+   */
+  kept_text_preview: {
+    kind: "open_preview",
+    label: "Voir l’aperçu du carnet",
+    eyebrow: "",
+    dismissible: false,
+    allowedForModel: false,
+  },
   import_photos: {
     kind: "import_photos",
     label: "Ajouter des photos",
@@ -130,6 +144,9 @@ export const CALLS_TO_ACTION = {
 } as const satisfies Record<string, CallToActionDefinition>;
 
 export type CallToActionId = keyof typeof CALLS_TO_ACTION;
+
+/** Le bouton de la bulle « Voilà ton texte » (T336). */
+export const KEPT_TEXT_CALL_TO_ACTION = "kept_text_preview" satisfies CallToActionId;
 
 export const CALL_TO_ACTION_IDS = Object.keys(CALLS_TO_ACTION) as CallToActionId[];
 

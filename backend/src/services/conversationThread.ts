@@ -12,6 +12,7 @@ import {
   type CurrentEntry,
   type MemoResponder,
 } from "./conversation.js";
+import { KEPT_TEXT_CALL_TO_ACTION } from "./callsToAction.js";
 import {
   OPENING_PAUSE_MS,
   REDACTION_UNWRITTEN,
@@ -713,6 +714,10 @@ export async function askForPlace(db: Db, entryId: string): Promise<boolean> {
  * dans le carnet, le souvenir compte, et MEMO le dit — mais sans prétendre
  * l'avoir écrit (``REDACTION_UNWRITTEN``).
  *
+ * **Le bouton vers l'aperçu est sous « Voilà ton texte »** (T336), pas sous la
+ * demande de photos qui la suit. Aucun quand la rédaction a échoué : on
+ * n'invite pas à admirer un texte qui manque.
+ *
  * Rend `false` quand il n'y a rien à dire — pas de fiche, ou un souvenir déjà
  * validé —, exactement comme la question qu'elle remplace.
  */
@@ -744,7 +749,8 @@ export async function confirmRedaction(db: Db, entryId: string): Promise<boolean
   // oublie de passer rendrait le mensonge silencieux. Le `catch` écrit
   // `failed` avant d'appeler, et le chemin heureux `ready` : la fiche relue
   // juste au-dessus porte déjà le bon état.
-  const kept = card.entry.redactionStatus === "failed" ? REDACTION_UNWRITTEN : redactionKept();
+  const unwritten = card.entry.redactionStatus === "failed";
+  const kept = unwritten ? REDACTION_UNWRITTEN : redactionKept();
   const written = finalTextOf(card.entry)?.trim() ?? "";
   const budget = written ? await photoRequestFor(db, card.memoId, written) : null;
   // À 0 % de photos, le carnet n'en porte aucune : on ne réclame pas au
@@ -767,16 +773,19 @@ export async function confirmRedaction(db: Db, entryId: string): Promise<boolean
         stepId: card.stepId,
         pauseMilliseconds: pauseBeforeSaying(text),
         model: "scripted",
-        payload: isLast
-          ? {
-              suggestions: [
-                ...(asksPhotos
-                  ? SUGGESTION_SETS.afterRedaction
-                  : SUGGESTION_SETS.afterRedactionWithoutPhotos),
-              ],
-              ...(asksPhotos ? { asksPhotosFor: entryId, photosAsked: budget.photos } : {}),
-            }
-          : undefined,
+        payload: {
+          ...(index === 0 && !unwritten ? { callToAction: { id: KEPT_TEXT_CALL_TO_ACTION } } : {}),
+          ...(isLast
+            ? {
+                suggestions: [
+                  ...(asksPhotos
+                    ? SUGGESTION_SETS.afterRedaction
+                    : SUGGESTION_SETS.afterRedactionWithoutPhotos),
+                ],
+                ...(asksPhotos ? { asksPhotosFor: entryId, photosAsked: budget.photos } : {}),
+              }
+            : {}),
+        },
       },
     });
   }

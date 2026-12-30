@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CALL_TO_ACTION_IDS, CALLS_TO_ACTION, resolveCallToAction } from "./callsToAction.js";
+import { CALL_TO_ACTION_IDS, CALLS_TO_ACTION, MODEL_CALL_TO_ACTION_IDS, resolveCallToAction } from "./callsToAction.js";
 
 /**
  * Les boutons sous une bulle se lisent sur iPhone **et** sur Android (lot B5,
@@ -23,6 +23,17 @@ describe("les appels à l'action, sur les deux téléphones", () => {
       eyebrow: "Accès aux photos limité",
       dismissible: true,
     });
+  });
+
+  it("mettent sous « Voilà ton texte » un bouton nu, que le modèle ne choisit pas (T336)", () => {
+    expect(resolveCallToAction({ id: "kept_text_preview" }, { isUnlimited: false })).toEqual({
+      id: "kept_text_preview",
+      kind: "open_preview",
+      label: CALLS_TO_ACTION.open_preview.label,
+      eyebrow: "",
+      dismissible: false,
+    });
+    expect(MODEL_CALL_TO_ACTION_IDS).not.toContain("kept_text_preview");
   });
 
   it("ne montrent pas l'offre à qui raconte déjà sans limite, quel que soit son téléphone", () => {
