@@ -26,11 +26,16 @@ public struct BrandSegmentedPicker<Value: Hashable & Identifiable>: View {
     private let values: [Value]
     private let title: (Value) -> String
     private let size: Size
+    private let hugsTitles: Bool
     private let isAvailable: (Value) -> Bool
     private let onUnavailable: ((Value) -> Void)?
     @Binding private var selection: Value
 
     /// - Parameters:
+    ///   - hugsTitles: chaque segment prend la largeur de son libellé, et non
+    ///     une part égale. Pour un rail serré dont les mots n'ont pas la même
+    ///     longueur : « Mot pour mot » passait à la ligne à côté de « Rédigé »
+    ///     (T352).
     ///   - isAvailable: ce segment mène-t-il quelque part. Un segment
     ///     indisponible reste **lisible et tapable** : il pâlit, il n'est pas
     ///     retiré, et son appui appelle `onUnavailable` au lieu de changer la
@@ -43,6 +48,7 @@ public struct BrandSegmentedPicker<Value: Hashable & Identifiable>: View {
         _ values: [Value],
         selection: Binding<Value>,
         size: Size = .regular,
+        hugsTitles: Bool = false,
         isAvailable: @escaping (Value) -> Bool = { _ in true },
         onUnavailable: ((Value) -> Void)? = nil,
         title: @escaping (Value) -> String
@@ -50,6 +56,7 @@ public struct BrandSegmentedPicker<Value: Hashable & Identifiable>: View {
         self.values = values
         self._selection = selection
         self.size = size
+        self.hugsTitles = hugsTitles
         self.isAvailable = isAvailable
         self.onUnavailable = onUnavailable
         self.title = title
@@ -119,10 +126,13 @@ public struct BrandSegmentedPicker<Value: Hashable & Identifiable>: View {
                     // Pâli, pas effacé : il faut encore pouvoir le lire pour
                     // comprendre le message qu'il pose.
                     .opacity(available ? 1 : 0.4)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: hugsTitles && !isStacked ? nil : .infinity)
                     .frame(minHeight: segmentHeight)
                     .padding(.horizontal, MemoBookSpacing.xs)
-                    .contentShape(pillShape)
+                    // Le rail compact dessine 34 pt : le doigt en a 44, en
+                    // débordant sur sa marge. Empilé, il mordrait sur le
+                    // segment voisin.
+                    .contentShape(Rectangle().inset(by: size == .compact && !isStacked ? -5 : 0))
             }
             .buttonStyle(.plain)
             .background {

@@ -88,7 +88,15 @@ public struct TranscriptCard: Sendable, Hashable {
     /// L'intitulé manuscrit de la fiche — « Retranscription du contexte ».
     /// Il vient de la réponse et non de l'interface parce qu'il dit **ce qui** a
     /// été retranscrit, et que ça change d'un tour à l'autre.
+    ///
+    /// L'écran ne l'écrit plus depuis T352 — il pose ``stepNumber`` —, mais
+    /// VoiceOver le dit : c'est lui qui annonce de quoi il s'agit.
     public let title: String
+
+    /// **Le numéro de l'étape sur l'accueil du voyage** (T352), pour la
+    /// pastille de l'en-tête. `nil` tant que le texte n'est pas écrit, et
+    /// servi par un serveur plus ancien : la pastille manque, et c'est tout.
+    public let stepNumber: Int?
 
     /// Le titre du récit, donné par la rédaction — celui de l'étape dans le
     /// carnet (« Dernier brunch à Paros »). `nil` tant que le texte n'est pas
@@ -233,9 +241,11 @@ public struct TranscriptCard: Sendable, Hashable {
         writtenText: String? = nil,
         prefersTranscript: Bool = false,
         livedDaysByHand: Bool = false,
-        placeByHand: Bool = false
+        placeByHand: Bool = false,
+        stepNumber: Int? = nil
     ) {
         self.title = title
+        self.stepNumber = stepNumber
         self.heading = heading
         self.capturedAt = capturedAt
         self.livedFrom = livedFrom
@@ -277,7 +287,8 @@ public struct TranscriptCard: Sendable, Hashable {
             writtenText: writtenText,
             prefersTranscript: prefersTranscript,
             livedDaysByHand: livedDaysByHand,
-            placeByHand: placeByHand
+            placeByHand: placeByHand,
+            stepNumber: stepNumber
         )
     }
 
@@ -314,7 +325,8 @@ public struct TranscriptCard: Sendable, Hashable {
             writtenText: writtenText,
             prefersTranscript: prefersTranscript,
             livedDaysByHand: livedDaysByHand ?? self.livedDaysByHand,
-            placeByHand: placeByHand ?? self.placeByHand
+            placeByHand: placeByHand ?? self.placeByHand,
+            stepNumber: stepNumber
         )
     }
 
@@ -355,7 +367,7 @@ extension TranscriptCard: Codable {
         case entryId, footnote
         case phase, isValidated, freeCorrectionCharactersLeft
         case rawText, writtenText, prefersTranscript
-        case livedDaysByHand, placeByHand
+        case livedDaysByHand, placeByHand, stepNumber
     }
 
     public init(from decoder: any Decoder) throws {
@@ -386,7 +398,8 @@ extension TranscriptCard: Codable {
             // d'avant : la machine, donc — c'est le bon repli, le lien
             // « revenir aux dates déduites » manque et rien d'autre ne change.
             livedDaysByHand: try container.decodeIfPresent(Bool.self, forKey: .livedDaysByHand) ?? false,
-            placeByHand: try container.decodeIfPresent(Bool.self, forKey: .placeByHand) ?? false
+            placeByHand: try container.decodeIfPresent(Bool.self, forKey: .placeByHand) ?? false,
+            stepNumber: try container.decodeIfPresent(Int.self, forKey: .stepNumber)
         )
     }
 
@@ -411,6 +424,7 @@ extension TranscriptCard: Codable {
         try container.encode(prefersTranscript, forKey: .prefersTranscript)
         try container.encode(livedDaysByHand, forKey: .livedDaysByHand)
         try container.encode(placeByHand, forKey: .placeByHand)
+        try container.encodeIfPresent(stepNumber, forKey: .stepNumber)
     }
 }
 

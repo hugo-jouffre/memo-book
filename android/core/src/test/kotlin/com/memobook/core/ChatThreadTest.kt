@@ -396,11 +396,15 @@ class ChatThreadDecodingTest {
     fun decodesTheStoryHeadingAndThePreviewIntent() {
         val json =
             """
-            { "title": "Retranscription étape 2", "heading": "Dernier brunch à Paros",
+            { "title": "Retranscription étape 2", "stepNumber": 2, "heading": "Dernier brunch à Paros",
               "capturedAt": "2026-09-21T08:00:00.000Z", "text": "…", "phase": "ready" }
             """
         val card = MemoBookJson.decodeFromString<TranscriptCard>(json)
         assertEquals("Retranscription étape 2", card.title)
+        assertEquals(2, card.stepNumber)
+        // Le numéro suit la fiche : corrigée à la main, puis gardée hors ligne.
+        assertEquals(2, card.situated(from = null, to = null, place = null).stepNumber)
+        assertEquals(2, MemoBookJson.decodeFromString(TranscriptCard.serializer(), MemoBookJson.encodeToString(TranscriptCard.serializer(), card)).stepNumber)
         assertEquals("Dernier brunch à Paros", card.heading)
         assertEquals("Dernier brunch à Paros", card.filled(text = "…", isSimulated = false).heading)
 

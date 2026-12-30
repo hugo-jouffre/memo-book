@@ -219,7 +219,8 @@ extension ChatThread {
                     author: .memo,
                     body: .transcript(
                         TranscriptCard(
-                            title: ChatCopy.transcriptTitle,
+                            title: "Retranscription étape \(step.number)",
+                            heading: headings[index % headings.count],
                             capturedAt: day,
                             // Le jeu d'essai situe ses étapes : la fiche y
                             // montre donc une date et un lieu compris (T308).
@@ -244,7 +245,8 @@ extension ChatThread {
                             rawText: transcripts[index % transcripts.count]
                                 .replacingOccurrences(of: ",", with: "")
                                 .lowercased(),
-                            writtenText: transcripts[index % transcripts.count]
+                            writtenText: transcripts[index % transcripts.count],
+                            stepNumber: step.number
                         )
                     ),
                     sentAt: day,
@@ -389,6 +391,14 @@ extension ChatThread {
             stepsBeforeCover: trip.coverPhotoUrl == nil ? 2 : nil
         )
     }
+
+    /// Les titres de leurs récits, un court et un long : l'en-tête de la fiche
+    /// se juge sur les deux (T352).
+    private static let headings = [
+        "Avant le décollage",
+        "Un café debout au comptoir, comme tout le monde",
+        "La fête dans la rue",
+    ]
 
     /// Les récits déjà retranscrits, dans le registre oral d'une transcription
     /// brute. Le premier est celui de la maquette, au caractère près.

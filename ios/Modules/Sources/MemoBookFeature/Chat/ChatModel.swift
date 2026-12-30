@@ -1630,7 +1630,8 @@ public final class ChatModel {
                     // n'y a rien à comparer.
                     rawText: entry.hasTwoVersions ? entry.transcript : card.rawText,
                     writtenText: entry.hasTwoVersions ? entry.redactedText : card.writtenText,
-                    prefersTranscript: entry.prefersTranscript
+                    prefersTranscript: entry.prefersTranscript,
+                    stepNumber: card.stepNumber
                 )
             )
         }

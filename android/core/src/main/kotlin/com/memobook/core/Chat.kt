@@ -222,6 +222,12 @@ data class TranscriptCard(
     val livedDaysByHand: Boolean = false,
     /** Même chose pour le nom du lieu. */
     val placeByHand: Boolean = false,
+    /**
+     * **Le numéro de l'étape sur l'accueil du voyage** (T352), pour la pastille
+     * de l'en-tête. `null` tant que le texte n'est pas écrit, et servi par un
+     * serveur plus ancien : la pastille manque, et c'est tout.
+     */
+    val stepNumber: Int? = null,
 ) {
     /**
      * Où en est la fiche — `docs/conversation.md` § 5. Trois temps que la
@@ -358,6 +364,7 @@ data class TranscriptCard(
         // aux dates déduites » manque et rien d'autre ne change.
         val livedDaysByHand: Boolean? = null,
         val placeByHand: Boolean? = null,
+        val stepNumber: Int? = null,
     )
 
     internal object Serializer : ChatSurrogateSerializer<TranscriptCard, Surrogate>(
@@ -367,7 +374,7 @@ data class TranscriptCard(
                 it.title, it.heading, it.capturedAt, it.livedFrom, it.livedTo, it.placeName, it.duration,
                 it.text, it.isSimulated,
                 it.entryId, it.footnote, it.phase, it.isValidated, it.freeCorrectionCharactersLeft,
-                it.livedDaysByHand, it.placeByHand,
+                it.livedDaysByHand, it.placeByHand, it.stepNumber,
             )
         },
         {
@@ -388,6 +395,7 @@ data class TranscriptCard(
                 freeCorrectionCharactersLeft = it.freeCorrectionCharactersLeft,
                 livedDaysByHand = it.livedDaysByHand ?: false,
                 placeByHand = it.placeByHand ?: false,
+                stepNumber = it.stepNumber,
             )
         },
     )

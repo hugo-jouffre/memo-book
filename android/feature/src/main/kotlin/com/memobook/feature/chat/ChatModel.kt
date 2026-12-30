@@ -1755,6 +1755,7 @@ class ChatModel(
                                 phase = TranscriptCard.Phase.Ready,
                                 isValidated = entry.validatedAt != null || card.isValidated,
                                 freeCorrectionCharactersLeft = entry.freeCorrectionCharactersLeft ?: card.freeCorrectionCharactersLeft,
+                                stepNumber = card.stepNumber,
                             ),
                         ),
                     )

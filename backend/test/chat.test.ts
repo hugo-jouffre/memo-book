@@ -82,6 +82,7 @@ interface ChatMessageJson {
         kind: "transcript";
         transcript: {
           title: string;
+          stepNumber: number | null;
           heading: string | null;
           text: string | null;
           entryId: string;
@@ -582,6 +583,7 @@ describe("parler à MEMO", () => {
     expect(card?.body.kind === "transcript" && card.body.transcript.text).toContain("Bogotá");
     // La fiche porte le numéro de son étape, et le récit porte son titre.
     expect(card?.body.kind === "transcript" && card.body.transcript.title).toBe("Retranscription étape 1");
+    expect(card?.body.kind === "transcript" && card.body.transcript.stepNumber).toBe(1);
     // Le transcripteur a reçu les noms que le carnet connaît : qui raconte, et où.
     expect(transcriber.hints.at(-1)).toBe("Récit de voyage de Hugo (Rome).");
     expect(card?.body.kind === "transcript" && card.body.transcript.heading).toBeTruthy();
