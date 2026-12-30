@@ -1242,6 +1242,16 @@ async function redecouper() {
 
 const photosDesEtapes = () => etat.etapes.flatMap((e) => e.photos);
 
+/**
+ * Les photos qu'une étape imprime : toutes, sauf celle réservée à la
+ * couverture (`couvertureSeule`). Une photo retouchée pour la première de
+ * couverture — le ciel de la photo d'embarquement de Gaëlle prolongé pour que
+ * le titre n'y passe pas sur les visages (30/12/2026) — reste dans le fichier
+ * et se choisit pour la couverture, mais n'entre ni dans les pages ni dans
+ * l'analyse.
+ */
+const photosImprimees = (etape) => etape.photos.filter((p) => p.data && !p.couvertureSeule);
+
 /* ---------------------------------------------------------- statistiques --- */
 
 function statistiquesVoyage() {
@@ -1613,8 +1623,7 @@ function etapesPourMiseEnPage(photoDe) {
     // Les heures et les quantités en chiffres, sur 24 heures d'après les notes
     // du voyageur (Gaëlle, 21/12/2026) — y compris dans les pages déjà écrites.
     recit: MiseEnPage.chiffresEnChiffres(recitDe(etape), brutDe(etape)),
-    photos: etape.photos
-      .filter((p) => p.data)
+    photos: photosImprimees(etape)
       .map((p) => ({
         id: p.id,
         src: photoDe(p.data),
@@ -1783,7 +1792,10 @@ function construirePayloadCarnet(photoDe = (data) => data, { imprimeur = Boolean
   const intro = paragraphesIntro ? MiseEnPage.paragraphesEnHtml(paragraphesIntro.map(MiseEnPage.chiffresEnChiffres)) : "";
   const photosIntro =
     intro && reglages.photoTextRatio > 0
-      ? MiseEnPage.choisirPhotosIntro(photosPourCouverture(), { exclure: [couverture?.id] })
+      ? MiseEnPage.choisirPhotosIntro(
+          photosPourCouverture().filter((p) => !p.couvertureSeule),
+          { exclure: [couverture?.id] },
+        )
       : { photos: [], disposition: null };
   const avant = 1 + (intro ? 1 : 0);
   const libresAvant = avant % 2 === 0 ? 1 : 0;
@@ -2162,6 +2174,7 @@ function photosPourCouverture() {
         mesure: p.mesure || null,
         analyse: parId.get(String(p.id)) || null,
         etape: rang,
+        couvertureSeule: Boolean(p.couvertureSeule),
       }));
   });
 }
@@ -3646,7 +3659,7 @@ function cleAnalyse(etape) {
     etape.lieu || "",
     etat.carnet.destination || "",
     recitDe(etape),
-    ...etape.photos.filter((p) => p.data).map((p) => `${p.id}:${p.largeur}x${p.hauteur}`),
+    ...photosImprimees(etape).map((p) => `${p.id}:${p.largeur}x${p.hauteur}`),
   ].join("|");
   let h = 0;
   for (let i = 0; i < contenu.length; i += 1) h = (Math.imul(31, h) + contenu.charCodeAt(i)) | 0;
@@ -3702,7 +3715,7 @@ async function analyserEtapes(statut = () => {}) {
   let echecs = 0;
   let premiereErreur = null;
   const unePasse = async (etape) => {
-    const photos = etape.photos.filter((p) => p.data);
+    const photos = photosImprimees(etape);
     try {
       // Avec le message que le voyageur a envoyé avec elle, s'il y en a un : c'est souvent sa
       // légende (« Notre repas : », « Pour la digestion. »), et il dit à quel passage elle va.

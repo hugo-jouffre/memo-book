@@ -105,10 +105,14 @@ export const VALIDATION_QUESTION = "Voilà ton texte pour le carnet. Il te convi
  * inventé. Ce qui change, c'est qu'on ne le dit plus — parce que la bascule
  * « Mot pour mot » de la fiche porte déjà le passage, mot pour mot, à une
  * touche de là. MEMO répétait ce que l'écran montrait.
+ *
+ * **Une phrase, et un bouton vers l'aperçu** (T336, Hugo, 09/12/2026 — « trop
+ * long, et ne mène nulle part »). Elle disait aussi « ton carnet compte une
+ * étape de plus » et « tu peux le retoucher quand tu veux » : les puces le
+ * montrent juste dessous.
  */
 export function redactionKept(): string {
-  return "Voilà ton texte pour le carnet : je le garde tel quel, et ton carnet compte une étape de plus. "
-    + "Tu peux le retoucher quand tu veux.";
+  return "Voilà ton texte, il est dans ton carnet.";
 }
 
 /**

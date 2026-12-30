@@ -507,6 +507,14 @@ layout du carnet, ses champs et ses limites.
 
 ## La couverture du livre relié
 
+**Une photo pour la couverture seulement** (30/12/2026) : une photo marquée
+`couvertureSeule` dans le fichier d'avancement se choisit pour la couverture,
+mais ne s'imprime ni dans les pages ni dans l'introduction, et n'entre pas
+dans l'analyse. C'est la place d'une version retouchée pour la première : sur
+le carnet de Gaëlle, la photo de l'embarquement au ciel prolongé, pour que le
+titre passe dans le ciel et pas sur les visages ; la photo d'origine reste une
+photo du jour.
+
 Le bouton **« Générer la couverture »** ouvre le panneau de la couverture
 Pumbo — plat verso (la quatrième), dos, plat recto (la première) — dans le style
 par défaut. L'atelier analyse d'abord les étapes et mesure les photos, puis :

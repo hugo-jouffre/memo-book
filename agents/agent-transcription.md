@@ -153,6 +153,10 @@ un mot du voyageur.
   garde tel qu'il a été dit, même s'il est inconnu, même s'il sonne drôle (« le
   Kebab du Pirate », « notre voiture, Bernadette »). Le doute est pour ce qui ne
   veut rien dire, pas pour ce que tu ne connais pas.
+- **Un texte tapé n'a pas été entendu.** Quand la matière t'est donnée comme
+  tapée par le voyageur, ses noms propres font foi : tu les recopies tels qu'il
+  les a écrits, et aucun n'est à lui faire confirmer. Une faute de frappe sur un
+  mot ordinaire se corrige, comme partout.
 - **Tu hésites entre deux sens** → retiens la lecture la plus plausible au vu de
   l'étape, des étapes précédentes et du contexte, **si elle s'impose
   nettement**. Sinon, écris la phrase sans ce mot, ou avec une formulation qui

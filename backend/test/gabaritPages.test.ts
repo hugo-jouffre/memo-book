@@ -432,3 +432,32 @@ describe("les contours des photos et l'étiquette (Gaëlle, 21/12/2026)", () => 
     expect(rendu).not.toContain(`<span class="mb-photo__cliche">`);
   });
 });
+
+describe("une photo rognée garde son JPEG dans le PDF (30/12/2026)", () => {
+  /**
+   * Rognée par `object-fit: cover`, une photo sortait du Chromium 97
+   * d'APITemplate en pixels bruts : 1 951 Ko au lieu de 231, et 152 Mo pour le
+   * carnet de Gaëlle au lieu de 25. Dessinée entière dans un SVG qui la rogne,
+   * elle garde son JPEG — mesuré sur ce Chromium-là.
+   */
+  const rendu = (photo: Record<string, unknown>) =>
+    html({ book_title: "Carnet", days: [{ ...jour("01"), photos: [photo] }] });
+  const blocPhoto = (r: string) => /<div class="mb-photo [^"]*"[^>]*>[\s\S]*?<\/div>/.exec(r.slice(r.indexOf("<body")))?.[0] ?? "";
+
+  it("dessine la photo entière dans un SVG qui la rogne au centre", () => {
+    const bloc = blocPhoto(rendu({ url: photo, format: 0.75, vue: "0 0 0.75 1" }));
+    expect(bloc).toContain('<svg class="mb-photo__image" viewBox="0 0 0.75 1" preserveAspectRatio="xMidYMid slice"');
+    expect(bloc).toContain(`<image href="${photo}" width="0.75" height="1" preserveAspectRatio="none" />`);
+    expect(bloc).not.toContain("<img");
+  });
+
+  it("ancre en haut la photo qu'on cadre sur son haut", () => {
+    const bloc = blocPhoto(rendu({ url: photo, format: 0.56, vue: "0 0.06 0.56 0.8", haut: true, focus: "50% 30%" }));
+    expect(bloc).toContain('viewBox="0 0.06 0.56 0.8" preserveAspectRatio="xMidYMin slice"');
+  });
+
+  it("garde l'image d'avant sans format, et pour une photo qu'on ne rogne pas", () => {
+    expect(blocPhoto(rendu({ url: photo }))).toContain(`<img src="${photo}"`);
+    expect(blocPhoto(rendu({ url: photo, fit: "contain", format: 0.75, vue: "0 0 0.75 1" }))).toContain(`<img src="${photo}"`);
+  });
+});

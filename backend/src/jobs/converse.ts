@@ -62,7 +62,7 @@ import {
 } from "../services/conversationGaps.js";
 import { platformOfPayload, platformPayload } from "../services/appPlatform.js";
 import { localDate } from "../services/localCalendar.js";
-import { CALLS_TO_ACTION } from "../services/callsToAction.js";
+import { CALLS_TO_ACTION, KEPT_TEXT_CALL_TO_ACTION } from "../services/callsToAction.js";
 import { forTargetOf, photoRequestFor, type PhotoRequest } from "../services/photoRequest.js";
 import { measurePhoto } from "../services/photoOrientation.js";
 import { ensureRenderInProgress } from "../services/renderTrigger.js";
@@ -251,6 +251,10 @@ export async function converseTurn(context: AppContext, { messageId }: ConverseJ
     // La dernière bulle de MEMO qui porte un bouton, avant ce tour : on ne
     // pose pas deux fois de suite le même (`callsToActionAllowed`). Seul un
     // texte libre peut en recevoir un — inutile de la lire ailleurs.
+    //
+    // Celui de « Voilà ton texte » ne compte pas (T336) : il revient à chaque
+    // souvenir. Compté, il interdirait l'aperçu à qui le demande juste après,
+    // et rouvrirait l'offre d'abonnement qu'on vient de montrer.
     freeText
       ? prisma.chatMessage.findFirst({
           where: {
@@ -258,6 +262,7 @@ export async function converseTurn(context: AppContext, { messageId }: ConverseJ
             author: "memo",
             seq: { lt: message.seq },
             payload: { path: ["callToAction"], not: Prisma.AnyNull },
+            NOT: { payload: { path: ["callToAction", "id"], equals: KEPT_TEXT_CALL_TO_ACTION } },
           },
           orderBy: { seq: "desc" },
           select: { payload: true },

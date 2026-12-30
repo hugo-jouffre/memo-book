@@ -227,7 +227,7 @@ describe.runIf(disponible)("les défauts relevés à la lecture", () => {
       const photos = [...pg.querySelectorAll(".mb-photo:not(.mb-photo--fun-fact)")];
       // Une grille de points sur le post-it : là où une photo est aussi, qui se voit ?
       for (let x = c.left + 2; x < c.right; x += 4) for (let y = c.top + 2; y < c.bottom; y += 4) {
-        const pile = document.elementsFromPoint(x, y), a = pile.findIndex((e) => e === carte), b = pile.findIndex((e) => e.matches(".mb-photo:not(.mb-photo--fun-fact) img"));
+        const pile = document.elementsFromPoint(x, y), a = pile.findIndex((e) => e === carte), b = pile.findIndex((e) => e.matches(".mb-photo:not(.mb-photo--fun-fact) img, .mb-photo:not(.mb-photo--fun-fact) .mb-photo__image, .mb-photo:not(.mb-photo--fun-fact) .mb-photo__image *"));
         if (a >= 0 && b >= 0) devant.push(a < b);
       }
       const attache = carte.querySelector(".mb-card__tape, .mb-card__clip").getBoundingClientRect();

@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { AppContext } from "../context.js";
 import {
   EMPTY_COHERENCE_SHEET,
+  firstUnwrittenName,
   parseInsights,
   type CoherenceSheet,
   type QuizHistory,
@@ -17,6 +18,7 @@ import {
   askToSplit,
   confirmRedaction,
   firstNameOf,
+  typedTextsOf,
 } from "../services/conversationThread.js";
 import { calendarColumn } from "../services/localCalendar.js";
 import { refreshTripFactsQuietly } from "../services/tripFacts.js";
@@ -177,7 +179,7 @@ export async function redactEntry(
     // Trois lectures indépendantes, lancées ensemble : elles précédaient
     // l'appel au modèle l'une après l'autre (Hugo, 18/10/2026 — « la
     // retranscription des étapes est un peu trop longue »).
-    const [earlier, precisionRows, narrator] = await Promise.all([
+    const [earlier, precisionRows, narrator, typed] = await Promise.all([
       // Les voisines : uniquement celles qui ont un texte abouti. Une étape en
       // cours de transcription n'apprend rien sur la voix du voyageur.
       prisma.entry.findMany({
@@ -198,6 +200,7 @@ export async function redactEntry(
         select: { text: true, payload: true },
       }),
       narratorOf(context, entry),
+      wasTyped(context, entry),
     ]);
 
     const previous: RedactedNeighbour[] = earlier.flatMap((neighbour) => {
@@ -250,6 +253,7 @@ export async function redactEntry(
       narrator,
       entry: {
         transcript: entry.transcript,
+        typed,
         capturedAt: entry.capturedAt,
         placeLabel: entry.placeLabel,
         precisions,
@@ -421,6 +425,21 @@ export function quizHistoryOf(
     stepsSinceLast: last ? steps.indexOf(current) - steps.indexOf(stepOf(last)) : null,
     thisStepHasOne: withQuiz.some((row) => stepOf(row) === current),
   };
+}
+
+/**
+ * **Ce récit a-t-il été tapé ?** (T334)
+ *
+ * `kind: "text"` ne suffit pas : les parts d'un vocal découpé sont du texte
+ * elles aussi (`entrySplit.ts`), et une machine les a bel et bien entendues.
+ * Pour un souvenir séparé, on regarde donc si ses mots se retrouvent dans ce
+ * que les voyageurs ont tapé. Au moindre doute, c'est une transcription : la
+ * règle d'avant.
+ */
+async function wasTyped(context: AppContext, entry: EntryForRedaction): Promise<boolean> {
+  if (entry.kind !== "text" || !entry.transcript) return false;
+  if (!entry.separatedByTraveller) return true;
+  return firstUnwrittenName([entry.transcript], await typedTextsOf(context.prisma, entry.memoId)) === null;
 }
 
 /**

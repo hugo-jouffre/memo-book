@@ -572,6 +572,12 @@ Deux origines :
 - **Le code** pose `daily_credit_subscribe` (la bulle « reviens demain »),
   `open_photo_settings` (l'accès aux photos limité, que seule l'app connaît) et
   `fill_missing_day` (l'étape manquante, plus bas).
+  Et `kept_text_preview`, sous « Voilà ton texte, il est dans ton carnet. »
+  (T336, 09/12/2026) : le même « Voir l'aperçu du carnet » que `open_preview`,
+  mais **nu** — ni en-tête, ni « Ignorer » —, parce qu'il revient à chaque
+  souvenir. Il est toujours là, même sans rendu prêt : ouvrir l'aperçu lance la
+  composition. Jamais quand la rédaction a échoué. ⚠️ La page du souvenir n'y
+  est pas encore : elle se compose à l'ouverture, une à deux minutes.
 - **L'IA** choisit, rarement, un bouton parmi ceux que **le code autorise ce
   tour-ci** (`callsToActionAllowed`, `conversation.ts`) — le modèle propose, le
   code dispose :
@@ -586,7 +592,8 @@ Deux origines :
 Et **jamais deux fois de suite le même bouton** : le bouton de la dernière bulle
 de MEMO qui en porte un — la bulle « reviens demain » de ce tour d'abord — sort
 des boutons permis, avec tout bouton qui fait la même chose (`daily_credit_subscribe`
-et `subscribe` sont la même offre). Le repli suit : `validateReply` jette ce
+et `subscribe` sont la même offre). `kept_text_preview` ne compte pas : présent à
+chaque souvenir, il interdirait l'aperçu à qui le demande juste après. Le repli suit : `validateReply` jette ce
 qui n'est pas permis (03/10/2026).
 
 ⚠️ **Un bouton ouvre un écran et n'envoie rien — sauf un.**
@@ -731,6 +738,21 @@ question.
 se pose que sur un **nom propre**, jamais sur un que le carnet connaît déjà,
 jamais sur un que personne n'a prononcé, **un seul à la fois**, et jamais sur
 un souvenir déjà validé.
+
+**Ni un nom que le voyageur a tapé, ni deux fois le même** (T334, Hugo,
+09/12/2026). La question vient des vocaux, où une machine entend mal ; un nom
+tapé, lui, est voulu. Trois règles, toutes côté serveur :
+
+- **un nom tapé quelque part dans la conversation du voyage est réglé** —
+  récit, réponse, message d'il y a dix jours — et il l'est aussi pour les
+  vocaux suivants (`firstUnwrittenName`). Le nom se cherche entier, et avec ses
+  accents : « Côme » tapé ne règle pas un « Come » entendu ;
+- **un nom demandé une fois dans le voyage ne se redemande pas**, même sans
+  réponse : la bulle a dit « sinon je le garde tel quel » ;
+- **l'écrivain sait si le récit a été tapé** (`entry.typed`) : le prompt ne lui
+  dit plus qu'une machine a mal entendu, il lui dit que les noms font foi. Les
+  parts d'un vocal découpé sont du `text` en base et restent pourtant des
+  transcriptions — `wasTyped` (`jobs/redact.ts`) fait la différence.
 
 ### « On était où ? » (T267, 23/11/2026)
 
