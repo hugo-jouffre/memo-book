@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { momentInstants } from "./entrySplit.js";
+import { momentDays, momentInstants } from "./entrySplit.js";
+import { knownDayOf } from "./livedDays.js";
 import { PART_OF_DAY_HOURS, type RedactedMoment } from "./redaction.js";
 import { localDate } from "./localCalendar.js";
 
@@ -90,5 +91,59 @@ describe("momentInstants", () => {
     const [tokyo] = momentInstants([part("hier", { day: "2026-04-08" }), part("après")], envoi, "Asia/Tokyo");
     // Midi à Tokyo : UTC+9.
     expect(tokyo!.toISOString()).toBe("2026-04-08T03:00:00.000Z");
+  });
+});
+
+/** **Le jour que chaque part raconte** (T337-A) : ce qui a été dit, rien d'autre. */
+describe("momentDays", () => {
+  it("garde le jour que la part porte, et rien quand personne ne l'a dit", () => {
+    expect(momentDays([part("un"), part("deux", { day: "2026-04-08" }), part("trois")])).toEqual([
+      null,
+      "2026-04-08",
+      null,
+    ]);
+  });
+
+  it("lit « hier matin… puis le soir » sur le même jour", () => {
+    expect(
+      momentDays([part("matin", { day: "2026-04-08", partOfDay: "matin" }), part("soir", { partOfDay: "soir" })]),
+    ).toEqual(["2026-04-08", "2026-04-08"]);
+  });
+
+  it("n'invente pas de jour à un moment de journée tout seul", () => {
+    expect(momentDays([part("matin", { partOfDay: "matin" }), part("soir", { partOfDay: "soir" })])).toEqual([null, null]);
+  });
+
+  it("garde la journée manquante tant qu'aucune part n'en dit une autre", () => {
+    expect(
+      momentDays([part("un"), part("deux", { day: "2026-04-10" }), part("trois")], "2026-04-08"),
+    ).toEqual(["2026-04-08", "2026-04-10", null]);
+  });
+});
+
+/** Un jour **connu** se distingue d'un jour qu'une rédaction passée a déduit. */
+describe("knownDayOf", () => {
+  const jour = new Date("2026-04-08T00:00:00Z");
+
+  it.each(["Europe/Paris", "Asia/Kolkata", "America/Los_Angeles", "Pacific/Auckland", "Pacific/Honolulu"])(
+    "reconnaît chaque part datée d'un récit découpé, à %s",
+    (zone) => {
+      const parts = (["matin", "midi", "soir", "nuit"] as const).map((partOfDay) =>
+        part(partOfDay, { day: "2026-04-08", partOfDay }),
+      );
+      for (const capturedAt of momentInstants(parts, new Date("2026-04-12T12:31:07.412Z"), zone)) {
+        expect(knownDayOf({ capturedAt, livedFromDay: jour })).toBe("2026-04-08");
+      }
+    },
+  );
+
+  it("laisse à la rédaction le jour qu'elle a lu dans un vocal ordinaire", () => {
+    expect(knownDayOf({ capturedAt: new Date("2026-04-09T12:31:07.412Z"), livedFromDay: jour })).toBeNull();
+  });
+
+  it("ne connaît rien sans jour, ni un jour qui n'est pas celui où le souvenir est posé", () => {
+    const capturedAt = new Date("2026-04-12T10:00:00Z");
+    expect(knownDayOf({ capturedAt, livedFromDay: null })).toBeNull();
+    expect(knownDayOf({ capturedAt, livedFromDay: jour })).toBeNull();
   });
 });

@@ -61,7 +61,8 @@ import {
   type Gap,
 } from "../services/conversationGaps.js";
 import { platformOfPayload, platformPayload } from "../services/appPlatform.js";
-import { localDate } from "../services/localCalendar.js";
+import { calendarColumn, localDate } from "../services/localCalendar.js";
+import { refreshTripFactsQuietly } from "../services/tripFacts.js";
 import { CALLS_TO_ACTION, KEPT_TEXT_CALL_TO_ACTION } from "../services/callsToAction.js";
 import { forTargetOf, photoRequestFor, type PhotoRequest } from "../services/photoRequest.js";
 import { measurePhoto } from "../services/photoOrientation.js";
@@ -626,6 +627,9 @@ export async function converseTurn(context: AppContext, { messageId }: ConverseJ
           // l'heure de son envoi : c'est ce qui le range à sa place dans le
           // carnet (`conversationGaps.ts`).
           capturedAt: told ?? message.createdAt,
+          // Le voyageur a accepté de raconter **cette** journée : on la sait,
+          // il n'y a rien à déduire (T337-A).
+          livedFromDay: told ? calendarColumn(telling!) : null,
           stepId: message.stepId,
         },
       });
@@ -654,6 +658,12 @@ export async function converseTurn(context: AppContext, { messageId }: ConverseJ
     // photos n'y passent pas : elles portent leur propre date de prise de vue.
     if (told && entryId && kind === "voice") {
       await tx.entry.update({ where: { id: entryId }, data: { capturedAt: told } });
+      // Et le jour qu'il raconte avec (T337-A) — sauf si la rédaction, partie
+      // de son côté, en a déjà lu un dans le récit.
+      await tx.entry.updateMany({
+        where: { id: entryId, livedFromDay: null },
+        data: { livedFromDay: calendarColumn(telling!) },
+      });
     }
 
     if (disposition === "context" && currentEntry) {
@@ -798,6 +808,10 @@ export async function converseTurn(context: AppContext, { messageId }: ConverseJ
   for (const entryId of redactEntryIds) {
     await queue.publish<RedactJob>(JOB_NAMES.redact, { entryId });
   }
+
+  // Un vocal redaté dont la rédaction était déjà passée : son étape doit
+  // apprendre le jour qu'il raconte (T337-A).
+  if (told && kind === "voice") await refreshTripFactsQuietly(context, memo.id);
 
   if (photosAreKept) await validatePhotos(context, memo.id, now);
 

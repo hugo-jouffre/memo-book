@@ -2,7 +2,8 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { MAX_MOMENTS, PART_OF_DAY_HOURS, parseMoments, type RedactedMoment } from "./redaction.js";
 import { pauseBeforeTranscript } from "./conversation.js";
 import { localTimeOn } from "./dailyCredit.js";
-import { DEFAULT_TIME_ZONE, localDate } from "./localCalendar.js";
+import { knownDayOf } from "./livedDays.js";
+import { calendarColumn, DEFAULT_TIME_ZONE, localDate, type LocalDate } from "./localCalendar.js";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -88,6 +89,7 @@ export async function splitEntryIntoMoments(
 
   const [first, ...rest] = moments;
   const instants = momentInstants(moments, entry.capturedAt, timeZone);
+  const days = momentDays(moments, knownDayOf(entry)).map((day) => (day ? calendarColumn(day) : null));
 
   // Le souvenir d'origine garde la première part. Son texte rédigé tombe : il
   // racontait tout, il ne raconte plus que le début.
@@ -103,6 +105,10 @@ export async function splitEntryIntoMoments(
       // Lui aussi se redate : le premier moment du récit n'est pas forcément
       // le premier vécu. Sans rien de dit, `momentInstants` lui rend sa date.
       capturedAt: instants[0]!,
+      // Et le jour qu'il raconte est celui de **sa** part (T337-A) : ce que la
+      // rédaction avait compris valait pour le récit entier.
+      livedFromDay: days[0] ?? null,
+      livedToDay: null,
     },
   });
 
@@ -130,6 +136,7 @@ export async function splitEntryIntoMoments(
         // Quand ce moment a été vécu, si le récit l'a dit — sinon sa place
         // dans le récit, à une seconde près. Voir `momentInstants`.
         capturedAt: instants[index + 1]!,
+        livedFromDay: days[index + 1] ?? null,
         placeLabel: entry.placeLabel,
       },
     });
@@ -187,5 +194,34 @@ export function momentInstants(
       anchor = localTimeOn(day, hour, timeZone);
     }
     return new Date(anchor.getTime() + index * 1_000);
+  });
+}
+
+/**
+ * **Le jour que chaque part raconte**, quand on le sait (T337-A).
+ *
+ * `momentInstants` pose toutes les parts quelque part, parce qu'il faut bien
+ * les ranger ; ici on ne garde que ce qui a été **dit** :
+ *
+ * - le jour que la part porte ;
+ * - sinon, si elle dit un moment de journée, celui de la part précédente —
+ *   « hier matin… puis le soir » parle du même jour ;
+ * - sinon, tant qu'aucune part n'a dit de jour, celui que le voyageur racontait
+ *   (`known`, la journée manquante qu'il a accepté de compléter) ;
+ * - sinon rien, et la rédaction de la part essaiera à son tour.
+ */
+export function momentDays(
+  moments: readonly RedactedMoment[],
+  known: LocalDate | null = null,
+): (LocalDate | null)[] {
+  let current = known;
+  let said = false;
+  return moments.map((moment) => {
+    if (moment.day) {
+      current = moment.day;
+      said = true;
+      return current;
+    }
+    return moment.partOfDay || !said ? current : null;
   });
 }
