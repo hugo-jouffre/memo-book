@@ -326,6 +326,10 @@ function serializeBody(
         kind: "transcript" as const,
         transcript: {
           title: transcriptTitle(cardStepNumber(entry)),
+          // Le même numéro, seul (T352) : l'en-tête de la fiche le pose dans
+          // une pastille. `title` reste, pour les apps déjà installées et
+          // pour les lecteurs d'écran.
+          stepNumber: cardStepNumber(entry),
           // Le titre que la rédaction a donné au récit — celui de l'étape dans le carnet.
           heading: phase === "ready" || phase === "unwritten" ? entry.suggestedTitle : null,
           // **Quand on en a parlé**, et c'est tout ce que ça dit : la fiche

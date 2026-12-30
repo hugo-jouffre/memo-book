@@ -339,11 +339,16 @@ final class ChatThreadDecodingTests: XCTestCase {
     func testDecodesTheStoryHeadingAndThePreviewIntent() throws {
         let json = Data(
             """
-            { "title": "Retranscription étape 2", "heading": "Dernier brunch à Paros",
+            { "title": "Retranscription étape 2", "stepNumber": 2, "heading": "Dernier brunch à Paros",
               "capturedAt": "2026-09-21T08:00:00.000Z", "text": "…", "phase": "ready" }
             """.utf8)
         let card = try JSONDecoder.memoBook.decode(TranscriptCard.self, from: json)
         XCTAssertEqual(card.title, "Retranscription étape 2")
+        XCTAssertEqual(card.stepNumber, 2)
+        // Le numéro suit la fiche : corrigée à la main, puis gardée hors ligne.
+        XCTAssertEqual(card.situated(from: nil, to: nil, place: nil).stepNumber, 2)
+        let kept = try JSONDecoder.memoBook.decode(TranscriptCard.self, from: JSONEncoder.memoBook.encode(card))
+        XCTAssertEqual(kept.stepNumber, 2)
         XCTAssertEqual(card.heading, "Dernier brunch à Paros")
         XCTAssertEqual(card.filled(with: "…", isSimulated: false).heading, "Dernier brunch à Paros")
 

@@ -253,7 +253,8 @@ private fun history(detail: TripDetail): List<ChatMessage> {
             author = ChatAuthor.Memo,
             body = ChatMessageBody.Transcript(
                 TranscriptCard(
-                    title = ChatCopy.transcriptTitle,
+                    title = "Retranscription étape ${step.number}",
+                    heading = headings[index % headings.size],
                     capturedAt = day,
                     // Le jeu d'essai situe ses étapes : la fiche y montre
                     // donc une date et un lieu compris (T308).
@@ -268,6 +269,7 @@ private fun history(detail: TripDetail): List<ChatMessage> {
                     // précis.
                     entryId = "${step.id}-entry",
                     footnote = ChatCopy.transcriptFootnote,
+                    stepNumber = step.number,
                 ),
             ),
             sentAt = day,
@@ -396,6 +398,16 @@ private fun preview(trip: Trip): ChatBookPreview? {
         stepsBeforeCover = if (trip.coverPhotoUrl == null) 2 else null,
     )
 }
+
+/**
+ * Les titres de leurs récits, un court et un long : l'en-tête de la fiche se
+ * juge sur les deux (T352).
+ */
+private val headings = listOf(
+    "Avant le décollage",
+    "Un café debout au comptoir, comme tout le monde",
+    "La fête dans la rue",
+)
 
 /**
  * Les récits déjà retranscrits, dans le registre oral d'une transcription

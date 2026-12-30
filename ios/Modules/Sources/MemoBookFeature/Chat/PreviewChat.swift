@@ -479,7 +479,8 @@ extension TranscriptCard {
             entryId: entryId,
             footnote: footnote,
             phase: phase,
-            isValidated: isValidated
+            isValidated: isValidated,
+            stepNumber: stepNumber
         )
     }
 
@@ -496,7 +497,8 @@ extension TranscriptCard {
             entryId: entryId,
             footnote: footnote,
             phase: phase,
-            isValidated: true
+            isValidated: true,
+            stepNumber: stepNumber
         )
     }
 }

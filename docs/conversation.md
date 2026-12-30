@@ -424,6 +424,18 @@ a dit. Deux limites, dans `TranscriptCard.isFirstDraft` :
   rédactions sont déjà restées en plan : passé ce délai, la fiche revient avec
   le brut.
 
+**L'en-tête de la fiche** (T352, Hugo, 25/12/2026), dans cet ordre : la date et
+son calendrier, le **numéro de l'étape** dans la pastille de l'accueil du voyage,
+le lieu ; puis la bascule « Rédigé / Mot pour mot » et la flèche « Ré-analyser » ;
+puis le titre, contre le texte. « Retranscription étape N » ne s'écrit plus à
+l'écran, mais reste dans `title` : les apps déjà installées l'affichent, et les
+lecteurs d'écran le disent. Le numéro voyage seul dans `stepNumber`.
+
+Ce qu'on ne sait pas ne s'écrit pas. « C'est le texte rédigé qui ira dans ton
+carnet » et « Garder celle-ci » ne paraissent que sur la version qui n'y va pas.
+Android n'a que la première ligne et le titre : la bascule n'y est pas portée, et
+« Ré-analyser » y est dans l'appui long.
+
 Si la transcription échoue, la fiche le dit et MEMO propose de réenregistrer ou
 de raconter au clavier. Si la rédaction échoue, la fiche garde le texte brut.
 

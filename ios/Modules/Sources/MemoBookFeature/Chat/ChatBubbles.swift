@@ -1131,12 +1131,12 @@ extension VerticalAlignment {
 
 // MARK: - La retranscription
 
-/// La fiche « Retranscription étape N » : ce que MEMO a compris d'un vocal.
+/// La fiche de retranscription : ce que MEMO a compris d'un vocal.
 ///
 /// Elle a la forme d'une **fiche** et non d'une réplique, parce qu'elle n'est
 /// pas de la même nature : on la relit, on la corrige, elle finira dans le
-/// carnet. D'où l'intitulé, la date, et la note de pied qui dit d'où vient le
-/// texte.
+/// carnet. D'où l'en-tête — quand, quelle étape, où, et les deux versions
+/// (T352) —, et la note de pied qui dit d'où vient le texte.
 struct ChatTranscriptBubble: View {
     let card: TranscriptCard
     let isExpanded: Bool
@@ -1182,6 +1182,8 @@ struct ChatTranscriptBubble: View {
     }
 
     @ScaledMetric(relativeTo: .caption) private var glyph: CGFloat = MemoBookSpacing.snug
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var reanalyseGlyph: CGFloat = MemoBookSpacing.s
 
     /// Combien de lignes la fiche montre avant « Voir plus ». Sept : de quoi
     /// juger si la transcription est juste, sans que la fiche mange l'écran.
@@ -1254,71 +1256,73 @@ struct ChatTranscriptBubble: View {
         return "\(day). \(state)\(validated)"
     }
 
+    /// **L'en-tête** (T352) : la date, le numéro de l'étape, le lieu ; puis ce
+    /// qu'on peut faire de la fiche. Le titre vient ensuite, contre le texte.
+    ///
+    /// Ce qu'on ne sait pas ne s'écrit pas (T308), et un en-tête qui ne sait
+    /// rien disparaît : pas de calendrier sans date.
+    @ViewBuilder
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: MemoBookSpacing.xs) {
-                // L'intitulé est **écrit à la main** — Gloria Hallelujah, comme
-                // la maquette, et comme les titres du carnet (T54). La police
-                // est dans le bundle depuis le mot des fondateurs.
-                Image(brand: "IconLucideSparkles")
-                    .resizable()
-                    .renderingMode(.template)
-                    .scaledToFit()
-                    .frame(width: glyph, height: glyph)
-                    .foregroundStyle(MemoBookColor.action)
-
-                Text(card.title)
-                    .font(MemoBookFont.handwriting)
-                    .foregroundStyle(MemoBookColor.action)
-
-                // « Ça me convient » a été dit : une coche discrète, dans le
-                // vert d'action, à la place de rien — la fiche ne change pas
-                // de forme pour le dire.
-                if card.isValidated {
-                    Image(brand: "IconLucideCheck")
-                        .resizable()
-                        .renderingMode(.template)
-                        .scaledToFit()
-                        .frame(width: glyph, height: glyph)
-                        .foregroundStyle(MemoBookColor.action)
-                        .transition(.scale.combined(with: .opacity))
+        if card.livedDatesLabel != nil || card.stepNumber != nil || card.placeName != nil || card.isValidated {
+            // Sur une ligne quand tout y tient ; sinon le lieu passe dessous,
+            // plutôt que de couper une date.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: MemoBookSpacing.xs) {
+                    situation
+                    place.lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: MemoBookSpacing.xs) { situation }
+                    place
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    situation
+                    place
                 }
             }
+            .accessibilityHidden(true)
+        }
+        if stage == .ready { versions }
+    }
 
-            // **La date et le lieu, une fois compris** (T308) — sinon rien.
-            //
-            // La ligne portait le jour de l'enregistrement et l'écho du lieu
-            // renvoyé par l'app : un dimanche sur une journée de vendredi, et
-            // le nom de la ville précédente le jour où l'on en change. Ce
-            // qu'on ne sait pas ne s'écrit plus, et la ligne disparaît quand
-            // on ne sait rien — le calendrier avec elle, qui n'annoncerait
-            // plus aucune date.
-            if card.livedDatesLabel != nil || card.placeName != nil {
-                HStack(spacing: MemoBookSpacing.snug) {
-                    if let dates = card.livedDatesLabel {
-                        Image(brand: "IconLucideCalendar")
-                            .resizable()
-                            .renderingMode(.template)
-                            .scaledToFit()
-                            .frame(width: glyph, height: glyph)
-                            .foregroundStyle(MemoBookColor.ink)
-
-                        Text(dates)
-                            .font(MemoBookFont.caption)
-                            .foregroundStyle(MemoBookColor.ink)
-                    }
-
-                    if let place = card.placeName {
-                        Text(place)
-                            .font(MemoBookFont.caption)
-                            .foregroundStyle(MemoBookColor.inkMuted)
-                            .lineLimit(1)
-                    }
-                }
+    /// Quand, quelle étape, et la coche de « Ça me convient ».
+    @ViewBuilder
+    private var situation: some View {
+        if let dates = card.livedDatesLabel {
+            HStack(spacing: MemoBookSpacing.xs) {
+                headingGlyph("IconLucideCalendar", tint: MemoBookColor.ink)
+                Text(dates)
+                    .font(MemoBookFont.caption)
+                    .foregroundStyle(MemoBookColor.ink)
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityHidden(true)
+        if let number = card.stepNumber {
+            // La pastille de l'accueil du voyage : le même numéro, le même
+            // dessin.
+            BrandTagPill("\(number)", tone: .info)
+        }
+        if card.isValidated {
+            headingGlyph("IconLucideCheck", tint: MemoBookColor.action)
+                .transition(.scale.combined(with: .opacity))
+        }
+    }
+
+    @ViewBuilder
+    private var place: some View {
+        if let place = card.placeName {
+            Text(place)
+                .font(MemoBookFont.caption)
+                .foregroundStyle(MemoBookColor.inkMuted)
+        }
+    }
+
+    private func headingGlyph(_ name: String, tint: Color) -> some View {
+        Image(brand: name)
+            .resizable()
+            .renderingMode(.template)
+            .scaledToFit()
+            .frame(width: glyph, height: glyph)
+            .foregroundStyle(tint)
     }
 
     /// Le récit, ou ce qui le remplace tant qu'il n'est pas revenu.
@@ -1399,13 +1403,13 @@ struct ChatTranscriptBubble: View {
                         ? MemoBookColor.inkMuted
                         : MemoBookColor.ink
                 )
-                versions
+                keeping
             }
         }
     }
 
-    /// **Les deux versions, et ce qu'on en fait** — la bascule, le choix, la
-    /// relance (Hugo, 28/10/2026).
+    /// **Les deux versions, et la relance** (Hugo, 28/10/2026) — dans
+    /// l'en-tête depuis T352.
     ///
     /// Rien de tout ça sur une fiche qui n'a qu'un texte : un souvenir écrit
     /// au clavier n'a pas de « version brute » à comparer, et une fiche d'un
@@ -1413,43 +1417,46 @@ struct ChatTranscriptBubble: View {
     @ViewBuilder
     private var versions: some View {
         if let entryId = card.entryId, card.hasTwoVersions {
-            VStack(alignment: .leading, spacing: MemoBookSpacing.xs) {
+            // En très grand texte la bascule s'empile : la flèche passe dessous.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: MemoBookSpacing.xs / 2))
+                : AnyLayout(HStackLayout(spacing: MemoBookSpacing.xs / 2))
+            layout {
                 BrandSegmentedPicker(
                     Version.allCases,
                     selection: Binding(
                         get: { isShowingRawText ? Version.raw : Version.written },
                         set: { showsRawText = $0 == .raw }
                     ),
-                    size: .compact
+                    size: .compact,
+                    hugsTitles: true
                 ) { $0.label }
 
-                HStack(spacing: MemoBookSpacing.s) {
-                    // « Garder celle-ci » ne se propose que sur la version
-                    // qu'on ne garde pas déjà : sur l'autre, il ne ferait rien.
-                    if !isShownVersionKept {
-                        BrandButton(ChatCopy.Transcript.keepThisOne, style: .link, size: .small) {
-                            model.keepTranscript(isShowingRawText, forEntry: entryId)
-                        }
-                    }
-
-                    // **La flèche circulaire** (Hugo, 25/10/2026 — « on ne
-                    // comprend pas que "ré-écrire" est cliquable, il faudrait
-                    // une flèche circulaire pour illustrer le recommencer »).
-                    // Un lien seul, entre deux autres liens, ne disait pas
-                    // qu'il relançait quelque chose ; le glyphe le dit avant
-                    // le mot.
-                    BrandButton(
-                        ChatCopy.Transcript.reanalyse,
-                        icon: Image(brand: "IconLucideRotateCw"),
-                        style: .link,
-                        size: .small
-                    ) {
-                        model.reanalyse(entryId: entryId)
-                    }
+                // La flèche circulaire seule : le mot est dans l'appui long,
+                // et VoiceOver le dit.
+                Button { model.reanalyse(entryId: entryId) } label: {
+                    Image(brand: "IconLucideRotateCw")
+                        .resizable()
+                        .renderingMode(.template)
+                        .scaledToFit()
+                        .frame(width: reanalyseGlyph, height: reanalyseGlyph)
+                        .foregroundStyle(MemoBookColor.ink)
+                        .frame(minWidth: MemoBookSpacing.minimumTapTarget, minHeight: MemoBookSpacing.minimumTapTarget)
+                        .contentShape(.rect)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(ChatCopy.Transcript.reanalyse)
+            }
+        }
+    }
 
-                // Ce que le carnet imprimera, écrit une fois — sans quoi la
-                // bascule laisse croire qu'on a changé le carnet en regardant.
+    /// **Sous la version qui n'ira pas dans le carnet**, et sous elle seule :
+    /// ce que le carnet imprimera, et de quoi en changer. Sans quoi la bascule
+    /// laisse croire qu'on a changé le carnet en regardant.
+    @ViewBuilder
+    private var keeping: some View {
+        if let entryId = card.entryId, card.hasTwoVersions, !isShownVersionKept {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(
                     card.prefersTranscript
                         ? ChatCopy.Transcript.keepingRaw
@@ -1458,8 +1465,11 @@ struct ChatTranscriptBubble: View {
                 .font(MemoBookFont.caption)
                 .foregroundStyle(MemoBookColor.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
+
+                BrandButton(ChatCopy.Transcript.keepThisOne, style: .link, size: .small) {
+                    model.keepTranscript(isShowingRawText, forEntry: entryId)
+                }
             }
-            .padding(.top, MemoBookSpacing.xs / 2)
         }
     }
 

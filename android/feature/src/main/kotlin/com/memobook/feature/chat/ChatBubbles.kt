@@ -40,6 +40,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
@@ -99,6 +101,7 @@ import com.memobook.design.BrandMarkDrawing
 import com.memobook.design.BrandScreenLongWait
 import com.memobook.design.BrandText
 import com.memobook.design.BrandSheetHost
+import com.memobook.design.BrandTagPill
 import com.memobook.design.BrandWaveform
 import com.memobook.design.MemoBookColor
 import com.memobook.design.MemoBookFont
@@ -1320,13 +1323,13 @@ data class ChatPortrait(val url: URI?, val initials: String)
 // MARK: - La retranscription
 
 /**
- * La fiche « Retranscription étape N » : ce que MEMO a compris d'un vocal.
+ * La fiche de retranscription : ce que MEMO a compris d'un vocal.
  * Jumeau de `ChatTranscriptBubble`.
  *
  * Elle a la forme d'une **fiche** et non d'une réplique, parce qu'elle n'est
  * pas de la même nature : on la relit, on la corrige, elle finira dans le
- * carnet. D'où l'intitulé, la date, et la note de pied qui dit d'où vient le
- * texte.
+ * carnet. D'où l'en-tête — quand, quelle étape, où (T352) — et la note de pied
+ * qui dit d'où vient le texte.
  */
 @Composable
 fun ChatTranscriptBubble(card: TranscriptCard, isExpanded: Boolean, onToggleExpansion: () -> Unit) {
@@ -1404,38 +1407,41 @@ object ChatTranscriptBubble {
     }
 }
 
+/**
+ * **L'en-tête** (T352) : la date, le numéro de l'étape, le lieu. Le titre vient
+ * ensuite, contre le texte. Jumeau de `heading` — sans la bascule « Mot pour
+ * mot », que cette app n'a pas encore ; « Ré-analyser » est dans l'appui long.
+ *
+ * Ce qu'on ne sait pas ne s'écrit pas (T308), et un en-tête qui ne sait rien
+ * disparaît : pas de calendrier sans date. Une rangée qui passe à la ligne
+ * plutôt que de couper.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TranscriptHeading(card: TranscriptCard) {
+    val dates = card.livedDatesLabel
+    if (dates == null && card.stepNumber == null && card.placeName == null && !card.isValidated) return
     val glyph = scaled(MemoBookSpacing.snug)
-    Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // L'intitulé est **écrit à la main** — Gloria Hallelujah, comme la
-            // maquette, et comme les titres du carnet (T54).
-            Glyph(R.drawable.icon_lucide_sparkles, glyph, MemoBookColor.action)
-            BrandText(card.title, MemoBookFont.handwriting, Modifier.padding(start = MemoBookSpacing.xs), color = MemoBookColor.action)
-            // « Ça me convient » a été dit : une coche discrète, dans le vert
-            // d'action, à la place de rien — la fiche ne change pas de forme
-            // pour le dire. Son écart vit avec elle.
-            AnimatedVisibility(card.isValidated, enter = scaleIn() + fadeIn(), exit = fadeOut()) {
-                Box(Modifier.padding(start = MemoBookSpacing.xs)) { Glyph(R.drawable.icon_lucide_check, glyph, MemoBookColor.action) }
+    FlowRow(
+        Modifier.clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dates != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Glyph(R.drawable.icon_lucide_calendar, glyph, MemoBookColor.ink)
+                BrandText(dates, MemoBookFont.caption)
             }
         }
-        // **La date et le lieu, une fois compris** (T308) — sinon rien. La
-        // ligne portait le jour de l'enregistrement et l'écho du lieu renvoyé
-        // par l'app : un dimanche sur une journée de vendredi, et le nom de la
-        // ville précédente le jour où l'on en change. La ligne disparaît quand
-        // on ne sait rien — le calendrier avec elle, qui n'annoncerait plus
-        // aucune date.
-        val dates = card.livedDatesLabel
-        if (dates != null || card.placeName != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.snug), verticalAlignment = Alignment.CenterVertically) {
-                if (dates != null) {
-                    Glyph(R.drawable.icon_lucide_calendar, glyph, MemoBookColor.ink)
-                    BrandText(dates, MemoBookFont.caption)
-                }
-                card.placeName?.let { BrandText(it, MemoBookFont.caption, color = MemoBookColor.inkMuted, maxLines = 1) }
-            }
+        // La pastille de l'accueil du voyage : le même numéro, le même dessin.
+        card.stepNumber?.let { BrandTagPill("$it", tone = BrandTagPill.Tone.Info) }
+        // « Ça me convient » a été dit : une coche discrète, dans le vert
+        // d'action.
+        AnimatedVisibility(card.isValidated, enter = scaleIn() + fadeIn(), exit = fadeOut()) {
+            Glyph(R.drawable.icon_lucide_check, glyph, MemoBookColor.action)
         }
+        card.placeName?.let { BrandText(it, MemoBookFont.caption, color = MemoBookColor.inkMuted) }
     }
 }
 
