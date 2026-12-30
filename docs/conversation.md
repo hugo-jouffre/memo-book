@@ -410,8 +410,19 @@ d'avoir écouté. Elle passe par trois temps :
 | Temps | Ce qu'on voit | Ce qui se passe derrière |
 |---|---|---|
 | **J'écoute** | La fiche, sans texte, et « J'écoute ton vocal… » | Transcription en cours (5 à 15 s) |
-| **Je rédige** | Le texte brut, en gris, et « Je rédige… » | Rédaction en cours (10 à 40 s). Le voyageur voit qu'il a été entendu |
+| **Je rédige** | Trois points et « Je rédige… », dans une petite bulle (T335) | Première rédaction en cours (10 à 40 s) |
 | **Prête** | Le texte rédigé, noir, avec le pied « Texte proposé par MEMO — tu peux le corriger » | C'est ce qui ira dans le carnet |
+
+**« Je rédige… » ne répète pas ce qu'on vient de dire** (T335, Hugo,
+09/12/2026). La fiche entière se posait avec le brut en gris ; on sait ce qu'on
+a dit. Deux limites, dans `TranscriptCard.isFirstDraft` :
+
+- **la première rédaction seulement.** Une fiche déjà lue qu'on réécrit
+  (« Ré-analyser », une précision, une autre manière de rédiger) garde son
+  texte en gris sous « Je rédige… » : la vider serait une perte ;
+- **deux minutes au plus**, comptées depuis l'arrivée de la fiche. Des
+  rédactions sont déjà restées en plan : passé ce délai, la fiche revient avec
+  le brut.
 
 Si la transcription échoue, la fiche le dit et MEMO propose de réenregistrer ou
 de raconter au clavier. Si la rédaction échoue, la fiche garde le texte brut.

@@ -24,6 +24,10 @@ struct ChatMessageRow: View {
     /// voyage, l'aperçu…) ; la rangée ne fait que transmettre.
     var onCallToAction: (ChatCallToAction) -> Void = { _ in }
 
+    /// La fiche vient de prendre la place de « Je rédige… » (T335) : la bulle
+    /// a grandi d'un coup, le fil doit la suivre.
+    var onDraftEnded: () -> Void = {}
+
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// « Supprimer » a été touché sous une bulle qui attend l'illimité : la
@@ -34,6 +38,21 @@ struct ChatMessageRow: View {
     /// confirmation est ouverte. Une autre que celle du dessus, et qui ne dit
     /// pas la même chose — ici le souvenir quitte aussi le carnet.
     @State private var confirmsDeletion = false
+
+    /// La première rédaction a trop duré : la fiche revient, avec le texte.
+    @State private var isDraftOverdue = false
+
+    /// ``TranscriptCard/isFirstDraft(postedAt:now:)`` : la petite bulle « Je
+    /// rédige… » prend la place de la fiche (T335).
+    ///
+    /// Comptée depuis l'arrivée de la fiche dans le fil, et non `sentAt`, qui
+    /// est la date du souvenir.
+    private var isFirstDraft: Bool {
+        guard !isDraftOverdue, case .transcript(let card) = message.body else { return false }
+        return card.isFirstDraft(postedAt: draftedSince)
+    }
+
+    private var draftedSince: Date { message.postedAt ?? message.sentAt }
 
     var body: some View {
         VStack(alignment: alignment, spacing: MemoBookSpacing.xs / 2) {
@@ -47,6 +66,15 @@ struct ChatMessageRow: View {
         // ✅ ou le déplacement raconté. Sans animation, elle sauterait d'un
         // glyphe à l'autre entre deux sondages.
         .animation(.snappy(duration: 0.2), value: message.reaction)
+        .task(id: isFirstDraft) {
+            guard isFirstDraft else { return }
+            let left = draftedSince.addingTimeInterval(TranscriptCard.firstDraftPatience).timeIntervalSinceNow
+            try? await Task.sleep(for: .seconds(max(0, left)))
+            if !Task.isCancelled { isDraftOverdue = true }
+        }
+        .onChange(of: isFirstDraft) { _, isDrafting in
+            if !isDrafting { onDraftEnded() }
+        }
     }
 
     /// **Un appui simple choisit la bulle** (T286, Hugo — « un clic simple sur
@@ -368,6 +396,9 @@ struct ChatMessageRow: View {
         case .voice(let note):
             ChatVoiceBubble(note: note, author: message.author, portrait: portrait, model: model)
 
+        case .transcript where isFirstDraft:
+            ChatDraftingBubble()
+
         case .transcript(let card):
             ChatTranscriptBubble(
                 card: card,
@@ -402,9 +433,10 @@ struct ChatMessageRow: View {
     /// Ce que chaque auteur permet de faire de son message.
     ///
     /// Rien sous un vocal : il n'y a pas de texte à copier ni à faire lire, et
-    /// son bouton de lecture est déjà dans la bulle.
+    /// son bouton de lecture est déjà dans la bulle. Rien non plus sous « Je
+    /// rédige… », qui ne montre pas le texte qu'on copierait (T335).
     private var actions: [ChatMessageAction] {
-        guard message.spokenText != nil else { return [] }
+        guard message.spokenText != nil, !isFirstDraft else { return [] }
         return isTraveller ? [.edit, .copy] : [.readAloud, .copy]
     }
 
@@ -1463,28 +1495,62 @@ struct ChatTranscriptBubble: View {
 /// animation quand « Réduire les animations » est activé — trois points fixes
 /// disent la même chose.
 struct ChatThinkingBubble: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            BrandChatBubble(author: .memo) { ChatThinkingDots() }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(ChatCopy.Voice.thinking)
+    }
+}
+
+/// **« Je rédige… »**, à la place de la fiche tant que MEMO l'écrit pour la
+/// première fois (T335) — ``TranscriptCard/isFirstDraft(postedAt:now:)``.
+///
+/// Les mêmes trois points que quand il réfléchit : c'est la même attente, qui
+/// continue avec un mot. Si elle dure, elle le dit (T331).
+struct ChatDraftingBubble: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        BrandChatBubble(author: .memo) {
+            VStack(alignment: .leading, spacing: MemoBookSpacing.xs / 2) {
+                HStack(spacing: MemoBookSpacing.xs) {
+                    ChatThinkingDots()
+                    Text(ChatCopy.transcriptWriting)
+                        .font(MemoBookFont.bubble)
+                        .foregroundStyle(MemoBookColor.inkMuted)
+                }
+                BrandLongWait(announces: false)
+            }
+        }
+        // À la largeur de ses mots : une bulle prend sinon toute la place
+        // offerte. Pas en très grand texte, où le mot de l'attente doit
+        // pouvoir passer à la ligne.
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Les trois points eux-mêmes.
+private struct ChatThinkingDots: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase = 0
 
     private static let dotCount = 3
 
     var body: some View {
-        HStack(spacing: 0) {
-            BrandChatBubble(author: .memo) {
-                HStack(spacing: MemoBookSpacing.xs / 2) {
-                    ForEach(0..<Self.dotCount, id: \.self) { index in
-                        Circle()
-                            .fill(MemoBookColor.inkMuted)
-                            .frame(width: 7, height: 7)
-                            .opacity(reduceMotion || phase == index ? 1 : 0.35)
-                    }
-                }
-                .frame(height: MemoBookSpacing.s)
+        HStack(spacing: MemoBookSpacing.xs / 2) {
+            ForEach(0..<Self.dotCount, id: \.self) { index in
+                Circle()
+                    .fill(MemoBookColor.inkMuted)
+                    .frame(width: 7, height: 7)
+                    .opacity(reduceMotion || phase == index ? 1 : 0.35)
             }
-            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(ChatCopy.Voice.thinking)
+        .frame(height: MemoBookSpacing.s)
+        .accessibilityHidden(true)
         .task {
             guard !reduceMotion else { return }
             // Une boucle plutôt qu'un `repeatForever` : elle s'arrête d'elle-même

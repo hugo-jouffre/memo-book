@@ -112,6 +112,7 @@ import com.memobook.design.scaled
 import com.memobook.feature.home.TripCoverPlaceholder
 import kotlinx.coroutines.delay
 import java.net.URI
+import java.time.Instant
 import kotlin.math.max
 
 /**
@@ -212,7 +213,8 @@ private fun BubbleAndActions(
     onCallToAction: (ChatCallToAction) -> Unit,
 ) {
     val isTraveller = message.author.isTraveller
-    val actions = actions(message)
+    val isFirstDraft = isFirstDraft(message)
+    val actions = if (isFirstDraft) emptyList() else actions(message)
     // **L'appui long ouvre les gestes de la bulle** (T270, T321) : la feuille
     // se pose sur la bulle, et non sur la rangée — les deux commandes à côté
     // ont déjà leur geste, et un appui pris par la rangée volerait le leur.
@@ -262,7 +264,7 @@ private fun BubbleAndActions(
                     },
                 ),
         ) {
-            Bubble(message, model, row, isExpanded, onToggleExpansion, onCallToAction)
+            Bubble(message, model, row, isExpanded, isFirstDraft, onToggleExpansion, onCallToAction)
         }
     }
     val buttons: @Composable () -> Unit = {
@@ -361,10 +363,33 @@ private fun perform(
 }
 
 /**
+ * [TranscriptCard.isFirstDraft] : la petite bulle « Je rédige… » prend la place
+ * de la fiche (T335), et la rend d'elle-même si la rédaction dure trop.
+ *
+ * Comptée depuis l'arrivée de la fiche dans le fil, et non `sentAt`, qui est la
+ * date du souvenir.
+ */
+@Composable
+private fun isFirstDraft(message: ChatMessage): Boolean {
+    val card = (message.body as? ChatMessageBody.Transcript)?.card ?: return false
+    val since = message.postedAt ?: message.sentAt
+    var isOverdue by remember(message.id) { mutableStateOf(false) }
+    val isFirst = !isOverdue && card.isFirstDraft(postedAt = since, now = Instant.now())
+    LaunchedEffect(message.id, isFirst) {
+        if (!isFirst) return@LaunchedEffect
+        val end = since.plusMillis(TranscriptCard.firstDraftPatience.inWholeMilliseconds)
+        delay((end.toEpochMilli() - Instant.now().toEpochMilli()).coerceAtLeast(0))
+        isOverdue = true
+    }
+    return isFirst
+}
+
+/**
  * Ce que chaque auteur permet de faire de son message.
  *
  * Rien sous un vocal : il n'y a pas de texte à copier ni à faire lire, et son
- * bouton de lecture est déjà dans la bulle.
+ * bouton de lecture est déjà dans la bulle. Rien non plus sous « Je rédige… »,
+ * qui ne montre pas le texte qu'on copierait (T335).
  */
 private fun actions(message: ChatMessage): List<ChatMessageAction> {
     if (message.spokenText == null) return emptyList()
@@ -392,6 +417,7 @@ private fun Bubble(
     model: ChatModel,
     row: ChatRowState,
     isExpanded: Boolean,
+    isFirstDraft: Boolean,
     onToggleExpansion: () -> Unit,
     onCallToAction: (ChatCallToAction) -> Unit,
 ) {
@@ -410,7 +436,7 @@ private fun Bubble(
             .alpha(opacity)
             .semantics { if (hint != null) stateDescription = hint },
     ) {
-        BubbleBody(message, model, row, isExpanded, onToggleExpansion, onCallToAction)
+        BubbleBody(message, model, row, isExpanded, isFirstDraft, onToggleExpansion, onCallToAction)
     }
 }
 
@@ -420,6 +446,7 @@ private fun BubbleBody(
     model: ChatModel,
     row: ChatRowState,
     isExpanded: Boolean,
+    isFirstDraft: Boolean,
     onToggleExpansion: () -> Unit,
     onCallToAction: (ChatCallToAction) -> Unit,
 ) {
@@ -445,7 +472,8 @@ private fun BubbleBody(
             }
         }
         is ChatMessageBody.Voice -> ChatVoiceBubble(body.note, message.author, row.portrait, model, row.levels)
-        is ChatMessageBody.Transcript -> ChatTranscriptBubble(body.card, isExpanded, onToggleExpansion)
+        is ChatMessageBody.Transcript ->
+            if (isFirstDraft) ChatDraftingBubble() else ChatTranscriptBubble(body.card, isExpanded, onToggleExpansion)
         is ChatMessageBody.Photos -> ChatPhotosBubble(body.attachments, message.author, model, message.id)
     }
 }
@@ -1522,6 +1550,43 @@ private fun Narrative(text: String, tint: Color, isExpanded: Boolean, onToggleEx
  */
 @Composable
 fun ChatThinkingBubble(modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = ChatCopy.Voice.thinking },
+    ) {
+        BrandChatBubble(ChatAuthor.Memo) { ThinkingDots() }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/**
+ * **« Je rédige… »**, à la place de la fiche tant que MEMO l'écrit pour la
+ * première fois (T335) — [TranscriptCard.isFirstDraft]. Jumeau de
+ * `ChatDraftingBubble`.
+ *
+ * Les mêmes trois points que quand il réfléchit : c'est la même attente, qui
+ * continue avec un mot. Si elle dure, elle le dit (T331).
+ */
+@Composable
+fun ChatDraftingBubble() {
+    BrandChatBubble(ChatAuthor.Memo, Modifier.semantics(mergeDescendants = true) {}) {
+        Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ThinkingDots()
+                BrandText(ChatCopy.transcriptWriting, MemoBookFont.bubble, color = MemoBookColor.inkMuted)
+            }
+            BrandLongWait(announces = false)
+        }
+    }
+}
+
+/** Les trois points eux-mêmes. */
+@Composable
+private fun ThinkingDots() {
     val reduceMotion = isReduceMotionEnabled()
     var phase by remember { mutableIntStateOf(0) }
 
@@ -1536,32 +1601,23 @@ fun ChatThinkingBubble(modifier: Modifier = Modifier) {
     }
 
     Row(
-        modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = ChatCopy.Voice.thinking },
+        Modifier.height(MemoBookSpacing.s),
+        horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        BrandChatBubble(ChatAuthor.Memo) {
-            Row(
-                Modifier.height(MemoBookSpacing.s),
-                horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(THINKING_DOT_COUNT) { index ->
-                    val opacity by animateFloatAsState(
-                        if (reduceMotion || phase == index) 1f else 0.35f,
-                        tween(250, easing = SwiftMotion.easeInOut),
-                        label = "dot",
-                    )
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .alpha(opacity)
-                            .background(MemoBookColor.inkMuted, CircleShape),
-                    )
-                }
-            }
+        repeat(THINKING_DOT_COUNT) { index ->
+            val opacity by animateFloatAsState(
+                if (reduceMotion || phase == index) 1f else 0.35f,
+                tween(250, easing = SwiftMotion.easeInOut),
+                label = "dot",
+            )
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .alpha(opacity)
+                    .background(MemoBookColor.inkMuted, CircleShape),
+            )
         }
-        Spacer(Modifier.weight(1f))
     }
 }
 

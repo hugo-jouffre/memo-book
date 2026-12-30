@@ -335,6 +335,28 @@ class ChatThreadDecodingTest {
         assertNull(note.localUrl, "Un chemin d'appareil ne vient jamais du serveur.")
     }
 
+    /** T335 : « Je rédige… » seul, la première fois et pas indéfiniment. */
+    @Test
+    fun aFirstDraftHidesItsTextOnlyForAWhile() {
+        val posted = java.time.Instant.ofEpochSecond(1_800_000_000)
+        val card = TranscriptCard(
+            title = "Retranscription",
+            capturedAt = posted,
+            text = "brut",
+            entryId = "e1",
+            phase = TranscriptCard.Phase.Writing,
+        )
+        val soon = posted.plusSeconds(20)
+
+        assertTrue(card.isFirstDraft(posted, soon))
+        assertFalse(card.copy(phase = TranscriptCard.Phase.Ready).isFirstDraft(posted, soon))
+        // Une fiche qu'on réécrit garde ce qu'elle montrait.
+        assertFalse(card.copy(isValidated = true).isFirstDraft(posted, soon))
+        // Une rédaction restée en plan rend le texte.
+        assertTrue(card.isFirstDraft(posted, posted.plusSeconds(119)))
+        assertFalse(card.isFirstDraft(posted, posted.plusSeconds(120)))
+    }
+
     /**
      * Le jeu d'essai des aperçus ne porte aucun des champs ajoutés : il décode
      * encore, avec les valeurs qui ne changent rien.

@@ -178,8 +178,9 @@ public enum ChatCopy {
     /// récit : on ne cache pas une fiche réelle derrière une attente.
     public static let transcriptPending = "J’écoute ton vocal…"
 
-    /// Le brut est arrivé, la rédaction écrit — la fiche montre la transcription
-    /// en gris pendant ce temps (`docs/conversation.md` § 5).
+    /// Le brut est arrivé, la rédaction écrit : seul dans sa petite bulle la
+    /// première fois (T335), au-dessus du texte en gris quand on réécrit une
+    /// fiche déjà lue (`docs/conversation.md` § 5).
     public static let transcriptWriting = "Je rédige…"
 
     /// **La transcription a échoué** : il n'y a rien à lire. C'est la seule

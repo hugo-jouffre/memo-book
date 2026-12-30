@@ -391,7 +391,8 @@ public struct ChatView: View {
                             isExpanded: expanded.contains(message.id),
                             onToggleExpansion: { toggleExpansion(of: message.id) },
                             isSelected: model.selectedMessageId == message.id,
-                            onCallToAction: perform
+                            onCallToAction: perform,
+                            onDraftEnded: { followGrowth(proxy) }
                         )
                         .id(message.id)
                         .transition(rowTransition(for: message))
@@ -921,6 +922,16 @@ public struct ChatView: View {
         let weJustSpoke = model.visibleMessages.last?.author.isTraveller == true
         guard isAtBottom || weJustSpoke else { return }
         scrollToBottom(proxy)
+    }
+
+    /// Une bulle **déjà là** vient de grandir (T335) : le nombre de messages n'a
+    /// pas bougé, et la fiche s'ouvrait derrière le pied. Une image plus tard,
+    /// pour viser le bas d'après — comme ``keepPinned(_:footerHeight:)``.
+    private func followGrowth(_ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(40))
+            follow(proxy)
+        }
     }
 
     /// Se pose sur **le récit** de l'étape qu'on est venu voir : la bulle qui

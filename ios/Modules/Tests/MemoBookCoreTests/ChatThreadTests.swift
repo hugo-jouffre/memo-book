@@ -285,6 +285,27 @@ final class ChatThreadDecodingTests: XCTestCase {
         XCTAssertNil(note.localUrl, "Un chemin d'appareil ne vient jamais du serveur.")
     }
 
+    /// T335 : « Je rédige… » seul, la première fois et pas indéfiniment.
+    func testAFirstDraftHidesItsTextOnlyForAWhile() {
+        let posted = Date(timeIntervalSince1970: 1_800_000_000)
+        func card(_ phase: TranscriptCard.Phase, validated: Bool = false, written: String? = nil) -> TranscriptCard {
+            TranscriptCard(
+                title: "Retranscription", capturedAt: posted, text: "brut", entryId: "e1", phase: phase,
+                isValidated: validated, rawText: written == nil ? nil : "brut", writtenText: written
+            )
+        }
+        let soon = posted.addingTimeInterval(20)
+
+        XCTAssertTrue(card(.writing).isFirstDraft(postedAt: posted, now: soon))
+        XCTAssertFalse(card(.ready).isFirstDraft(postedAt: posted, now: soon))
+        // Une fiche qu'on réécrit garde ce qu'elle montrait.
+        XCTAssertFalse(card(.writing, validated: true).isFirstDraft(postedAt: posted, now: soon))
+        XCTAssertFalse(card(.writing, written: "rédigé").isFirstDraft(postedAt: posted, now: soon))
+        // Une rédaction restée en plan rend le texte.
+        XCTAssertTrue(card(.writing).isFirstDraft(postedAt: posted, now: posted.addingTimeInterval(119)))
+        XCTAssertFalse(card(.writing).isFirstDraft(postedAt: posted, now: posted.addingTimeInterval(120)))
+    }
+
     /// Le jeu d'essai des aperçus ne porte aucun des champs ajoutés : il décode
     /// encore, avec les valeurs qui ne changent rien.
     func testDecodesAThreadWithoutTheServerFields() throws {
