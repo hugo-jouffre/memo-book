@@ -582,6 +582,26 @@ inventé dans le corpus des neuf — il perdrait sa valeur de ligne de base de
 non-régression. Avec ce jeu, la règle se mesure là où elle agit, et les neuf
 continuent de dire ce qu'elle casse ailleurs.
 
+### 30/12/2026 — Un jour déjà connu ne se perd plus (T337-A)
+
+Deux chemins savent de quel jour un récit parle sans rien déduire : la **journée
+manquante** que le voyageur accepte de raconter, et la **part d'un vocal découpé**
+qui disait son jour. Ils y rangeaient le souvenir (`capturedAt`) sans écrire
+qu'il la **racontait** (`livedFromDay`) : la fiche restait sans date.
+
+- Les deux écrivent maintenant `livedFromDay`. Une part qui ne dit que « le
+  soir » suit le jour de la précédente ; une part qui ne dit rien n'en reçoit
+  aucun (`momentDays`).
+- La rédaction peut **corriger** ce jour, plus l'**effacer** faute de l'avoir
+  retrouvé dans le texte. Un jour qu'elle avait elle-même déduit reste
+  effaçable : « Ré-analyser » doit pouvoir s'en défaire (`knownDayOf`).
+- **« Hier » se comptait depuis le mauvais jour** : le prompt donnait pour date
+  d'envoi celle où le souvenir venait d'être rangé. Il reçoit la vraie, et le
+  jour connu en toutes lettres. Le prompt d'un vocal ordinaire ne change pas.
+
+Aucune migration, et rien n'est repris dans les carnets existants. Pas mesuré au
+banc : ses vocaux ne passent par aucun de ces deux chemins.
+
 ### 26/11/2026 (nuit) — Le jour que le récit raconte (T308)
 
 Le carnet datait une étape du moment où on en avait **parlé**. Un vocal du

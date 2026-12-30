@@ -20,6 +20,7 @@ import {
   firstNameOf,
   typedTextsOf,
 } from "../services/conversationThread.js";
+import { knownDayOf } from "../services/livedDays.js";
 import { calendarColumn } from "../services/localCalendar.js";
 import { refreshTripFactsQuietly } from "../services/tripFacts.js";
 import { fillMissingStepTemperaturesQuietly } from "../services/weatherLookup.js";
@@ -174,12 +175,16 @@ export async function redactEntry(
     data: { redactionStatus: "processing", redactionError: null },
   });
 
+  // **Le jour qu'on savait déjà** (T337-A) : la rédaction peut le corriger,
+  // jamais l'effacer faute de l'avoir retrouvé dans le récit.
+  const knownDay = knownDayOf(entry);
+
   const started = Date.now();
   try {
     // Trois lectures indépendantes, lancées ensemble : elles précédaient
     // l'appel au modèle l'une après l'autre (Hugo, 18/10/2026 — « la
     // retranscription des étapes est un peu trop longue »).
-    const [earlier, precisionRows, narrator, typed] = await Promise.all([
+    const [earlier, precisionRows, narrator, typed, spokenAt] = await Promise.all([
       // Les voisines : uniquement celles qui ont un texte abouti. Une étape en
       // cours de transcription n'apprend rien sur la voix du voyageur.
       prisma.entry.findMany({
@@ -201,6 +206,7 @@ export async function redactEntry(
       }),
       narratorOf(context, entry),
       wasTyped(context, entry),
+      spokenAtOf(context, entry, knownDay !== null),
     ]);
 
     const previous: RedactedNeighbour[] = earlier.flatMap((neighbour) => {
@@ -255,6 +261,8 @@ export async function redactEntry(
         transcript: entry.transcript,
         typed,
         capturedAt: entry.capturedAt,
+        spokenAt,
+        knownDay,
         placeLabel: entry.placeLabel,
         precisions,
         step: entry.step
@@ -280,6 +288,8 @@ export async function redactEntry(
     });
     // Un seul quiz par étape : la règle ne dépend pas de l'écrivain.
     const quiz = quizzes.thisStepHasOne ? null : result.quiz;
+
+    const livedFrom = result.livedFrom ?? knownDay;
 
     // La fiche et le texte sont écrits ensemble : une fiche mise à jour pour
     // un texte qui n'a pas été enregistré ferait dériver toutes les étapes
@@ -311,8 +321,14 @@ export async function redactEntry(
           // dernier d'une période. Nuls le plus souvent : l'étape n'affiche
           // alors aucune date, au lieu du jour de l'enregistrement.
           // `refreshTripFacts` les remonte ensuite sur l'étape.
-          livedFromDay: result.livedFrom ? calendarColumn(result.livedFrom) : null,
-          livedToDay: result.livedTo ? calendarColumn(result.livedTo) : null,
+          //
+          // Rien à écrire ne veut pas dire effacer ici : voir juste après.
+          ...(livedFrom
+            ? {
+                livedFromDay: calendarColumn(livedFrom),
+                livedToDay: result.livedTo ? calendarColumn(result.livedTo) : null,
+              }
+            : {}),
           funFact: result.funFact,
           funFactTitle: result.funFactTitle,
           // Écrit même quand le réglage Quiz est coupé, comme le fun fact :
@@ -329,6 +345,18 @@ export async function redactEntry(
           redactionError: null,
         },
       }),
+      // Le récit ne dit plus de jour : on oublie celui d'une lecture passée.
+      // ⚠️ **Seulement si le souvenir n'a pas été redaté entre-temps** : pour
+      // un vocal, `converse` tourne à côté et peut venir d'y poser la journée
+      // que le voyageur a accepté de raconter.
+      ...(livedFrom
+        ? []
+        : [
+            prisma.entry.updateMany({
+              where: { id: entryId, capturedAt: entry.capturedAt },
+              data: { livedFromDay: null, livedToDay: null },
+            }),
+          ]),
       prisma.memo.update({
         where: { id: entry.memoId },
         data: { coherenceSheet: result.coherenceSheet as unknown as Prisma.InputJsonObject },
@@ -440,6 +468,28 @@ async function wasTyped(context: AppContext, entry: EntryForRedaction): Promise<
   if (entry.kind !== "text" || !entry.transcript) return false;
   if (!entry.separatedByTraveller) return true;
   return firstUnwrittenName([entry.transcript], await typedTextsOf(context.prisma, entry.memoId)) === null;
+}
+
+/**
+ * **Quand le voyageur a parlé**, si `capturedAt` ne le dit plus (T337-A).
+ *
+ * Un souvenir posé sur la journée qu'il raconte a perdu sa date d'envoi, et
+ * l'écrivain compte « hier » depuis elle. On la reprend sur la bulle du
+ * voyageur ; une part découpée n'en a pas, et sa création — l'instant où l'on
+ * a dit oui au découpage — en est la plus proche.
+ */
+async function spokenAtOf(
+  context: AppContext,
+  entry: EntryForRedaction,
+  isPlaced: boolean,
+): Promise<Date> {
+  if (!isPlaced && !entry.separatedByTraveller) return entry.capturedAt;
+  const message = await context.prisma.chatMessage.findFirst({
+    where: { entryId: entry.id, author: "traveller" },
+    orderBy: { seq: "asc" },
+    select: { postedAt: true },
+  });
+  return message?.postedAt ?? entry.createdAt;
 }
 
 /**

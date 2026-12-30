@@ -227,6 +227,14 @@ export interface RedactionInput {
      * on raconte le soir, le lendemain, ou de retour chez soi.
      */
     capturedAt: Date;
+    /**
+     * Le vrai jour où le voyageur a parlé, quand `capturedAt` a été déplacé
+     * sur la journée racontée (T337-A). Sans lui, « hier » se comptait depuis
+     * le jour raconté, et la date reculait d'un jour. Absent : `capturedAt`.
+     */
+    spokenAt?: Date;
+    /** Le jour que ce récit raconte, quand on le sait déjà (`knownDayOf`). */
+    knownDay?: LocalDate | null;
     placeLabel: string | null;
     /** Dans l'ordre où elles ont été dites. Vide pour un souvenir raconté hors du chat. */
     precisions?: RedactionPrecision[];
@@ -1551,8 +1559,14 @@ export function buildRedactionPrompt(input: RedactionInput): string {
   }
   lines.push(
     entry.placeLabel ? `Lieu : ${entry.placeLabel}` : "Lieu : non précisé par le voyageur",
-    `${entry.typed ? "Texte" : "Vocal"} envoyé le ${longDate(entry.capturedAt)}. Le jour raconté est celui que dit le voyageur : ` +
+    `${entry.typed ? "Texte" : "Vocal"} envoyé le ${longDate(entry.spokenAt ?? entry.capturedAt)}. Le jour raconté est celui que dit le voyageur : ` +
       "souvent le jour même ou la veille, parfois bien avant — on raconte aussi après coup.",
+    ...(entry.knownDay
+      ? [
+          `Jour raconté, déjà connu : ${longDate(new Date(`${entry.knownDay}T00:00:00Z`))} (${entry.knownDay}). ` +
+            "Garde-le, sauf si le récit ou une précision donne une autre date en toutes lettres.",
+        ]
+      : []),
     "",
     entry.typed
       ? "Texte tapé par le voyageur lui-même : ses noms propres font foi, tels qu'il les a écrits (§ 1.2) :"

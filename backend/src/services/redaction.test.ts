@@ -395,6 +395,22 @@ describe("buildRedactionPrompt", () => {
     expect(typed).not.toContain("une machine qui entend mal");
     expect(buildRedactionPrompt(input)).toContain("une machine qui entend mal");
   });
+
+  it("compte « hier » depuis le jour où l'on a parlé, et dit le jour déjà connu (T337-A)", () => {
+    const place = buildRedactionPrompt({
+      ...input,
+      entry: {
+        ...input.entry,
+        capturedAt: new Date("2026-04-08T10:00:00Z"),
+        spokenAt: new Date("2026-04-12T12:30:00Z"),
+        knownDay: "2026-04-08",
+      },
+    });
+    expect(place).toContain("envoyé le dimanche 12 avril 2026");
+    expect(place).toContain("Jour raconté, déjà connu : mercredi 8 avril 2026 (2026-04-08)");
+    // Et rien de plus pour un vocal ordinaire.
+    expect(buildRedactionPrompt(input)).not.toContain("déjà connu");
+  });
 });
 
 describe("withinFunFactLimit", () => {

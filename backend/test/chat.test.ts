@@ -1183,6 +1183,12 @@ describe("découper un récit en plusieurs étapes (Hugo, 28/10/2026)", () => {
       "2026-04-08",
       "2026-04-09",
     ]);
+    // Et chacune **raconte** ce jour-là (T337-A) : la rédaction est repassée
+    // sur les deux sans trouver de date, elle ne les a pas effacées.
+    expect(parJour.map((row) => row.livedFromDay?.toISOString().slice(0, 10))).toEqual([
+      "2026-04-08",
+      "2026-04-09",
+    ]);
   });
 
   it("ne découpe rien tant qu'on n'a pas répondu", async () => {
@@ -1957,6 +1963,13 @@ describe("l'étape manquante", () => {
     });
     expect(localDate(entry.capturedAt, "Europe/Paris")).toBe(missing);
     expect((await stateOf(memo.id)).tellingDay).toBeNull();
+
+    // Le jour est **connu** (T337-A) : le souvenir le raconte, son étape le
+    // montre, et une rédaction qui n'y lit aucune date ne l'efface pas.
+    expect(entry.redactedText).toBeTruthy();
+    expect(entry.livedFromDay?.toISOString().slice(0, 10)).toBe(missing);
+    const step = await harness.prisma.memoStep.findUniqueOrThrow({ where: { id: entry.stepId! } });
+    expect(step.livedFromDay?.toISOString().slice(0, 10)).toBe(missing);
   });
 
   it("compte un refus quand la proposition reste sans suite, et se tait au deuxième", async () => {
