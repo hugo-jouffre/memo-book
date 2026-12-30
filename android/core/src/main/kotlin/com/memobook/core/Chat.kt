@@ -26,6 +26,7 @@ import java.net.URI
 import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 // La conversation avec MEMO : ce que le voyageur raconte, et ce que l'assistant
 // en fait. Le jumeau de `MemoBookCore/Chat.swift`. Modélisé comme le back-end le
@@ -304,6 +305,29 @@ data class TranscriptCard(
             Phase.Listening, Phase.Writing -> true
             Phase.Ready, Phase.Unwritten, Phase.Failed, is Phase.Unknown -> false
         }
+
+    companion object {
+        /** Au-delà, une première rédaction ne cache plus le texte (T335). */
+        val firstDraftPatience: Duration = 120.seconds
+    }
+
+    /**
+     * **MEMO écrit ce souvenir pour la première fois** (T335, Hugo,
+     * 09/12/2026) : l'écran montre une petite bulle « Je rédige… » au lieu de
+     * la fiche, qui répétait en gris ce qu'on venait de dire. Jumeau de
+     * `isFirstDraft(postedAt:now:)`.
+     *
+     * Seulement la **première** fois : une fiche déjà validée garde ce qu'elle
+     * montre pendant qu'on la réécrit — iOS regarde aussi `writtenText`, que
+     * cette app ne lit pas encore. Et
+     * pas plus de [firstDraftPatience] : ce qu'on a raconté ne disparaît pas
+     * derrière une rédaction restée en plan.
+     *
+     * @param postedAt quand la fiche est arrivée dans le fil.
+     */
+    fun isFirstDraft(postedAt: Instant, now: Instant): Boolean =
+        phase == Phase.Writing && !isValidated &&
+            java.time.Duration.between(postedAt, now).toMillis() < firstDraftPatience.inWholeMilliseconds
 
     /**
      * Le décodage d'iOS : `isSimulated`, `phase` et `isValidated` absents (ou

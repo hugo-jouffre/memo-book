@@ -326,6 +326,27 @@ public struct TranscriptCard: Sendable, Hashable {
         case .ready, .unwritten, .failed, .unknown: false
         }
     }
+
+    /// Au-delà, une première rédaction ne cache plus le texte.
+    public static let firstDraftPatience: TimeInterval = 120
+
+    /// **MEMO écrit ce souvenir pour la première fois** (T335, Hugo,
+    /// 09/12/2026) : l'écran montre une petite bulle « Je rédige… » au lieu
+    /// de la fiche, qui répétait en gris ce qu'on venait de dire.
+    ///
+    /// Seulement la **première** fois. Une fiche déjà validée, ou qui a déjà
+    /// un texte rédigé, garde ce qu'elle montre pendant qu'on la réécrit : la
+    /// vider sous les yeux de qui la relit serait une perte.
+    ///
+    /// Et pas plus de ``firstDraftPatience`` : des rédactions sont déjà
+    /// restées en plan, et ce qu'on a raconté ne disparaît pas derrière une
+    /// attente qui ne finit pas.
+    ///
+    /// - Parameter postedAt: quand la fiche est arrivée dans le fil.
+    public func isFirstDraft(postedAt: Date, now: Date = .now) -> Bool {
+        phase == .writing && !isValidated && writtenText == nil
+            && now.timeIntervalSince(postedAt) < Self.firstDraftPatience
+    }
 }
 
 extension TranscriptCard: Codable {
