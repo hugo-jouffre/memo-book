@@ -98,12 +98,20 @@ export function lookupPlaceOf(step: {
 }
 
 /**
- * Le jour qu'on interroge : le début de l'étape, sinon sa fin.
+ * Le jour qu'on interroge : le premier que l'étape **raconte** (T337-B), sinon
+ * le début de ses enregistrements, sinon leur fin.
+ *
+ * Une étape du 12 novembre envoyée le 4 décembre recevait le temps du 4
+ * décembre. Une température déjà relevée ne se redemande pas.
  *
  * Une étape qui dure n'a qu'une température affichée, et c'est celle du jour
  * où elle commence — la moyenne de la semaine ne serait la température
  * d'aucun jour vécu.
  */
-export function lookupDayOf(step: { startDate?: Date | null; endDate?: Date | null }): Date | null {
-  return step.startDate ?? step.endDate ?? null;
+export function lookupDayOf(step: {
+  livedFromDay?: Date | null;
+  startDate?: Date | null;
+  endDate?: Date | null;
+}): Date | null {
+  return step.livedFromDay ?? step.startDate ?? step.endDate ?? null;
 }

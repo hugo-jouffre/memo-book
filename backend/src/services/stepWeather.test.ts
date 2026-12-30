@@ -80,4 +80,9 @@ describe("ce qu'on donne au service météo", () => {
     expect(lookupDayOf({ startDate: null, endDate: fin })).toBe(fin);
     expect(lookupDayOf({})).toBeNull();
   });
+
+  it("interroge le jour vécu, pas celui de l'envoi (T337-B)", () => {
+    const vecu = new Date("2026-11-12T00:00:00Z");
+    expect(lookupDayOf({ livedFromDay: vecu, startDate: new Date("2026-12-04T18:00:00Z") })).toBe(vecu);
+  });
 });

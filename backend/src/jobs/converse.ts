@@ -61,7 +61,8 @@ import {
   type Gap,
 } from "../services/conversationGaps.js";
 import { platformOfPayload, platformPayload } from "../services/appPlatform.js";
-import { calendarColumn, localDate } from "../services/localCalendar.js";
+import { livedDaysOf, toldDaysOf } from "../services/livedDays.js";
+import { calendarColumn } from "../services/localCalendar.js";
 import { refreshTripFactsQuietly } from "../services/tripFacts.js";
 import { CALLS_TO_ACTION, KEPT_TEXT_CALL_TO_ACTION } from "../services/callsToAction.js";
 import { forTargetOf, photoRequestFor, type PhotoRequest } from "../services/photoRequest.js";
@@ -1100,9 +1101,27 @@ async function gapToOffer(
     // `text` sert la question de MEMO (21/10/2026) : savoir ce qui a été
     // raconté de part et d'autre, c'est la différence entre « il te manque le
     // 26 » et une question qui tombe juste.
-    select: { capturedAt: true, editedText: true, redactedText: true, transcript: true },
+    select: {
+      capturedAt: true,
+      livedFromDay: true,
+      livedToDay: true,
+      pinnedLivedFromDay: true,
+      pinnedLivedToDay: true,
+      editedText: true,
+      redactedText: true,
+      transcript: true,
+    },
   });
-  const told = entries.map((entry) => entry.capturedAt);
+  // **Les journées racontées**, et non celles des envois (T337-B) : un vocal du
+  // soir qui rattrape la veille laissait la veille « manquante ».
+  const stories = entries.map((entry) => {
+    const lived = livedDaysOf(entry);
+    return {
+      entry,
+      days: toldDaysOf({ capturedAt: entry.capturedAt, livedFromDay: lived.from, livedToDay: lived.to }, timeZone),
+    };
+  });
+  const told = stories.flatMap(({ days }) => days.map((day) => capturedAtFor(day, timeZone)));
 
   const gap = shouldOfferGap(memo, state, told, now, timeZone);
   if (!gap) return null;
@@ -1113,11 +1132,11 @@ async function gapToOffer(
   // Le dernier récit de la journée, quand elle en porte plusieurs : c'est lui
   // qui touche le trou.
   const textOn = (day: string): string | null => {
-    const ofDay = entries
-      .filter((entry) => localDate(entry.capturedAt, timeZone) === day)
+    const ofDay = stories
+      .filter(({ days }) => days.includes(day))
       // Le corrigé au clavier, sinon le rédigé, sinon le brut — l'ordre du reste
       // du serveur (`routes/serializers.ts`).
-      .map((entry) => (entry.editedText ?? entry.redactedText ?? entry.transcript ?? "").trim())
+      .map(({ entry }) => (entry.editedText ?? entry.redactedText ?? entry.transcript ?? "").trim())
       .filter((text) => text !== "");
     return ofDay.length > 0 ? ofDay[ofDay.length - 1]! : null;
   };

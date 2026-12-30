@@ -77,7 +77,8 @@ const GRACE_DAYS_AFTER_TRIP = 7;
 /**
  * Les trous d'un voyage, du plus ancien au plus récent.
  *
- * `told` porte les `capturedAt` des souvenirs **racontés** — ni les photos, ni
+ * `told` porte un instant par journée **racontée** — le jour vécu quand le
+ * récit le dit, son envoi sinon (`toldDaysOf`, T337-B). Ni les photos, ni
  * rien d'autre : une photo du 26 illustre le plus souvent l'étape du 25, elle
  * ne dit pas que le 26 a été raconté.
  *
