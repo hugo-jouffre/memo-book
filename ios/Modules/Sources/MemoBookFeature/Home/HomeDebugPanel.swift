@@ -57,10 +57,8 @@
 
                     // Le hors-ligne coupe **vraiment** le réseau de l'app, et le
                     // vocal mis en file part **vraiment** sur le disque : c'est
-                    // le seul moyen de vérifier que la promesse écrite dans la
-                    // boîte est tenue. Les deux derniers, eux, ne font que poser
-                    // un état passager qu'on n'aurait sinon le temps de voir
-                    // qu'avec un très mauvais réseau.
+                    // le seul moyen de vérifier que la promesse de l'icône de
+                    // connexion est tenue (T329).
                     action(model.isOffline ? "Repasser en ligne" : "Passer hors ligne", model.debugToggleOffline)
                     // Et le cas voisin, qu'on confondait avec lui (T318) : le
                     // réseau va bien, c'est le serveur qui met du temps. Les
@@ -71,8 +69,6 @@
                         model.debugToggleSlowServer
                     )
                     action("+ vocal en attente") { Task { await model.debugQueueRecording() } }
-                    action("Envoi en cours", model.debugShowSending)
-                    action("Vocal envoyé", model.debugShowDelivered)
 
                     action("Jeu d’essai") {
                         session?.play(isUnlimited: nil)

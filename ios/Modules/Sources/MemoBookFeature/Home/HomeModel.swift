@@ -121,23 +121,10 @@ public final class HomeModel {
     /// contenu reçu et le micro reste ouvert —, il le dit simplement.
     public var isOffline: Bool { !outbox.isOnline }
 
-    /// Ce que la boîte d'information annonce, ou `nil` quand il n'y a rien à
-    /// dire. **Un seul message à la fois**, dans cet ordre :
-    ///
-    /// 1. ce qui part **maintenant** — c'est ce qui va changer l'écran ;
-    /// 2. ce qui **attend** le réseau — la promesse qu'il faut tenir ;
-    /// 3. ce qui vient d'**arriver** — le temps de le lire ;
-    /// 4. l'absence de réseau, quand il n'y a rien d'autre à raconter.
-    ///
-    /// L'ordre n'est pas une hiérarchie de gravité : c'est celui de l'utilité.
-    /// Quelqu'un qui a trois vocaux en attente sait déjà qu'il est hors ligne —
-    /// ce qu'il veut savoir, c'est qu'ils ne sont pas perdus.
-    public var notice: HomeNotice? {
-        if outbox.sending > 0 { return .sending(count: outbox.sending) }
-        if outbox.pending > 0 { return .waitingForConnection(count: outbox.pending) }
-        if let count = outbox.justDelivered { return .delivered(count: count) }
-        if isOffline { return .offline }
-        return nil
+    /// Ce que l'icône de connexion montre, ou `nil` quand tout va bien (T329).
+    /// La règle est dans ``HomeConnection`` ; la file dit le reste.
+    public var connection: HomeConnection? {
+        HomeConnection(isOnline: outbox.isOnline, waiting: outbox.pending, isRestored: outbox.isBackOnTrack)
     }
 
     /// Le carnet que la feuille « Nouveau carnet » propose de retrouver plutôt
@@ -613,7 +600,7 @@ public enum HomeIntent: Sendable, Hashable {
         // coupe vraiment le réseau pour l'app, et tout ce qui suit — le vocal
         // qui part sur le disque, la file qui se vide au retour — emprunte le
         // même chemin que sous un tunnel. C'est la seule façon de vérifier que
-        // la promesse écrite dans la boîte est tenue.
+        // la promesse de l'icône est tenue.
 
         /// Coupe le réseau, ou le rétablit. Le rétablissement déclenche
         /// l'envoi de ce qui attendait, exactement comme une vraie reconnexion.
@@ -630,8 +617,8 @@ public enum HomeIntent: Sendable, Hashable {
             outbox.debugSetServerSlow(!outbox.isServerSlow)
         }
 
-        /// Met un vocal en file sans passer par le micro : de quoi voir la
-        /// boîte « tes vocaux sont conservés » sans avoir à parler.
+        /// Met un vocal en file sans passer par le micro : de quoi voir le
+        /// petit chiffre de l'icône sans avoir à parler.
         ///
         /// Il vise **le carnet en cours**, comme un vrai. Sur un voyage du
         /// jeu d'essai, le serveur le refusera à la reconnexion et la file le
@@ -643,16 +630,6 @@ public enum HomeIntent: Sendable, Hashable {
             }
 
             await outbox.debugQueue(.debugSilence, for: tripId)
-        }
-
-        /// Montre l'envoi en cours, quelques secondes.
-        public func debugShowSending() {
-            outbox.debugShowSending(1)
-        }
-
-        /// Montre la confirmation d'arrivée.
-        public func debugShowDelivered() {
-            outbox.debugShowDelivered(1)
         }
 
         private var debugTraveller: Traveller {

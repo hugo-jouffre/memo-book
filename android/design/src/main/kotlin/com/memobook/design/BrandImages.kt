@@ -157,6 +157,8 @@ object BrandImages {
         "IconUserDuo" to R.drawable.icon_user_duo,
         "IconView" to R.drawable.icon_view,
         "IconViewDuo" to R.drawable.icon_view_duo,
+        "IconWifi" to R.drawable.icon_wifi,
+        "IconWifiOff" to R.drawable.icon_wifi_off,
         "IllustrationAppareilPhoto" to R.drawable.illustration_appareil_photo,
         "IllustrationCalendrier" to R.drawable.illustration_calendrier,
         "IllustrationCarnet" to R.drawable.illustration_carnet,

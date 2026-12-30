@@ -77,10 +77,10 @@ public final class RecordingOutbox {
 
     /// Le réseau est disponible. Il part de `true` : tant que le moniteur n'a
     /// pas parlé, on n'affiche pas « hors ligne » à quelqu'un qui ne l'est pas.
-    public private(set) var isOnline = true
+    public private(set) var isOnline = true { didSet { followConnection() } }
 
     /// Combien de tours attendent **le réseau** sur le disque.
-    public private(set) var pending = 0
+    public private(set) var pending = 0 { didSet { followConnection() } }
 
     /// Combien de tours attendent **le crédit de demain** sur le disque — voir
     /// ``PendingTurn/waitingForCreditUntil``. Comptés à part de ``pending`` :
@@ -96,9 +96,14 @@ public final class RecordingOutbox {
     /// Combien de tours sont en train de partir. Zéro quand rien n'est en vol.
     public private(set) var sending = 0
 
-    /// Ce que le dernier envoi a fait arriver, le temps de le dire — voir
-    /// ``confirmationDelay``. `nil` le reste du temps.
-    public private(set) var justDelivered: Int?
+    /// **Tout vient de rentrer dans l'ordre** : le réseau est revenu et plus
+    /// rien n'attend. L'icône de l'accueil passe au vert, deux secondes (T329).
+    /// Jamais après un envoi ordinaire : il faut avoir été en retard.
+    public private(set) var isBackOnTrack = false
+
+    /// Le réseau a manqué, ou quelque chose a attendu, depuis la dernière fois
+    /// que tout allait bien.
+    private var wasBehind = false
 
     /// Compteur monotone des tours arrivés. Il ne sert qu'à une chose : que
     /// l'accueil sache qu'il doit se recharger, parce que ses compteurs et sa
@@ -206,10 +211,6 @@ public final class RecordingOutbox {
         /// livrée.
         public private(set) var isServerSlow = false
     #endif
-
-    /// Combien de temps la confirmation d'arrivée reste à l'écran. Assez pour
-    /// être lue, assez peu pour ne pas devenir un meuble.
-    private static let confirmationDelay = Duration.seconds(4)
 
     public init(
         store: PendingRecordingStore = .temporary(),
@@ -845,13 +846,23 @@ public final class RecordingOutbox {
 
     private func noteDelivery(of count: Int) {
         deliveries += count
-        justDelivered = count
+    }
 
-        confirmation?.cancel()
-        confirmation = Task {
-            try? await Task.sleep(for: Self.confirmationDelay)
-            guard !Task.isCancelled else { return }
-            justDelivered = nil
+    /// Suit le réseau et la file, pour savoir quand on a fini de rattraper.
+    private func followConnection() {
+        if !isOnline || pending > 0 {
+            wasBehind = true
+            confirmation?.cancel()
+            isBackOnTrack = false
+        } else if wasBehind {
+            wasBehind = false
+            isBackOnTrack = true
+            confirmation?.cancel()
+            confirmation = Task {
+                try? await Task.sleep(for: .seconds(HomeConnection.restoredSeconds))
+                guard !Task.isCancelled else { return }
+                isBackOnTrack = false
+            }
         }
     }
 
@@ -1416,20 +1427,6 @@ struct TripSyncEvent: Sendable {
             _ = await queue(OutgoingTurn.voice(audio, levels: []), for: tripId)
         }
 
-        /// Montre l'envoi en cours, sans rien envoyer.
-        public func debugShowSending(_ count: Int) {
-            sending += count
-            Task {
-                try? await Task.sleep(for: .seconds(3))
-                sending = max(0, sending - count)
-            }
-        }
-
-        /// Montre la confirmation d'arrivée, sans rien avoir livré.
-        public func debugShowDelivered(_ count: Int) {
-            noteDelivery(of: count)
-        }
-
         /// Repart d'une file vide, en ligne, sans message.
         public func debugReset() async {
             forcedOffline = false
@@ -1437,8 +1434,6 @@ struct TripSyncEvent: Sendable {
             SandboxNetwork.isOffline.withLock { $0 = false }
             SandboxNetwork.isSlow.withLock { $0 = false }
             refreshOnline()
-            confirmation?.cancel()
-            justDelivered = nil
             rejection = nil
             sending = 0
             creditWake?.cancel()
@@ -1449,6 +1444,9 @@ struct TripSyncEvent: Sendable {
             waitingForUnlimited = 0
             await trips.removeAll()
             storedTrips = []
+            confirmation?.cancel()
+            wasBehind = false
+            isBackOnTrack = false
         }
     }
 

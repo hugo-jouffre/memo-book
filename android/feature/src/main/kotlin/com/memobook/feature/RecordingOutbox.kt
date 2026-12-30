@@ -7,6 +7,7 @@ import com.memobook.core.ChatTurnReceipt
 import com.memobook.core.ChatTurnStatus
 import com.memobook.core.CreatedTrip
 import com.memobook.core.DailyCredit
+import com.memobook.core.HomeConnection
 import com.memobook.core.HomeFeed
 import com.memobook.core.Trip
 import com.memobook.core.TripDraft
@@ -205,10 +206,17 @@ class RecordingOutbox(
     /** Combien de tours sont en train de partir. Zéro quand rien n'est en vol. */
     val sending: StateFlow<Int> = mutableSending.asStateFlow()
 
-    private val mutableJustDelivered = MutableStateFlow<Int?>(null)
+    private val mutableIsBackOnTrack = MutableStateFlow(false)
 
-    /** Ce que le dernier envoi a fait arriver, le temps de le dire — voir [CONFIRMATION_DELAY_MS]. `null` le reste du temps. */
-    val justDelivered: StateFlow<Int?> = mutableJustDelivered.asStateFlow()
+    /**
+     * **Tout vient de rentrer dans l'ordre** : le réseau est revenu et plus
+     * rien n'attend. L'icône de l'accueil passe au vert, deux secondes (T329).
+     * Jamais après un envoi ordinaire : il faut avoir été en retard.
+     */
+    val isBackOnTrack: StateFlow<Boolean> = mutableIsBackOnTrack.asStateFlow()
+
+    /** Le réseau a manqué, ou quelque chose a attendu, depuis la dernière fois que tout allait bien. */
+    private var wasBehind = false
 
     private val mutableDeliveries = MutableStateFlow(0)
 
@@ -654,6 +662,7 @@ class RecordingOutbox(
         mutableWaitingForUnlimited.value = unlimited
         mutableWaitingForCredit.value = credit
         mutablePending.value = all.size - credit - unlimited
+        followConnection()
     }
 
     /**
@@ -865,17 +874,28 @@ class RecordingOutbox(
 
     private fun noteDelivery(count: Int) {
         mutableDeliveries.value += count
-        mutableJustDelivered.value = count
+    }
 
-        confirmation?.cancel()
-        confirmation = scope.launch {
-            delay(CONFIRMATION_DELAY_MS)
-            mutableJustDelivered.value = null
+    /** Suit le réseau et la file, pour savoir quand on a fini de rattraper. */
+    private fun followConnection() {
+        if (!isOnline.value || pending.value > 0) {
+            wasBehind = true
+            confirmation?.cancel()
+            mutableIsBackOnTrack.value = false
+        } else if (wasBehind) {
+            wasBehind = false
+            mutableIsBackOnTrack.value = true
+            confirmation?.cancel()
+            confirmation = scope.launch {
+                delay(HomeConnection.RESTORED_MS)
+                mutableIsBackOnTrack.value = false
+            }
         }
     }
 
     private fun refreshOnline() {
         mutableIsOnline.value = networkIsUp && !forcedOffline
+        followConnection()
     }
 
     // MARK: - Les voyages créés hors ligne
@@ -1135,26 +1155,10 @@ class RecordingOutbox(
         withContext(confined) { queue(OutgoingTurn.voice(audio, levels = emptyList()), tripId) }
     }
 
-    /** Montre l'envoi en cours, sans rien envoyer. */
-    fun debugShowSending(count: Int) {
-        mutableSending.value += count
-        scope.launch {
-            delay(3_000)
-            mutableSending.value = maxOf(0, mutableSending.value - count)
-        }
-    }
-
-    /** Montre la confirmation d'arrivée, sans rien avoir livré. */
-    fun debugShowDelivered(count: Int) {
-        noteDelivery(count)
-    }
-
     /** Repart d'une file vide, en ligne, sans message. */
     suspend fun debugReset(): Unit = withContext(confined) {
         forcedOffline = false
         refreshOnline()
-        confirmation?.cancel()
-        mutableJustDelivered.value = null
         mutableRejection.value = null
         mutableSending.value = 0
         creditWake?.cancel()
@@ -1166,6 +1170,9 @@ class RecordingOutbox(
         trips.removeAll()
         storedTrips = emptyList()
         publishLocalTrips()
+        confirmation?.cancel()
+        wasBehind = false
+        mutableIsBackOnTrack.value = false
     }
 
     private sealed interface Outcome {
@@ -1181,12 +1188,6 @@ class RecordingOutbox(
     }
 
     companion object {
-        /**
-         * Combien de temps la confirmation d'arrivée reste à l'écran. Assez pour
-         * être lue, assez peu pour ne pas devenir un meuble.
-         */
-        private const val CONFIRMATION_DELAY_MS = 4_000L
-
         /** La marge du réveil, après l'heure de recharge annoncée par le serveur. */
         private const val CREDIT_WAKE_MARGIN_MS = 5_000L
 

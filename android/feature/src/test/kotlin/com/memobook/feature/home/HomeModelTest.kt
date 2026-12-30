@@ -7,6 +7,7 @@ import com.memobook.core.ChatTurnReceipt
 import com.memobook.core.ChatTurnStatus
 import com.memobook.core.CreatedTrip
 import com.memobook.core.DailyCredit
+import com.memobook.core.HomeConnection
 import com.memobook.core.HomeFeed
 import com.memobook.core.Traveller
 import com.memobook.core.Trip
@@ -45,10 +46,10 @@ import kotlin.test.assertTrue
 /**
  * Ce que l'accueil dit de la file et du crédit du jour, et ce qu'il fait d'un
  * vocal. Porté, cas pour cas, des suites iOS qui testent `HomeModel` et
- * `HomeNotice` :
+ * `HomeConnection` :
  *
- * - de `RecordingOutboxTests.swift`, « Ce que l'accueil en dit » (la boîte
- *   d'information, le bac à sable) et les deux cas de « La continuité » qui
+ * - de `RecordingOutboxTests.swift`, « Ce que l'accueil en dit » (l'icône
+ *   de connexion, le bac à sable) et les deux cas de « La continuité » qui
  *   passent par `HomeModel.upload` — `RecordingOutboxTest` les reprend sur la
  *   file seule ;
  * - de `ProfileModelTests.swift`, « Le crédit du jour de l'accueil »
@@ -75,29 +76,40 @@ class HomeModelTest {
     // MARK: - Ce que l'accueil en dit
 
     @Test
-    fun theNoticeSaysTheMostUsefulThingFirst() = runTest(dispatcher) {
+    fun theConnectionIconFollowsTheNetworkAndTheQueue() = runTest(dispatcher) {
         val outbox = outbox(ChatServer())
         val model = HomeModel(source = { HomeFeed.fixture }, outbox = outbox)
         model.load()
 
-        assertNull(model.notice, "En ligne et sans rien en vol, la boîte ne s'affiche pas.")
+        assertNull(model.homeConnection, "En ligne et sans rien en attente, pas d'icône.")
 
         outbox.debugSetOffline(true)
-        assertEquals(HomeNotice.Offline, model.notice)
+        assertEquals(HomeConnection.Offline(0), model.homeConnection)
 
-        // Un vocal enregistré hors ligne : la boîte cesse de parler du réseau
-        // pour parler de ce qui attend, qui est l'inquiétude du moment.
         model.upload(debugSilence())
-        assertEquals(HomeNotice.WaitingForConnection(1), model.notice)
+        assertEquals(HomeConnection.Offline(1), model.homeConnection)
 
         outbox.debugSetOffline(false)
-        until("le vocal arrive") { model.notice == HomeNotice.Delivered(1) }
+        until("le vocal arrive") { model.homeConnection == HomeConnection.Restored }
+    }
+
+    /** Un envoi ordinaire n'allume rien : l'icône parle de ce qui manque. */
+    @Test
+    fun anOrdinaryDeliveryShowsNoIcon() = runTest(dispatcher) {
+        val outbox = outbox(ChatServer())
+        val model = HomeModel(source = { HomeFeed.fixture }, outbox = outbox)
+        model.load()
+
+        model.upload(debugSilence())
+
+        assertEquals(1, outbox.deliveries.value)
+        assertNull(model.homeConnection)
     }
 
     /**
      * Le bouton « + vocal en attente » du bac à sable. Il emprunte le même
      * chemin qu'un vrai vocal — jusqu'au fichier sur le disque —, sinon il
-     * montrerait une boîte d'information qui ne prouve rien.
+     * montrerait un chiffre qui ne prouve rien.
      */
     @Test
     fun theSandboxQueuesARealRecording() = runTest(dispatcher) {
@@ -109,32 +121,8 @@ class HomeModelTest {
         model.debugQueueRecording()
 
         assertEquals(1, outbox.pending.value)
-        assertEquals(HomeNotice.WaitingForConnection(1), model.notice)
+        assertEquals(HomeConnection.Offline(1), model.homeConnection)
         assertNull(model.errorMessage)
-    }
-
-    @Test
-    fun everyNoticeSpeaksWithoutItsMarkup() {
-        val notices = listOf(
-            HomeNotice.Offline,
-            HomeNotice.WaitingForConnection(1),
-            HomeNotice.WaitingForConnection(3),
-            HomeNotice.Sending(1),
-            HomeNotice.Sending(2),
-            HomeNotice.Delivered(1),
-            HomeNotice.Delivered(4),
-        )
-
-        for (notice in notices) {
-            assertTrue(notice.message.contains("**"), "$notice : rien n'est mis en avant.")
-            assertFalse(notice.spokenMessage.contains("*"), "$notice : TalkBack lirait des étoiles.")
-        }
-    }
-
-    @Test
-    fun theSingularIsNotWrittenAsAPlural() {
-        assertTrue(HomeNotice.Delivered(1).message.contains("Ton vocal"))
-        assertTrue(HomeNotice.Delivered(5).message.contains("Tes 5 vocaux"))
     }
 
     // MARK: - La continuité : on raconte, et on voit son vocal partir

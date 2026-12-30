@@ -833,8 +833,12 @@ Trois règles portent tout le reste :
    (décodage) compte au contraire comme **arrivée** — l'appel a abouti, le
    renvoyer mettrait le souvenir deux fois dans le carnet.
 
-Ce que l'écran en montre — une boîte, quatre états, et les boutons de bac à
-sable qui les rejouent — est dans `docs/archive/ui-development-journal.md` §9.3.
+Ce que l'accueil en montre est **une icône**, à gauche de la photo de profil, et
+rien quand tout va bien (T329) : barrée sans réseau, avec le nombre de messages
+en attente, verte deux secondes quand tout est arrivé. La toucher ouvre sa
+phrase. La règle est dans `MemoBookCore/HomeConnection.swift` ; « Passer hors
+ligne » et « + vocal en attente », dans le bac à sable, la rejouent. La boîte
+qu'elle remplace est racontée dans `docs/archive/ui-development-journal.md` §9.3.
 
 ### Rien ne tient dans la seule mémoire (T328)
 

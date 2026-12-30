@@ -102,13 +102,9 @@ internal fun HomeDebugPanel(model: HomeModel, modifier: Modifier = Modifier) {
 
             // Le hors-ligne coupe **vraiment** le réseau de l'app, et le vocal
             // mis en file part **vraiment** sur le disque : c'est le seul moyen
-            // de vérifier que la promesse écrite dans la boîte est tenue. Les
-            // deux derniers, eux, ne font que poser un état passager qu'on
-            // n'aurait sinon le temps de voir qu'avec un très mauvais réseau.
+            // de vérifier que la promesse de l'icône de connexion est tenue (T329).
             DebugAction(if (state.isOffline) "Repasser en ligne" else "Passer hors ligne") { model.debugToggleOffline() }
             DebugAction("+ vocal en attente") { model.viewModelScope.launch { model.debugQueueRecording() } }
-            DebugAction("Envoi en cours") { model.debugShowSending() }
-            DebugAction("Vocal envoyé") { model.debugShowDelivered() }
 
             DebugAction("Jeu d’essai") {
                 session?.play(isUnlimited = null)

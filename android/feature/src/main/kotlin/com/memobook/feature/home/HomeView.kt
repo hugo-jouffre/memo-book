@@ -7,11 +7,13 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -54,10 +56,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
+import com.memobook.core.HomeConnection
 import com.memobook.core.HomeCopy
 import com.memobook.core.HomeFeed
 import com.memobook.core.Subscription
@@ -671,26 +672,28 @@ private fun ColumnScope.HomeLoadedContent(
         BrandSwipeDrawer(actions) { accessibility -> card(accessibility) }
     }
 
-    Rising(0) { HomeGreeting(state.feed?.traveller?.firstName, state.feed?.traveller?.avatarUrl?.toString()) { onIntent(HomeIntent.OpenProfile) } }
+    // **L'état de la connexion** (T329) : une icône à gauche de la photo, et
+    // sa phrase sous la salutation pour qui la touche. Un second appui la
+    // referme ; elle part aussi avec l'icône, quand tout est rentré dans l'ordre.
+    val connection = state.connection
+    var explainsConnection by remember { mutableStateOf(false) }
+    LaunchedEffect(connection == null) { if (connection == null) explainsConnection = false }
 
-    // La boîte d'information : hors ligne, vocaux en attente, envoi en cours,
-    // vocaux arrivés.
-    //
-    // Elle est **sous la salutation et au-dessus des voyages**, et elle y
-    // reste : une bande d'état qui change de place selon le message se cherche
-    // à chaque fois. Le contenu, lui, vient de [HomeNotice] — la vue n'écrit pas
-    // un mot de ces phrases, comme elle n'écrit pas les titres de voyages.
-    //
-    // Elle apparaît et disparaît **pendant** qu'on regarde l'écran — une
-    // coupure de réseau ne prévient pas. Elle se pose donc au lieu de surgir.
-    // Et le réseau qui tombe ou qui revient ne se voit pas quand on ne regarde
-    // pas l'écran : TalkBack l'annonce, une fois, à chaque changement — c'est
-    // exactement ce que la boîte fait pour quelqu'un qui voit.
-    val notice = state.notice
-    val shownNotice = remember { NoticeMemory() }
-    if (notice != null) shownNotice.last = notice
+    // Ce qu'on montrait, le temps que ça s'efface.
+    val shown = remember { ConnectionMemory() }
+    if (connection != null) shown.last = connection
+
+    Rising(0) {
+        HomeGreeting(
+            firstName = state.feed?.traveller?.firstName,
+            avatarUrl = state.feed?.traveller?.avatarUrl?.toString(),
+            connection = connection,
+            onExplainConnection = { explainsConnection = !explainsConnection },
+        ) { onIntent(HomeIntent.OpenProfile) }
+    }
+
     AnimatedVisibility(
-        visible = notice != null,
+        visible = explainsConnection && connection != null,
         enter = fadeIn(SwiftMotion.smooth(0.35f)) +
             scaleIn(SwiftMotion.smooth(0.35f), initialScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f)) +
             expandVertically(SwiftMotion.smooth(0.35f), expandFrom = Alignment.Top),
@@ -698,12 +701,7 @@ private fun ColumnScope.HomeLoadedContent(
             scaleOut(SwiftMotion.smooth(0.35f), targetScale = 0.97f, transformOrigin = TransformOrigin(0.5f, 0f)) +
             shrinkVertically(SwiftMotion.smooth(0.35f), shrinkTowards = Alignment.Top),
     ) {
-        Rising(1) {
-            BrandNotice(
-                (notice ?: shownNotice.last)?.message.orEmpty(),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+        Rising(1) { BrandNotice((connection ?: shown.last)?.message.orEmpty(), tone = BrandNotice.Tone.Information) }
     }
 
     state.errorMessage?.let { message ->
@@ -839,9 +837,9 @@ private fun ColumnScope.HomeLoadedContent(
     }
 }
 
-/** La dernière boîte montrée, le temps qu'elle s'efface. */
-private class NoticeMemory {
-    var last: HomeNotice? = null
+/** Le dernier état montré, le temps qu'il s'efface. */
+private class ConnectionMemory {
+    var last: HomeConnection? = null
 }
 
 // MARK: - En-tête
@@ -857,21 +855,49 @@ private class NoticeMemory {
  * « Bienvenue » et le prénom, jamais avant la main.
  */
 @Composable
-private fun HomeGreeting(firstName: String?, avatarUrl: String?, onOpenProfile: () -> Unit) {
+private fun HomeGreeting(
+    firstName: String?,
+    avatarUrl: String?,
+    connection: HomeConnection?,
+    onExplainConnection: () -> Unit,
+    onOpenProfile: () -> Unit,
+) {
     val title = firstName?.let { "Bienvenue $it 👋" } ?: "Bienvenue 👋"
 
     if (isAccessibilityTextSize()) {
         Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs)) {
             // L'avatar reste **à droite**, comme hors des grandes tailles :
             // c'est là que le pouce le cherche.
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { AvatarButton(avatarUrl, onOpenProfile) }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                Row {
+                    HomeConnectionSlot(connection, onExplainConnection)
+                    AvatarButton(avatarUrl, onOpenProfile)
+                }
+            }
             BrandText(title, MemoBookFont.greeting, color = MemoBookColor.ink)
         }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.s), verticalAlignment = Alignment.CenterVertically) {
             BrandText(title, MemoBookFont.greeting, color = MemoBookColor.ink, modifier = Modifier.weight(1f))
-            AvatarButton(avatarUrl, onOpenProfile)
+            Row {
+                HomeConnectionSlot(connection, onExplainConnection)
+                AvatarButton(avatarUrl, onOpenProfile)
+            }
         }
+    }
+}
+
+/** L'icône ne prend sa place que lorsqu'elle a quelque chose à dire. */
+@Composable
+private fun HomeConnectionSlot(connection: HomeConnection?, onTap: () -> Unit) {
+    val shown = remember { ConnectionMemory() }
+    if (connection != null) shown.last = connection
+    AnimatedVisibility(
+        visible = connection != null,
+        enter = fadeIn(SwiftMotion.smooth(0.35f)) + expandHorizontally(SwiftMotion.smooth(0.35f)),
+        exit = fadeOut(SwiftMotion.smooth(0.35f)) + shrinkHorizontally(SwiftMotion.smooth(0.35f)),
+    ) {
+        (connection ?: shown.last)?.let { HomeConnectionButton(it, onTap) }
     }
 }
 
