@@ -25,7 +25,7 @@ import {
 } from "./conversationCopy.js";
 import { localDate } from "./localCalendar.js";
 import { forTargetOf, photoRequestFor } from "./photoRequest.js";
-import type { RedactedNeighbour } from "./redaction.js";
+import { firstUnwrittenName, type RedactedNeighbour } from "./redaction.js";
 import { contextVoiceOf } from "./tripContext.js";
 
 /**
@@ -518,6 +518,15 @@ export async function askToSplit(
   return true;
 }
 
+/** Tout ce que les voyageurs ont **tapé** dans la conversation de ce voyage (T334). */
+export async function typedTextsOf(db: Db, memoId: string): Promise<string[]> {
+  const rows = await db.chatMessage.findMany({
+    where: { memoId, author: "traveller", kind: "text", text: { not: null } },
+    select: { text: true },
+  });
+  return rows.flatMap((row) => (row.text ? [row.text] : []));
+}
+
 /**
  * **« Ça s'écrit comment ? »** (T282, 20/11/2026).
  *
@@ -531,6 +540,12 @@ export async function askToSplit(
  * formulaire. Et aucune puce — une orthographe ne se choisit pas dans une
  * liste.
  *
+ * **Jamais un nom déjà tapé, jamais deux fois le même** (T334). Le voyageur a
+ * écrit ce qu'il voulait (``firstUnwrittenName``) ; et un nom demandé une fois
+ * dans ce voyage ne se redemande pas, même resté sans réponse — la bulle a dit
+ * « sinon je le garde tel quel », et la rédaction qui repasse après la réponse
+ * peut très bien douter encore.
+ *
  * - Returns: `true` quand la question a été posée ; l'appelant ne confirme
  *   alors pas la rédaction, exactement comme pour le découpage.
  */
@@ -539,8 +554,7 @@ export async function askToConfirmName(
   entryId: string,
   names: readonly string[],
 ): Promise<boolean> {
-  const name = names[0]?.trim();
-  if (!name) return false;
+  if (names.length === 0) return false;
 
   const card = await db.chatMessage.findFirst({
     where: { entryId, author: "memo", kind: "transcript" },
@@ -550,6 +564,25 @@ export async function askToConfirmName(
   // Un souvenir déjà validé ne se rouvre pas pour une orthographe : on ne
   // revient pas sur ce qui est réglé.
   if (!card || card.entry?.validatedAt) return false;
+
+  const [typed, asked] = await Promise.all([
+    typedTextsOf(db, card.memoId),
+    db.chatMessage.findMany({
+      where: {
+        memoId: card.memoId,
+        author: "memo",
+        kind: "text",
+        OR: names.map((name) => ({ text: { equals: nameQuestionFor(name.trim()), mode: "insensitive" as const } })),
+      },
+      select: { text: true },
+    }),
+  ]);
+  const alreadyAsked = new Set(asked.map((row) => row.text?.toLowerCase()));
+  const name = firstUnwrittenName(
+    names.filter((candidate) => !alreadyAsked.has(nameQuestionFor(candidate.trim()).toLowerCase())),
+    typed,
+  );
+  if (!name) return false;
 
   const question = nameQuestionFor(name);
   await db.chatMessage.create({

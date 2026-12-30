@@ -732,6 +732,21 @@ se pose que sur un **nom propre**, jamais sur un que le carnet connaît déjà,
 jamais sur un que personne n'a prononcé, **un seul à la fois**, et jamais sur
 un souvenir déjà validé.
 
+**Ni un nom que le voyageur a tapé, ni deux fois le même** (T334, Hugo,
+09/12/2026). La question vient des vocaux, où une machine entend mal ; un nom
+tapé, lui, est voulu. Trois règles, toutes côté serveur :
+
+- **un nom tapé quelque part dans la conversation du voyage est réglé** —
+  récit, réponse, message d'il y a dix jours — et il l'est aussi pour les
+  vocaux suivants (`firstUnwrittenName`). Le nom se cherche entier, et avec ses
+  accents : « Côme » tapé ne règle pas un « Come » entendu ;
+- **un nom demandé une fois dans le voyage ne se redemande pas**, même sans
+  réponse : la bulle a dit « sinon je le garde tel quel » ;
+- **l'écrivain sait si le récit a été tapé** (`entry.typed`) : le prompt ne lui
+  dit plus qu'une machine a mal entendu, il lui dit que les noms font foi. Les
+  parts d'un vocal découpé sont du `text` en base et restent pourtant des
+  transcriptions — `wasTyped` (`jobs/redact.ts`) fait la différence.
+
 ### « On était où ? » (T267, 23/11/2026)
 
 Le carnet imprime le lieu en tête de chaque journée. Quand personne ne le
