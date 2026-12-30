@@ -737,7 +737,9 @@ describe("la rédaction qui échoue ne s'annonce plus comme un succès (17/11/20
     expect(said[0]).toBe(REDACTION_UNWRITTEN);
     // Le mensonge, nommément : plus aucune bulle ne prétend qu'un texte a été
     // écrit. C'est l'assertion qui garde la correction.
-    expect(said.some((text) => text.includes("Voilà ton texte pour le carnet"))).toBe(false);
+    expect(said.some((text) => text.includes("Voilà ton texte"))).toBe(false);
+    // Ni qu'il y aurait un aperçu à aller admirer (T336).
+    expect(memoBubbles(thread).some((message) => message.callToAction)).toBe(false);
 
     // La fiche disait déjà la vérité — les deux concordent enfin.
     const card = thread.messages.find((message) => message.body.kind === "transcript");
@@ -764,6 +766,51 @@ describe("la rédaction qui échoue ne s'annonce plus comme un succès (17/11/20
 
     const said = saidAfter(await readThread(memo.id), id);
     expect(said).toEqual([REDACTION_UNWRITTEN, photosWanted(budget.photos, budget.pages)]);
+  });
+});
+
+/**
+ * **« Voilà ton texte » mène quelque part** (T336, Hugo, 09/12/2026).
+ */
+describe("le bouton vers l'aperçu, sous « Voilà ton texte »", () => {
+  const RECIT = "Ce matin on est partis tôt pour éviter la chaleur, on a marché jusqu'au marché de Testaccio.";
+  const kept = (thread: ChatThreadJson) =>
+    memoBubbles(thread).find((message) => message.body.kind === "text" && message.body.text === redactionKept());
+
+  it("est sous le texte gardé, et pas sous la demande de photos", async () => {
+    const memo = await seedTrip(owner.accountId);
+    await say(memo.id, RECIT);
+
+    const thread = await readThread(memo.id);
+    expect(kept(thread)?.callToAction).toEqual({
+      id: "kept_text_preview",
+      kind: "open_preview",
+      label: "Voir l’aperçu du carnet",
+      eyebrow: "",
+      dismissible: false,
+    });
+    expect(memoBubbles(thread).filter((message) => message.callToAction)).toHaveLength(1);
+    expect(thread.suggestions.map((suggestion) => suggestion.id)).toEqual(["photos", "edit-hand", "edit-voice"]);
+  });
+
+  it("tient sur la même bulle que les puces quand le carnet ne veut aucune photo", async () => {
+    const memo = await seedTrip(owner.accountId);
+    await harness.prisma.memo.update({ where: { id: memo.id }, data: { photoTextRatio: 0 } });
+    await say(memo.id, RECIT);
+
+    const thread = await readThread(memo.id);
+    expect(memoBubbles(thread).at(-1)?.id).toBe(kept(thread)?.id);
+    expect(kept(thread)?.callToAction?.id).toBe("kept_text_preview");
+    expect(thread.suggestions.map((suggestion) => suggestion.id)).toEqual(["dictate", "edit-hand", "edit-voice"]);
+  });
+
+  it("n'empêche pas MEMO de proposer l'aperçu à qui le demande juste après", async () => {
+    const memo = await seedTrip(owner.accountId);
+    await say(memo.id, RECIT);
+    await harness.prisma.render.create({ data: { memoId: memo.id, status: "ready" } });
+
+    await say(memo.id, "Est-ce que je peux voir à quoi ressemble mon carnet pour le moment ?");
+    expect(responder.inputs.at(-1)?.allows.callsToAction).toContain("open_preview");
   });
 });
 
