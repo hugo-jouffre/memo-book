@@ -117,6 +117,15 @@ npm run redaction:eval -- --label essai --until 13       # seulement les trois p
 
 Les rapports vont dans `backend/.redaction-eval/` (hors dépôt).
 
+**Les dates ont leur propre banc** (T337-C), bien moins cher : il ne lance que le
+relevé, et compare chaque date à la réponse attendue.
+
+```bash
+npm run dates:eval                         # montre les exemples, gratuit
+npm run dates:eval -- --payer              # lance le modèle et note
+npm run dates:eval -- --payer --only lendemain
+```
+
 **Chaque rapport dit son effort** (26/11/2026). Il notait le modèle et le hash
 des règles, pas le réglage qui fait l'essentiel du temps de réponse : comparer
 T307 au passage du 23/11 a obligé à **supposer** que celui-là avait tourné au
@@ -581,6 +590,33 @@ où quelqu'un cherche un nom, dans un **jeu séparé**. Pas un dixième vocal
 inventé dans le corpus des neuf — il perdrait sa valeur de ligne de base de
 non-régression. Avec ce jeu, la règle se mesure là où elle agit, et les neuf
 continuent de dire ce qu'elle casse ailleurs.
+
+### 30/12/2026 — « Le lendemain » a un point de départ (T337-C)
+
+Le modèle recevait les trois étapes précédentes **sans leur jour** : « le
+lendemain » n'avait rien d'où partir, sinon la date d'envoi, qui est la mauvaise.
+
+- Chaque étape précédente dit maintenant son **jour raconté**, ou « inconnu ». Sa
+  date d'envoi n'est pas donnée à la place.
+- Le relevé reçoit une règle par repère (`DAY_RULES`) : « hier » part de l'envoi,
+  « le lendemain » du dernier jour raconté, « mardi » du mardi qui suit ce jour.
+  Au moindre doute, toujours pas de date.
+- **La date d'envoi se lit dans le fuseau du voyageur.** Elle était en temps
+  universel : au petit déjeuner à Tokyo, « hier » tombait un jour trop tôt.
+- **Le dernier jour du voyage était refusé** quand ses dates avaient été saisies à
+  Paris ou plus à l'est : la fin est un minuit local, donc la veille en temps
+  universel. `parseMomentDay` lit `tripDate`, comme le reste.
+- Une étape d'une seule journée s'annonçait « à partir du 28 août » : elle dit
+  « vendredi 28 août ».
+- Le banc de la rédaction posait les dates du voyage **un jour trop tard** (midi
+  arrondi au lendemain). Corrigé : un rapport d'avant ne s'y compare pas sur les dates.
+
+**Le banc des dates** (`npm run dates:eval`) : 17 exemples inventés, un par façon de
+situer un récit, avec la réponse attendue. Il ne lance que le relevé, jamais la
+rédaction du texte, et rien ne part sans `--payer`. ⚠️ **Pas encore lancé** : ce que
+le modèle fait de ces règles n'est pas mesuré.
+
+Les récits déjà en base ne sont pas relus.
 
 ### 30/12/2026 — Un jour déjà connu ne se perd plus (T337-A)
 

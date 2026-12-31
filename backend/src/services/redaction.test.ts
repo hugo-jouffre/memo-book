@@ -411,6 +411,29 @@ describe("buildRedactionPrompt", () => {
     // Et rien de plus pour un vocal ordinaire.
     expect(buildRedactionPrompt(input)).not.toContain("déjà connu");
   });
+
+  it("dit quel jour racontait chaque étape précédente, d'où part « le lendemain » (T337-C)", () => {
+    const etape = { capturedAt: new Date("2026-10-01T07:00:00Z"), placeLabel: "Naxos", text: "On a marché." };
+    const prompt = buildRedactionPrompt({
+      ...input,
+      previous: [
+        { ...etape, title: "Un jour", livedFrom: new Date("2026-08-28T00:00:00Z"), livedTo: null },
+        { ...etape, title: "Deux jours", livedFrom: new Date("2026-08-29T00:00:00Z"), livedTo: new Date("2026-08-30T00:00:00Z") },
+        { ...etape, title: "Sans date" },
+      ],
+    });
+    expect(prompt).toContain("### Un jour — Naxos\nJour raconté : vendredi 28 août 2026 (2026-08-28)\nOn a marché.");
+    expect(prompt).toContain("Jour raconté : du samedi 29 août 2026 (2026-08-29) au dimanche 30 août 2026 (2026-08-30)");
+    // Sa date d'envoi ne la remplace pas : elle n'a rien dit.
+    expect(prompt).toContain("### Sans date — Naxos\nJour raconté : inconnu");
+  });
+
+  it("dit une journée comme une journée, pas « à partir du » (T337-C)", () => {
+    const step = { number: 3, placeName: "Naxos", livedFrom: new Date("2026-08-28T00:00:00Z"), livedTo: null };
+    expect(buildRedactionPrompt({ ...input, entry: { ...input.entry, step } })).toContain(
+      "Étape n°3 du voyage — Naxos, vendredi 28 août 2026 (2026-08-28)",
+    );
+  });
 });
 
 describe("withinFunFactLimit", () => {

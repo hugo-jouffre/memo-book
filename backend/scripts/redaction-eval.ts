@@ -194,7 +194,9 @@ function maniereDe(report: RunReport): string {
 }
 
 function dayOrNull(value: string | null | undefined): Date | null {
-  return value ? new Date(`${value}T12:00:00Z`) : null;
+  // Minuit, et non midi : `tripDate` arrondit au minuit le plus proche, et midi
+  // décalait le voyage du banc d'un jour (T337-C).
+  return value ? new Date(`${value}T00:00:00Z`) : null;
 }
 
 // ---------------------------------------------------------------------------
