@@ -79,26 +79,22 @@ export interface StructuringEntry {
   /** Icône météo déjà choisie par la rédaction. */
   weatherKey: string | null;
   /**
-   * **Quand le souvenir a été enregistré.** Sert de repli pour dater la
-   * journée quand l'étape ne dit pas ce qu'elle raconte (``livedDay``).
+   * **Quand le souvenir a été enregistré.** Range les souvenirs d'une même
+   * journée entre eux, et la date faute de ``printedDay``.
    */
   capturedAt: Date;
   /**
-   * **Le jour que l'étape raconte** (T308), `AAAA-MM-JJ`, quand un de ses
-   * récits l'a dit. C'est lui qui regroupe et qui date la journée du carnet.
+   * **La journée du carnet sous laquelle ce souvenir s'imprime**,
+   * `AAAA-MM-JJ` (T337-D1). C'est elle qui regroupe et qui date.
    *
-   * Pris sur l'**étape** et non sur le souvenir, et c'est ce qui compte : une
-   * photo ne raconte aucun jour, et prise sur elle-même elle partirait dans
-   * une autre journée que le récit qu'elle illustre. Les souvenirs d'une étape
-   * restent ensemble, et deux séances qui racontent le même jour se
-   * retrouvent sur la même page — « une étape se raconte en plusieurs fois ».
+   * Calculée par `services/printedDays.ts` : le jour que le récit raconte, et
+   * une place dans le voyage quand il n'en dit aucun. Le carnet imprime
+   * toujours une date — une page sans date n'a nulle part où mettre son blanc,
+   * là où un écran peut simplement se taire.
    *
-   * Absent, et c'est le cas de tout ce qui précède le 26/11/2026 : la journée
-   * se regroupe et se date sur `capturedAt`, comme avant. Le carnet imprimé
-   * garde une date dans tous les cas — une page sans date n'a nulle part où
-   * mettre son blanc, là où un écran peut simplement se taire.
+   * Jusque-là c'était le premier jour de l'**étape**, pour tous ses récits.
    */
-  livedDay?: string | null;
+  printedDay?: string | null;
   /**
    * **Le lieu de l'étape qui porte ce souvenir** (T267, 18/11/2026), et le
    * seul qui nomme une journée depuis T308.
@@ -118,6 +114,8 @@ export interface StructuringEntry {
    * voisines, que le ticket proposait, n'en rattrapaient qu'**une**.
    */
   stepPlace?: string | null;
+  /** Le pays de cette étape, pour ouvrir le chapitre sur sa carte (T284). */
+  stepCountryCode?: string | null;
   /** URL publique de la photo, quand l'entrée en porte une. */
   photoUrl: string | null;
   /**
@@ -214,24 +212,20 @@ function dayKey(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/**
- * **Le jour sous lequel ce souvenir se range** : celui que son étape raconte,
- * sinon celui de son enregistrement (T308).
- */
+/** **Le jour sous lequel ce souvenir se range** : voir ``printedDay``. */
 function groupingDay(entry: StructuringEntry): string {
-  return entry.livedDay ?? dayKey(entry.capturedAt);
+  return entry.printedDay ?? dayKey(entry.capturedAt);
 }
 
 /**
  * Regroupe les entrées par journée, dans l'ordre chronologique.
  *
- * **La journée est celle qu'on a vécue**, quand l'étape le dit (T308) : un
- * vocal du dimanche qui raconte vendredi imprimait « dimanche » sur la page,
- * et deux séances sur la même journée en faisaient deux pages. Le repli reste
- * la date d'enregistrement, qui est ce que le carnet a toujours fait.
+ * **La journée est celle qu'on a vécue** (T308, puis récit par récit depuis
+ * T337-D1) : un vocal du dimanche qui raconte vendredi imprimait « dimanche »
+ * sur la page, et deux séances sur la même journée en faisaient deux pages.
  *
- * L'ordre suit donc le jour vécu d'abord — sinon une journée rattrapée se
- * serait rangée après celles d'après.
+ * L'ordre suit donc ce jour d'abord — sinon une journée rattrapée se serait
+ * rangée après celles d'après.
  */
 export function groupEntriesByDay(
   entries: StructuringEntry[],
@@ -247,12 +241,11 @@ export function groupEntriesByDay(
     if (bucket) {
       bucket.entries.push(entry);
     } else {
-      // La date imprimée est celle de la clé : minuit UTC du jour vécu, ou
-      // l'instant de l'enregistrement quand on ne sait pas. Les deux
+      // La date imprimée est celle de la clé, à minuit UTC : les deux
       // formateurs lisent en UTC.
       buckets.set(key, {
         key,
-        date: entry.livedDay ? new Date(`${entry.livedDay}T00:00:00Z`) : entry.capturedAt,
+        date: new Date(`${key}T00:00:00Z`),
         entries: [entry],
       });
     }
@@ -600,7 +593,7 @@ export function premiereEtapeAGauche(payload: BookPayload): BookPayload {
  *
  * ## Quand on ne sait pas
  *
- * `codes` donne le pays de chaque étape, dans l'ordre. S'il n'y en a pas
+ * `codes` donne le pays de chaque journée (``paysParJournee``), dans l'ordre. S'il n'y en a pas
  * autant que de chapitres — le metteur en page a regroupé ou scindé —, on
  * n'essaie pas de deviner lequel va où : on pose la seule carte dont on soit
  * sûr, celle du pays du voyage, sur le premier chapitre. Et sans pays du
@@ -643,6 +636,18 @@ export function ouvrirLesChapitresSurUneCarte(
       return { ...day, map: { regions: [code] } };
     }),
   };
+}
+
+/**
+ * Le pays de chaque journée du carnet, celui de l'étape de son premier récit.
+ * Par **journée** et non par étape (T337-D1) : un chapitre est une journée, et
+ * deux étapes d'un même jour n'en font qu'un.
+ */
+export function paysParJournee(entries: StructuringEntry[]): (string | null)[] {
+  return groupEntriesByDay(entries).map((group) => {
+    const situees = group.entries.filter((entry) => entry.stepCountryCode);
+    return (situees.find((entry) => entry.kind !== "photo") ?? situees[0])?.stepCountryCode ?? null;
+  });
 }
 
 /** Combien de photos chaque layout montre : au-delà, elles ne sont pas dessinées. */

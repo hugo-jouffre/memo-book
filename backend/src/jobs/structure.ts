@@ -5,21 +5,24 @@ import { currentBookFingerprint } from "../services/bookFingerprint.js";
 import { applyBookSettings, keepsPhotos } from "../services/bookSettings.js";
 import { firstNameOf } from "../services/conversationThread.js";
 import { mesurerLaFidelite, resumeDeFidelite } from "../services/fideliteDuRecit.js";
-import { calendarDate } from "../services/localCalendar.js";
+import { timeZoneOf } from "../services/dailyCredit.js";
+import { printedDaysOf } from "../services/printedDays.js";
 import { validatePayload } from "../services/payloadValidator.js";
 import {
+  groupEntriesByDay,
   ouvrirLesChapitresSurUneCarte,
+  paysParJournee,
   premiereEtapeAGauche,
   quizForBook,
   withBestPhotosFirst,
   type StructuringEntry,
 } from "../services/structuring.js";
 import { parseTripContext } from "../services/tripContext.js";
-import { refreshTripFactsQuietly } from "../services/tripFacts.js";
+import { pinnedSteps, refreshTripFactsQuietly } from "../services/tripFacts.js";
 import { renderablePhotoUrl } from "../services/renderPhotos.js";
 import { settlePhotoBeauty } from "../services/photoBeautyPass.js";
 import { noterLaPertinence, type PhotoSource } from "../services/photoRelevancePass.js";
-import { recitsParEtape } from "../services/photoRelevanceKey.js";
+import { recitsParJournee } from "../services/photoRelevanceKey.js";
 import { photoStickersOf, settlePhotoStickers } from "../services/photoStickers.js";
 import { JOB_NAMES } from "./queue.js";
 import { finalTextOf } from "./redact.js";
@@ -222,9 +225,7 @@ export async function structureRender(
             // **L'étape à laquelle le souvenir appartient** (T267) : son lieu
             // est le repli de l'en-tête quand le vocal n'en dit pas. Ce n'est
             // pas une déduction, c'est le lieu de cette étape-là.
-            // `id` depuis T322 : c'est l'étape **où la composition pose la
-            // photo** qui décide contre quel récit sa pertinence a été jugée.
-            step: { select: { id: true, placeName: true, destinationName: true, livedFromDay: true } },
+            step: { select: { placeName: true, destinationName: true, destinationCountryCode: true } },
             /**
              * **Qui raconte ce souvenir** (T317) : le compte qui a envoyé le
              * vocal, c'est-à-dire la première bulle de voyageur qui porte ce
@@ -242,16 +243,12 @@ export async function structureRender(
           },
         },
         /** Le repli de ``narrator`` : un souvenir sans bulle est au propriétaire. */
-        owner: { select: { firstName: true, lastName: true } },
+        owner: { select: { firstName: true, lastName: true, timeZone: true } },
         // Les deux plats du carnet lisent le voyage : les étapes et les pays
         // traversés font les chiffres du dos, les photos importées font les
         // couvertures (`services/bookCovers.ts`).
-        // ⚠️ `orderBy` explicite : le pays de chaque étape sert à ouvrir les
-        // chapitres sur leur carte (T284), et l'ordre fait alors foi.
         steps: {
-          // `id` depuis T322 : l'ordre des étapes aligne leurs récits sur les
-          // groupes de pages que la composition rend (`groupSteps`).
-          select: { id: true, destinationCountryCode: true, transport: true },
+          select: { destinationCountryCode: true, transport: true },
           orderBy: { number: "asc" },
         },
         coverPhotos: { select: { id: true, storageKey: true }, orderBy: { createdAt: "asc" } },
@@ -270,6 +267,17 @@ export async function structureRender(
     // l'étape de la photo dont il sort, et c'est par cette adresse que
     // l'atelier la reconnaît.
     const adresseDeLaPhoto = new Map<string, string>();
+
+    // **La journée sous laquelle chaque souvenir s'imprime** (T337-D1) : son
+    // propre jour, et non plus le premier de son étape. Calculée sur tous les
+    // souvenirs, photos écartées comprises : un récit sans date se range
+    // d'après ses voisins.
+    const { illustrates } = await pinnedSteps(prisma, memo.id, []);
+    const printedDays = printedDaysOf(
+      memo.entries,
+      illustrates,
+      timeZoneOf({ timeZone: memo.owner?.timeZone ?? null }),
+    );
 
     const structuringEntries: StructuringEntry[] = [];
     for (const entry of memo.entries) {
@@ -301,14 +309,11 @@ export async function structureRender(
         quiz: memo.quizEnabled ? quizForBook(entry) : null,
         weatherKey: entry.weatherKey,
         capturedAt: entry.capturedAt,
-        // **Le jour que l'étape raconte** (T308), quand un de ses récits l'a
-        // dit : c'est lui qui regroupe et qui date la journée du carnet. Pris
-        // sur l'étape pour que les photos ne quittent pas le récit qu'elles
-        // illustrent — une photo ne raconte aucun jour.
-        livedDay: entry.step?.livedFromDay ? calendarDate(entry.step.livedFromDay) : null,
+        printedDay: printedDays.get(entry.id) ?? null,
         // Le lieu de l'étape qui porte ce souvenir, quand il y en a une
         // (T267) — et le seul qui nomme une journée depuis T308.
         stepPlace: entry.step?.placeName?.trim() || entry.step?.destinationName?.trim() || null,
+        stepCountryCode: entry.step?.destinationCountryCode ?? null,
         // **Qui raconte** (T317). Le carnet ne le dira que s'il a plusieurs
         // voix : c'est `structuring.ts` qui en décide, lui seul voyant tous
         // les souvenirs à la fois.
@@ -413,7 +418,7 @@ export async function structureRender(
     // choisir `layout_chapter_map` pour la première page de l'étape.
     const avecCartes = ouvrirLesChapitresSurUneCarte(
       compose,
-      memo.steps.map((step) => step.destinationCountryCode),
+      paysParJournee(structuringEntries),
       memo.destinationCountryCode,
     );
 
@@ -441,20 +446,11 @@ export async function structureRender(
         });
       }
     }
-    // **Le récit de chaque étape**, dans l'ordre du carnet : c'est lui qui
+    // **Le récit de chaque journée**, dans l'ordre du carnet : c'est lui qui
     // sert de clé à la note gardée, et non le texte de la page composée, que
     // le metteur en page redécoupe à chaque fois. Voir
     // `services/photoRelevanceKey.ts`, qui porte l'argument.
-    const recitsDesEtapes = recitsParEtape(
-      memo.steps.map((step) => step.id),
-      memo.entries.map((entry) => ({
-        stepId: entry.step?.id ?? null,
-        kind: entry.kind,
-        // Le même texte définitif que celui qui part à la composition.
-        texte: finalTextOf(entry),
-        titre: entry.suggestedTitle,
-      })),
-    );
+    const recitsDesJournees = recitsParJournee(groupEntriesByDay(structuringEntries));
 
     // 🔴 **Sur `avecCartes`, et non sur `compose`** (trouvé le 02/12/2026 en
     // posant T322). `ouvrirLesChapitresSurUneCarte` rend un nouveau payload et
@@ -471,7 +467,7 @@ export async function structureRender(
         context,
         joursComposes as Record<string, unknown>[],
         sourcesDesPhotos,
-        recitsDesEtapes,
+        recitsDesJournees,
       );
       if (pertinence.size > 0) withBestPhotosFirst(avecCartes, structuringEntries, pertinence);
     }

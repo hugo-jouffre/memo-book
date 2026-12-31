@@ -152,7 +152,7 @@ export async function noterLaPertinence(
  * **L'empreinte du récit à employer pour chaque page**, ou rien.
  *
  * Les pages se groupent en étapes par leurs `day_intro` (`groupSteps`), et le
- * n-ième groupe raconte la n-ième étape du carnet : c'est ce qui permet de
+ * n-ième groupe raconte la n-ième journée du carnet : c'est ce qui permet de
  * donner à chaque page le récit de son étape.
  *
  * 🔴 **Sans alignement, aucune clé.** Si le nombre de groupes ne correspond

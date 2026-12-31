@@ -496,7 +496,7 @@ type ExistingStep = MemoStep;
  * que MEMO venait d'illustrer — voir ``StepPins``. Seules les photos sont
  * rattachées ainsi : un récit fait toujours sa propre étape.
  */
-async function pinnedSteps(tx: Tx, memoId: string, steps: ExistingStep[]): Promise<StepPins> {
+export async function pinnedSteps(tx: Tx, memoId: string, steps: Pick<ExistingStep, "id">[]): Promise<StepPins> {
   const known = new Set(steps.map((step) => step.id));
   const messages = await tx.chatMessage.findMany({
     where: { memoId, author: "traveller", kind: "photos" },

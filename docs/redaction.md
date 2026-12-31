@@ -686,6 +686,23 @@ journée que le récit qu'elle illustre. Sans jour vécu, la page garde la date
 d'enregistrement : un carnet imprimé sans date sur une page n'a nulle part où
 mettre son blanc, là où un écran peut simplement se taire.
 
+**Depuis le 31/12/2026 (T337-D1), c'est récit par récit** (`printedDaysOf`), et
+non plus au premier jour de l'étape :
+
+- un récit daté s'imprime à son jour ; un récit sans date reste avec son étape,
+  là où l'app la range (`rangedDaysOf`), et dans le fuseau du voyageur ;
+- une photo suit le récit qu'elle illustre, sinon celui du jour de sa prise,
+  sinon le plus proche ;
+- ⚠️ **dans une étape sans date, elle garde le jour de sa prise**, comme avant,
+  donc souvent loin de son récit : 116 photos sur 244 en production. Les réunir
+  en ferait disparaître, parce qu'une journée ne montre qu'un nombre limité de
+  photos (essai : 24 imprimées sur 40 au réglage 50 %) ;
+- les notes de pertinence et les cartes de pays s'alignent sur les **journées
+  imprimées**, plus sur les étapes : une étape peut en faire deux, et deux étapes
+  d'un même jour une seule.
+
+Aucune migration. Un carnet déjà composé change à sa prochaine composition.
+
 ⚠️ **`placeLabel` ne nomme plus rien.** L'en-tête d'une journée le prenait
 **avant** le lieu de l'étape (T267) : c'est un écho du lieu que le carnet avait
 donné à l'app, donc le lieu de l'étape **d'avant** le jour où l'on change de
