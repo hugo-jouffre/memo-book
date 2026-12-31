@@ -36,8 +36,6 @@ import { createHash } from "node:crypto";
 
 /** Ce qu'un souvenir apporte au récit de son étape. */
 export interface SouvenirDuRecit {
-  /** L'étape qui le porte, `null` pour un souvenir qui n'en a pas. */
-  stepId: string | null;
   kind: "audio" | "text" | "photo";
   /**
    * Son texte **définitif** : corrigé à la main s'il l'a été, sinon rédigé.
@@ -67,28 +65,22 @@ export function recitDeLEtape(souvenirs: readonly SouvenirDuRecit[]): string {
 }
 
 /**
- * **Les récits du carnet, un par étape, dans l'ordre du carnet.**
+ * **Les récits du carnet, un par journée imprimée, dans l'ordre du carnet.**
  *
- * L'ordre est celui des étapes qu'on passe, et non celui des souvenirs : c'est
- * lui qui doit s'aligner sur les groupes de pages que la composition rend
- * (`groupSteps`). Une étape sans récit rend une chaîne vide, et garde sa place
- * dans la liste — la retirer décalerait toutes les suivantes.
- *
- * ⚠️ Les souvenirs **sans étape** sont ignorés : ils n'appartiennent au récit
- * d'aucune, et les coudre à la première fausserait sa clé.
+ * Par journée et non par étape (T337-D1) : c'est elle que la composition reçoit,
+ * et c'est donc elle qui s'aligne sur les groupes de pages qu'elle rend
+ * (`groupSteps`). Une étape racontée sur deux jours en fait deux, deux étapes
+ * d'un même jour n'en font qu'une. Une journée sans récit rend une chaîne vide,
+ * et garde sa place — la retirer décalerait toutes les suivantes.
  */
-export function recitsParEtape(
-  etapes: readonly string[],
-  souvenirs: readonly SouvenirDuRecit[],
+export function recitsParJournee(
+  journees: readonly { entries: readonly { kind: SouvenirDuRecit["kind"]; transcript: string | null; title: string | null }[] }[],
 ): string[] {
-  const parEtape = new Map<string, SouvenirDuRecit[]>();
-  for (const souvenir of souvenirs) {
-    if (souvenir.stepId === null) continue;
-    const dejaLa = parEtape.get(souvenir.stepId);
-    if (dejaLa) dejaLa.push(souvenir);
-    else parEtape.set(souvenir.stepId, [souvenir]);
-  }
-  return etapes.map((stepId) => recitDeLEtape(parEtape.get(stepId) ?? []));
+  return journees.map((journee) =>
+    recitDeLEtape(
+      journee.entries.map((entry) => ({ kind: entry.kind, texte: entry.transcript, titre: entry.title })),
+    ),
+  );
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { empreinteDuRecit, recitDeLEtape, recitsParEtape } from "./photoRelevanceKey.js";
+import { empreinteDuRecit, recitDeLEtape, recitsParJournee } from "./photoRelevanceKey.js";
 
 /**
  * **Contre quel récit une pertinence a été jugée** (T322, 02/12/2026).
@@ -10,7 +10,6 @@ import { empreinteDuRecit, recitDeLEtape, recitsParEtape } from "./photoRelevanc
  * le sien, et plus rien pour le signaler.
  */
 const souvenir = (over: Partial<Parameters<typeof recitDeLEtape>[0][number]> = {}) => ({
-  stepId: "etape-1",
   kind: "audio" as const,
   texte: "On a rendu le scooter, puis pris le ferry.",
   ...over,
@@ -53,34 +52,25 @@ describe("le récit d'une étape", () => {
 });
 
 describe("les récits du carnet", () => {
-  const souvenirs = [
-    souvenir({ stepId: "paros", texte: "Le ferry partait à 7 h." }),
-    souvenir({ stepId: "naxos", texte: "La chambre donnait sur le port." }),
-    souvenir({ stepId: "paros", texte: "On a dormi à l'hôtel." }),
-  ];
+  const dit = (transcript: string) => ({ kind: "audio" as const, transcript, title: null });
+  const photo = { kind: "photo" as const, transcript: null, title: null };
 
   /**
-   * ⚠️ **L'ordre est celui des étapes, pas celui des souvenirs.** C'est lui
+   * ⚠️ **Un récit par journée, dans l'ordre du carnet** (T337-D1). C'est lui
    * qui doit s'aligner sur les groupes de pages de la composition.
    */
-  it("suit l'ordre des étapes du carnet", () => {
-    const recits = recitsParEtape(["naxos", "paros"], souvenirs);
+  it("rend un récit par journée imprimée, et garde la place des journées muettes", () => {
+    const recits = recitsParJournee([
+      { entries: [dit("Le ferry partait à 7 h."), photo, dit("On a dormi à l'hôtel.")] },
+      { entries: [photo] },
+      { entries: [dit("La chambre donnait sur le port.")] },
+    ]);
 
-    expect(recits[0]).toBe("La chambre donnait sur le port.");
-    expect(recits[1]).toBe("Le ferry partait à 7 h.\nOn a dormi à l'hôtel.");
-  });
-
-  /** Une étape sans récit garde sa place : la retirer décalerait les suivantes. */
-  it("garde une place aux étapes muettes", () => {
-    expect(recitsParEtape(["paros", "sans-recit", "naxos"], souvenirs)).toHaveLength(3);
-    expect(recitsParEtape(["paros", "sans-recit", "naxos"], souvenirs)[1]).toBe("");
-  });
-
-  /** Un souvenir sans étape n'appartient au récit d'aucune. */
-  it("ignore un souvenir qui n'a pas d'étape", () => {
-    const recits = recitsParEtape(["paros"], [souvenir({ stepId: null, texte: "Orphelin." })]);
-
-    expect(recits).toEqual([""]);
+    expect(recits).toEqual([
+      "Le ferry partait à 7 h.\nOn a dormi à l'hôtel.",
+      "",
+      "La chambre donnait sur le port.",
+    ]);
   });
 });
 

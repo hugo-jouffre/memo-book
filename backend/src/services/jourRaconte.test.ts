@@ -169,8 +169,8 @@ describe("la journée du carnet", () => {
    */
   it("réunit deux séances qui racontent le même jour", () => {
     const groups = groupEntriesByDay([
-      entry({ capturedAt: new Date("2026-09-02T09:00:00Z"), livedDay: "2026-08-28" }),
-      entry({ capturedAt: new Date("2026-09-03T21:00:00Z"), livedDay: "2026-08-28" }),
+      entry({ capturedAt: new Date("2026-09-02T09:00:00Z"), printedDay: "2026-08-28" }),
+      entry({ capturedAt: new Date("2026-09-03T21:00:00Z"), printedDay: "2026-08-28" }),
     ]);
 
     expect(groups).toHaveLength(1);
@@ -180,8 +180,8 @@ describe("la journée du carnet", () => {
   /** L'ordre suit le jour vécu : une journée rattrapée revient à sa place. */
   it("remet une journée rattrapée avant celles qu'on a racontées avant elle", () => {
     const groups = groupEntriesByDay([
-      entry({ capturedAt: new Date("2026-09-02T09:00:00Z"), livedDay: "2026-08-30" }),
-      entry({ capturedAt: new Date("2026-09-03T09:00:00Z"), livedDay: "2026-08-27" }),
+      entry({ capturedAt: new Date("2026-09-02T09:00:00Z"), printedDay: "2026-08-30" }),
+      entry({ capturedAt: new Date("2026-09-03T09:00:00Z"), printedDay: "2026-08-27" }),
     ]);
 
     expect(groups.map((group) => group.key)).toEqual(["2026-08-27", "2026-08-30"]);
