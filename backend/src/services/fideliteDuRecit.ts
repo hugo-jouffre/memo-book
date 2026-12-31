@@ -1,4 +1,4 @@
-import { sansAttributions } from "./payloadValidator.js";
+import { SANS_RECIT, sansAttributions } from "./payloadValidator.js";
 
 /**
  * **Le metteur en page a-t-il réécrit le texte du voyageur ?** (T319)
@@ -18,10 +18,9 @@ import { sansAttributions } from "./payloadValidator.js";
  *    paraphrase les fait **disparaître en silence** : le sens de l'échec est
  *    le bon, on ne ment pas, mais rien ne le signale.
  *
- * ⚠️ **Ceci mesure, et ne corrige rien.** Le ticket demande de compter
- * d'abord, sur de vrais carnets : à zéro, un garde-fou suffira ; si ça arrive
- * vraiment, c'est le repli déterministe ou le prompt qu'il faut reprendre.
- * Décider avant de mesurer coûterait un rendu de plus à chaque composition.
+ * **Compté le 31/12/2026 (T337-E) : zéro réécriture** dans les carnets récents.
+ * Un garde-fou suffit donc : `jobs/structure.ts` refait sans modèle un carnet
+ * dont le texte a bougé (``ecartDeTexte``).
  */
 
 /** Un paragraphe du carnet qu'aucun souvenir ne contient. */
@@ -172,7 +171,8 @@ export function mesurerLaFidelite(
       let rang = -1;
       for (const trouve of sansAttributions(html).matchAll(PARAGRAPHE)) {
         const texte = normaliser(trouve[1] ?? "");
-        if (texte.length === 0) continue;
+        // « Journée sans récit enregistré » n'est pas du voyageur (T337-E).
+        if (texte.length === 0 || texte === normaliser(SANS_RECIT)) continue;
         rang += 1;
         mesure.paragraphes += 1;
 
@@ -226,4 +226,67 @@ export function resumeDeFidelite(mesure: MesureDeFidelite): string | null {
     `${mesure.recomposes} recomposés de plusieurs souvenirs, ` +
     `${mesure.introuvables.length} introuvables (${part} %)`
   );
+}
+
+/** Les mots de récit qui manquent au carnet, et ceux qui y sont en trop. */
+export interface EcartDeTexte {
+  manquants: number;
+  enTrop: number;
+}
+
+/** Les mots d'un texte, sans la ponctuation ni la typographie, et combien de fois. */
+function compterLesMots(textes: readonly string[]): Map<string, number> {
+  const compte = new Map<string, number>();
+  for (const texte of textes) {
+    for (const [mot] of normaliser(texte).normalize("NFC").matchAll(/[\p{L}\p{N}]+/gu)) {
+      compte.set(mot, (compte.get(mot) ?? 0) + 1);
+    }
+  }
+  return compte;
+}
+
+/**
+ * **Le carnet porte-t-il tous les mots des récits, et eux seuls ?** (T337-E)
+ *
+ * ``mesurerLaFidelite`` part du carnet : elle voit un mot inventé, pas une
+ * phrase oubliée ni un paragraphe imprimé deux fois. Ici on compte les mots des
+ * deux côtés. L'ordre n'y entre pas : ranger les pages est le travail du
+ * metteur en page.
+ *
+ * Rend `null` quand rien ne manque et rien n'est en trop.
+ */
+export function ecartDeTexte(
+  payload: Record<string, unknown>,
+  souvenirs: readonly SouvenirCompare[],
+): EcartDeTexte | null {
+  const days = Array.isArray(payload["days"]) ? (payload["days"] as unknown[]) : [];
+  const imprimes = days.flatMap((jour) => {
+    if (!jour || typeof jour !== "object") return [];
+    return CHAMPS_DE_RECIT.flatMap((champ) => {
+      const html = (jour as Record<string, unknown>)[champ];
+      if (typeof html !== "string") return [];
+      return [sansAttributions(html).replace(`<p>${SANS_RECIT}</p>`, " ")];
+    });
+  });
+
+  const attendus = compterLesMots(souvenirs.map((souvenir) => souvenir.transcript ?? ""));
+  const trouves = compterLesMots(imprimes);
+  const ecart: EcartDeTexte = { manquants: 0, enTrop: 0 };
+  for (const mot of new Set([...attendus.keys(), ...trouves.keys()])) {
+    const difference = (trouves.get(mot) ?? 0) - (attendus.get(mot) ?? 0);
+    if (difference < 0) ecart.manquants -= difference;
+    else ecart.enTrop += difference;
+  }
+  return ecart.manquants === 0 && ecart.enTrop === 0 ? null : ecart;
+}
+
+/**
+ * Faut-il refaire ce carnet sans modèle ? Un mot perdu, ajouté ou répété, ou
+ * les mêmes mots dans un autre ordre à l'intérieur d'une phrase.
+ */
+export function texteTouche(
+  payload: Record<string, unknown>,
+  souvenirs: readonly SouvenirCompare[],
+): boolean {
+  return ecartDeTexte(payload, souvenirs) !== null || mesurerLaFidelite(payload, souvenirs).introuvables.length > 0;
 }
