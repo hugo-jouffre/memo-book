@@ -78,6 +78,12 @@ interface FactEntry {
   continuesPrevious: boolean;
 
   /**
+   * **Le récit dont celui-ci complète l'étape** (T337-D2), la dernière ou une
+   * plus ancienne. Nul s'il ouvre la sienne, ou si le voyageur l'a séparé.
+   */
+  completesEntryId: string | null;
+
+  /**
    * **L'étape où le voyageur a mis ce récit lui-même** (T270) — « Déplacer
    * dans une autre étape ». Nulle d'ordinaire ; renseignée, elle passe devant
    * tout le découpage, `continuesPrevious` compris.
@@ -206,6 +212,8 @@ export interface StepPins {
  *   le dit, à la rédaction — lui seul lit les deux récits. « Et sinon, le
  *   soir, on est retournés au même bar » n'est pas une étape de plus.
  *   Le voyageur peut le défaire depuis la carte, et sa main l'emporte.
+ *   Depuis T337-D2, il peut aussi en compléter une **plus ancienne**
+ *   (``FactEntry/completesEntryId``) : « j'ai oublié de dire qu'à Kyoto… ».
  *   ⚠️ Un récit qui prolonge **le premier de la liste** ne prolonge rien : il
  *   ouvre l'étape, faute de précédent.
  * - Une **photo** rejoint l'étape choisie par le voyageur s'il y en a une,
@@ -225,6 +233,8 @@ export function groupIntoSteps(
   // passage : leur étape d'arrivée n'existe peut-être pas encore comme
   // groupe, et ils ne doivent surtout pas ouvrir la leur.
   const moved: FactEntry[] = [];
+  // Ceux qui complètent une étape : elle a pu être rangée après eux.
+  const completing: FactEntry[] = [];
 
   for (const entry of entries) {
     if (entry.kind === "photo") {
@@ -233,6 +243,10 @@ export function groupIntoSteps(
     }
     if (entry.pinnedStepId) {
       moved.push(entry);
+      continue;
+    }
+    if (entry.completesEntryId) {
+      completing.push(entry);
       continue;
     }
     // Prolonger le précédent, c'est le rejoindre : son groupe grandit, et
@@ -248,6 +262,25 @@ export function groupIntoSteps(
     const group: StepGroup = { place: placeOf(entry), entries: [entry], stepId: null, pinned: false };
     stories.push(group);
     storyOf.set(entry.id, group);
+  }
+
+  // **Compléter une étape, c'est rejoindre le récit qui la porte** (T337-D2).
+  // S'il n'est plus là — effacé, ou déplacé ailleurs à la main —, ceux qui le
+  // complétaient restent ensemble : le premier rouvre l'étape, les autres le
+  // rejoignent.
+  while (completing.length > 0) {
+    const next = Math.max(0, completing.findIndex((entry) => storyOf.has(entry.completesEntryId!)));
+    const [entry] = completing.splice(next, 1);
+    const anchor = entry!.completesEntryId!;
+    let group = storyOf.get(anchor);
+    if (group) {
+      group.entries.push(entry!);
+    } else {
+      group = { place: placeOf(entry!), entries: [entry!], stepId: null, pinned: false };
+      stories.push(group);
+      storyOf.set(anchor, group);
+    }
+    storyOf.set(entry!.id, group);
   }
 
   // Une étape choisie qui n'a plus son récit (effacé) garde ses photos — et
@@ -435,6 +468,7 @@ export async function refreshTripFacts(prisma: PrismaClient, memoId: string, now
           stepId: true,
           insights: true,
           continuesPreviousStep: true,
+          completesEntryId: true,
           separatedByTraveller: true,
           pinnedStepId: true,
           capturedPlaceName: true,
@@ -456,6 +490,7 @@ export async function refreshTripFacts(prisma: PrismaClient, memoId: string, now
         cdnUrl: row.media?.cdnUrl ?? null,
         // La main l'emporte sur la machine, comme partout ici.
         continuesPrevious: row.continuesPreviousStep && !row.separatedByTraveller,
+        completesEntryId: row.separatedByTraveller ? null : row.completesEntryId,
         pinnedStepId: row.pinnedStepId,
         capturedPlaceName: row.capturedPlaceName,
         // **Les jours vécus, main comprise** (T288) : la résolution se fait

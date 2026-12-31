@@ -20,6 +20,7 @@ import { createHarness, registerAccount, resetDatabase, type TestHarness } from 
 class DatingRedactor extends FakeRedactor {
   livedFrom: string | null = null;
   livedTo: string | null = null;
+  completesStep = 0;
   place: string | null = null;
 
   override async redact(input: RedactionInput): Promise<RedactionResult> {
@@ -28,6 +29,7 @@ class DatingRedactor extends FakeRedactor {
       ...base,
       livedFrom: this.livedFrom,
       livedTo: this.livedTo,
+      completesStep: this.completesStep,
       insights: this.place
         ? { ...base.insights, currentPlace: this.place, cities: [this.place] }
         : base.insights,
@@ -47,6 +49,7 @@ beforeEach(async () => {
   await resetDatabase(harness.prisma);
   redactor.livedFrom = null;
   redactor.livedTo = null;
+  redactor.completesStep = 0;
   redactor.place = null;
   owner = await registerAccount(harness.app);
 });
@@ -181,7 +184,7 @@ describe("la date d'une étape", () => {
     redactor.livedFrom = "2026-08-29";
     await tell(memoId, "Et le lendemain, la plage de galets au bout du chemin.");
 
-    // Les deux récits font deux étapes (`continuesPrevious` est faux chez le
+    // Les deux récits font deux étapes (`completesStep` est nul chez le
     // rédacteur simulé) : chacune porte le jour qu'elle raconte.
     const trip = await readTrip(memoId);
     expect(trip.steps.map((step) => step.startDate)).toEqual([
@@ -201,6 +204,28 @@ describe("la date d'une étape", () => {
     expect(reunited.steps).toHaveLength(1);
     expect(reunited.steps[0]?.startDate).toBe("2026-08-28T00:00:00.000Z");
     expect(reunited.steps[0]?.endDate).toBe("2026-08-29T00:00:00.000Z");
+  });
+
+  /** Trois étapes plus tard, un oubli rejoint la première (T337-D2). */
+  it("complète une étape ancienne, sauf si les jours se contredisent", async () => {
+    const memoId = await createTrip();
+    redactor.livedFrom = "2026-08-28";
+    await tell(memoId, "Hier, la montée au monastère sous un soleil de plomb.");
+    redactor.livedFrom = "2026-08-29";
+    await tell(memoId, "Et le lendemain, la plage de galets au bout du chemin.");
+
+    redactor.livedFrom = null;
+    redactor.completesStep = 1;
+    await tell(memoId, "J'ai oublié de dire qu'au monastère un moine nous avait offert du raisin.");
+    expect((await readTrip(memoId)).steps).toHaveLength(2);
+    const stories = await harness.prisma.entry.findMany({ where: { memoId }, orderBy: { capturedAt: "asc" } });
+    expect(stories[2]?.completesEntryId).toBe(stories[0]?.id);
+    expect(stories[2]?.stepId).toBe(stories[0]?.stepId);
+
+    // Celui-ci raconte le 30 : ce n'est pas la suite d'une étape du 28.
+    redactor.livedFrom = "2026-08-30";
+    await tell(memoId, "Le jour d'après on a pris un bateau pour la petite île d'en face.");
+    expect((await readTrip(memoId)).steps).toHaveLength(3);
   });
 });
 

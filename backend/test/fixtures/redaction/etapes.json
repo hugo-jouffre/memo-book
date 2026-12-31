@@ -1,0 +1,26 @@
+{
+  "name": "Compléter la bonne étape",
+  "why": "Exemples inventés pour T337-D2 : chacun dit si un récit ouvre une étape ou en complète une, et laquelle.",
+  "memo": { "title": "Japon 2026", "startDate": "2026-11-09", "endDate": "2026-11-29", "destination": "Japon" },
+  "timeZone": "Asia/Tokyo",
+  "sentAt": "2026-11-19T12:00:00Z",
+  "steps": [
+    { "number": 1, "place": "Tokyo", "title": "Premiers pas à Shinjuku", "livedFrom": "2026-11-10", "livedTo": null, "text": "On a posé les valises et marché dans Shinjuku jusqu'à ne plus sentir nos jambes." },
+    { "number": 2, "place": "Nikko", "title": "Les temples dans la brume", "livedFrom": "2026-11-12", "livedTo": null, "text": "Il pleuvait des cordes sur Nikko, et les temples sortaient de la brume un par un." },
+    { "number": 3, "place": "Kyoto", "title": "Les mille portes d'Inari", "livedFrom": "2026-11-14", "livedTo": null, "text": "On a grimpé sous les portes rouges jusqu'au sommet, presque seuls au lever du jour." },
+    { "number": 4, "place": "Kyoto", "title": "Une leçon de thé", "livedFrom": "2026-11-15", "livedTo": null, "text": "Une dame très patiente nous a appris à tourner le bol trois fois avant de boire." },
+    { "number": 5, "place": "Osaka", "title": "Dotonbori la nuit", "livedFrom": "2026-11-18", "livedTo": null, "text": "On a mangé des takoyaki brûlants sous les néons, dans un petit bar tenu par un couple." }
+  ],
+  "examples": [
+    { "id": "suite-du-soir", "why": "La même soirée continue : la dernière étape.", "transcript": "Et sinon, après les takoyaki, on est restés dans le même petit bar jusqu'à la fermeture, le patron nous a offert un saké.", "expected": 5 },
+    { "id": "oubli-ancien", "why": "Un oubli qui nomme une scène ancienne.", "transcript": "Ah, j'ai oublié de dire qu'à Nikko, pendant qu'on visitait les temples sous la pluie, un moine nous a prêté son parapluie.", "expected": 2 },
+    { "id": "deux-etapes-meme-ville", "why": "Deux étapes à Kyoto : la scène désigne la bonne.", "transcript": "Pour revenir à la leçon de thé, la dame nous a aussi donné une petite boîte de matcha en partant.", "expected": 4 },
+    { "id": "sans-nommer-le-lieu", "why": "La scène suffit, sans le nom de la ville.", "transcript": "Je repense aux portes rouges, je voulais ajouter qu'on avait croisé un chat endormi tout en haut.", "expected": 3 },
+    { "id": "nouvelle-etape", "why": "Un nouveau lieu ouvre une étape.", "transcript": "Aujourd'hui on est allés à Nara, les cerfs nous ont suivis partout et Clara s'est fait voler son plan.", "expected": 0 },
+    { "id": "meme-ville-autre-scene", "why": "Le même lieu ne suffit pas.", "transcript": "Ce matin à Osaka on a visité le château, il y avait une vue immense depuis le dernier étage.", "expected": 0 },
+    { "id": "meme-jour-autre-scene", "why": "Le même jour ne suffit pas.", "transcript": "Hier matin, avant Dotonbori, on avait passé trois heures à l'aquarium devant le requin-baleine.", "expected": 0 },
+    { "id": "retour-au-meme-endroit", "why": "Y retourner un autre jour est une autre étape.", "transcript": "Aujourd'hui on est retournés à Nikko, cette fois sous un grand soleil, et on a marché jusqu'à la cascade.", "expected": 0 },
+    { "id": "comparaison", "why": "Comparer n'est pas compléter.", "transcript": "On a dîné à Kobe ce soir, c'était encore meilleur que les takoyaki de Dotonbori.", "expected": 0 },
+    { "id": "hesitation", "why": "Deux étapes possibles à Kyoto : on ne choisit pas au hasard.", "transcript": "J'ai oublié de dire qu'à Kyoto on avait très bien mangé, dans une petite rue, un bol de nouilles.", "expected": 0 }
+  ]
+}

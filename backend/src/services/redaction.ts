@@ -152,6 +152,24 @@ export interface RedactedNeighbour {
 }
 
 /**
+ * **Une étape que ce récit peut compléter** (T337-D2) : toutes celles du carnet,
+ * en une ligne chacune. L'écrivain n'en lit que les trois dernières en entier.
+ */
+export interface CompletableStep {
+  number: number;
+  placeName: string | null;
+  title: string | null;
+  livedFrom: Date | null;
+  livedTo: Date | null;
+  /** Le récit qui porte l'étape : c'est lui qu'on retient, un numéro change. */
+  entryId: string;
+  /** Un de ses récits porte déjà un quiz : un seul par étape. */
+  hasQuiz: boolean;
+  /** C'est elle qu'on vient de raconter : « et sinon, le soir » la prolonge. */
+  isLatest: boolean;
+}
+
+/**
  * Le sujet d'une précision qui **corrige** le texte : le vocal dicté après
  * « J'aimerais faire des modifications à l'oral » (Hugo, 12/10/2026). Elle
  * remplace ce qu'elle contredit au lieu de s'ajouter à la suite.
@@ -269,6 +287,8 @@ export interface RedactionInput {
   coherenceSheet: CoherenceSheet;
   /** Étapes précédentes, de la plus ancienne à la plus récente. */
   previous: RedactedNeighbour[];
+  /** Les étapes déjà racontées, dans l'ordre du voyage. Absent : aucune. */
+  completable?: CompletableStep[];
   /**
    * Ce que le carnet entier a déjà employé, au-delà des trois dernières
    * étapes : sans eux, « jamais deux fois le même encart » est une règle que
@@ -527,19 +547,15 @@ export interface RedactionResult {
    */
   doubts: string[];
   /**
-   * **Ce souvenir continue le précédent** : les deux ne font qu'une étape du
-   * carnet (Hugo, 28/10/2026 — « 1 message n'est pas toujours égal à
-   * 1 étape »).
+   * **L'étape que ce souvenir complète**, par son numéro, ou 0 s'il ouvre la
+   * sienne (T337-D2). Un récit n'est pas toujours une étape (Hugo, 28/10/2026) :
+   * « et sinon, le soir, on est retournés au même bar » prolonge la dernière,
+   * « j'ai oublié de dire qu'à Kyoto… » en complète une plus ancienne.
    *
-   * C'est l'écrivain qui tranche, parce qu'il est le seul à lire les deux :
-   * il reçoit déjà les souvenirs voisins (``RedactedNeighbour``). « Et sinon,
-   * le soir, on est retournés au même bar » prolonge le récit de la journée ;
-   * « le lendemain on a pris la route du sud » en ouvre un autre.
-   *
-   * Faux le plus souvent : un souvenir fait son étape, et c'est la règle du
-   * fil comme de l'accueil.
+   * C'est l'écrivain qui tranche, il est le seul à lire les deux. Zéro le plus
+   * souvent, et ce qu'il rend se vérifie (``completedStepOf``).
    */
-  continuesPrevious: boolean;
+  completesStep: number;
   /**
    * **Les moments distincts entendus dans ce seul récit** (Hugo, 28/10/2026 —
    * « 1 message n'est pas toujours égal à 1 étape »).
@@ -1167,15 +1183,19 @@ const REDACTION_SCHEMA = {
         "Vide le plus souvent — un mot que le contexte rend certain se corrige sans doute.",
       items: { type: "string" },
     },
-    continuesPrevious: {
-      type: "boolean",
+    // Un entier, et non un « entier ou null » : il remplace un booléen dans le
+    // bloc qui a déjà fait dépasser la grammaire, et ne l'alourdit pas.
+    completesStep: {
+      type: "integer",
       description:
-        "true UNIQUEMENT si ce souvenir prolonge le souvenir précédent (« Ce qui a été raconté " +
-        "avant ») : le même moment, la même scène, repris là où il s'était arrêté — « et sinon, " +
-        "le soir, on est retournés au même bar », « j'ai oublié de dire que… ». Les deux ne " +
-        "feront alors qu'une seule étape du carnet. false dans tous les autres cas, et c'est le " +
-        "cas le plus fréquent : un nouveau lieu, un autre jour, une autre scène ouvrent une " +
-        "étape, même au même endroit. Sans souvenir précédent, toujours false.",
+        "Le numéro de l'étape déjà racontée que ce souvenir COMPLÈTE, pris dans « Les étapes du " +
+        "carnet » — ou 0 s'il ouvre sa propre étape, et c'est le cas le plus fréquent. Il en " +
+        "complète une quand il en reprend le même moment, la même scène. Soit la dernière " +
+        "racontée, reprise là où elle s'était arrêtée : « et sinon, le soir, on est retournés au " +
+        "même bar ». Soit une plus ancienne, que ses mots désignent clairement : « j'ai oublié de " +
+        "dire qu'à Kyoto, dans ce temple… ». Le même lieu ou le même jour ne suffit PAS : un " +
+        "nouveau lieu, un autre jour, une autre scène ouvrent une étape, même au même endroit. " +
+        "0 dès que tu hésites, et 0 sans étape déjà racontée.",
     },
     moments: {
       type: "array",
@@ -1233,7 +1253,7 @@ const REDACTION_SCHEMA = {
     "livedFrom",
     "livedTo",
     "doubts",
-    "continuesPrevious",
+    "completesStep",
     "moments",
     "namesToConfirm",
   ],
@@ -1244,7 +1264,7 @@ const REDACTION_SCHEMA = {
  * **Le schéma part en deux, et c'est une contrainte d'Anthropic** (04/11/2026).
  *
  * Une sortie contrainte par schéma est compilée en grammaire, et celle-ci a
- * une taille maximale. Les champs `continuesPrevious` et `moments`, arrivés
+ * une taille maximale. Les champs `continuesPrevious` (devenu `completesStep`) et `moments`, arrivés
  * les 29-30/10/2026 avec le groupement et le découpage des étapes, ont fait
  * passer le schéma au-dessus : depuis, **chaque rédaction est refusée** par un
  * 400 « The compiled grammar is too large », avant même de commencer. La
@@ -1272,7 +1292,7 @@ const RECIT_KEYS = [
   "quiz",
   "doubts",
   "namesToConfirm",
-  "continuesPrevious",
+  "completesStep",
   "moments",
 ] as const;
 
@@ -1459,6 +1479,50 @@ function toldDays(from: Date | null | undefined, to: Date | null | undefined): s
 }
 
 /**
+ * Toutes les étapes du carnet, une ligne chacune (T337-D2) : de quoi reconnaître
+ * celle dont « j'ai oublié de dire qu'à Kyoto » parle.
+ */
+function completableLines(steps: readonly CompletableStep[]): string[] {
+  if (steps.length === 0) return [];
+  return [
+    "",
+    "## Les étapes du carnet",
+    "Pour `completesStep` seulement : ce souvenir en complète peut-être une. Le plus souvent, aucune.",
+    ...steps.map((step) =>
+      [
+        `- Étape ${step.number}`,
+        step.placeName ?? "lieu inconnu",
+        toldDays(step.livedFrom, step.livedTo) ?? "jour inconnu",
+        ...(step.title ? [`« ${step.title} »`] : []),
+        ...(step.isLatest ? ["la dernière racontée"] : []),
+      ].join(" — "),
+    ),
+  ];
+}
+
+/**
+ * **L'étape complétée, vérifiée** (T337-D2) — ou `null`, et le récit ouvre la
+ * sienne.
+ *
+ * Un numéro absent de la liste ne désigne rien. Et deux jours connus qui ne se
+ * touchent pas se contredisent : un récit du 20 n'est pas la suite d'une étape
+ * du 12, quoi qu'en dise l'écrivain. Un jour inconnu, lui, ne contredit rien.
+ */
+export function completedStepOf(
+  number: number,
+  steps: readonly CompletableStep[],
+  told: { from: Date | null; to: Date | null },
+): CompletableStep | null {
+  const step = steps.find((candidate) => candidate.number === number);
+  if (!step) return null;
+  if (!step.livedFrom || !told.from) return step;
+  const overlaps =
+    told.from.getTime() <= (step.livedTo ?? step.livedFrom).getTime() &&
+    (told.to ?? told.from).getTime() >= step.livedFrom.getTime();
+  return overlaps ? step : null;
+}
+
+/**
  * **Comment poser un jour dit en mots** (T337-C). Chaque repère a son point de
  * départ, et c'est de s'en tromper que viennent les dates fausses : « le
  * lendemain » se comptait depuis l'envoi, faute de savoir où en était le récit.
@@ -1585,6 +1649,8 @@ export function buildRedactionPrompt(input: RedactionInput): string {
       );
     }
   }
+
+  lines.push(...completableLines(input.completable ?? []));
 
   // La manière d'être rédigé se pose juste avant la matière : c'est la
   // dernière consigne que l'écrivain lit avant la transcription. Elle est
@@ -1854,14 +1920,22 @@ export class AnthropicRedactor implements Redactor {
     };
   }
 
-  async redact(input: RedactionInput): Promise<RedactionResult> {
-    const recit = await this.demander<RecitPart>(
+  /**
+   * Le premier appel, seul. Public pour le banc des étapes
+   * (`scripts/etapes-eval.ts`) : juger `completesStep` n'a pas à payer le relevé.
+   */
+  async raconter(input: RedactionInput): Promise<RecitPart> {
+    return this.demander<RecitPart>(
       "recit",
       RECIT_SCHEMA,
       buildRedactionPrompt(input),
       this.effort,
       RECIT_MAX_TOKENS,
     );
+  }
+
+  async redact(input: RedactionInput): Promise<RedactionResult> {
+    const recit = await this.raconter(input);
 
     const releve = await this.relever(input, recit.text);
 
@@ -1933,7 +2007,7 @@ export class FakeRedactor implements Redactor {
       // Le faux rédacteur ne juge pas ce qui tient ensemble : chaque souvenir
       // fait son étape, comme avant le 28/10/2026. Les tests qui veulent un
       // groupement posent la colonne eux-mêmes.
-      continuesPrevious: false,
+      completesStep: 0,
       // Le faux rédacteur n'entend qu'un moment : les tests qui veulent un
       // découpage posent la proposition eux-mêmes.
       moments: [],

@@ -182,7 +182,7 @@ describe("ce qu'on demande au modèle, et ce qu'on en ressort", () => {
           quiz: null,
           doubts: [],
           namesToConfirm: [],
-          continuesPrevious: false,
+          completesStep: 0,
           moments: [],
         },
         {

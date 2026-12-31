@@ -119,6 +119,7 @@ const story = (id: string, options: { place?: string; hand?: string } = {}): Fac
   insights: { ...EMPTY_INSIGHTS, ...(options.place ? { currentPlace: options.place } : {}) },
   cdnUrl: null,
   continuesPrevious: false,
+  completesEntryId: null,
   pinnedStepId: null,
   capturedPlaceName: null,
   pinnedPlaceName: options.hand ?? null,
