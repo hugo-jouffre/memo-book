@@ -240,7 +240,7 @@ export interface ConversationReply {
    * `payload.callToAction` ; le sérialiseur le résout pour chaque lecteur.
    */
   callToActionId: CallToActionId | null;
-  /** Qui a parlé : `claude-sonnet-5`, `heuristic`, `fake`. Tracé sur la bulle. */
+  /** Qui a parlé : `claude-opus-5-6`, `heuristic`, `fake`. Tracé sur la bulle. */
   model: string;
   /**
    * Le nombre de photos que la bulle demande, quand elle en demande : rangé

@@ -105,7 +105,7 @@ const schema = z.object({
    * le carnet reste générable, avec un texte simplement nettoyé.
    */
   ANTHROPIC_API_KEY: z.string().default(""),
-  ANTHROPIC_REDACTION_MODEL: z.string().default("claude-opus-5"),
+  ANTHROPIC_REDACTION_MODEL: z.string().default("claude-opus-5-6"),
   /**
    * L'effort de réflexion de la rédaction — ce qui fait l'essentiel de son
    * temps (Hugo, 18/10/2026 : « la retranscription des étapes est un peu trop
@@ -114,11 +114,12 @@ const schema = z.object({
    */
   ANTHROPIC_REDACTION_EFFORT: z.enum(["low", "medium", "high"]).default("medium"),
   /**
-   * La voix de MEMO dans le chat — `docs/conversation.md`. Un modèle plus
-   * rapide que la rédaction : un tour se joue en quelques secondes, sous les
-   * yeux du voyageur. Sans clé, le moteur de règles répond.
+   * La voix de MEMO dans le chat — `docs/conversation.md`. Le même modèle que
+   * la rédaction depuis le 31/12/2026, à l'effort `low` : un tour se joue en
+   * quelques secondes, sous les yeux du voyageur. Son réglage reste à part, pour
+   * pouvoir revenir à un modèle plus rapide sans toucher à la rédaction. Sans clé, le moteur de règles répond.
    */
-  ANTHROPIC_CONVERSATION_MODEL: z.string().default("claude-sonnet-5"),
+  ANTHROPIC_CONVERSATION_MODEL: z.string().default("claude-opus-5-6"),
   /**
    * Le plafond anti-abus de la conversation : des tours du voyageur par
    * carnet et par jour UTC. Ferme la porte à un script, pas à un voyageur.

@@ -66,7 +66,7 @@ const { values, positionals } = parseArgs({
     label: { type: "string" },
     until: { type: "string" },
     scene: { type: "string", default: SCENE_PATH },
-    model: { type: "string", default: process.env.ANTHROPIC_REDACTION_MODEL ?? "claude-opus-5" },
+    model: { type: "string", default: process.env.ANTHROPIC_REDACTION_MODEL ?? "claude-opus-5-6" },
     effort: { type: "string", default: process.env.ANTHROPIC_REDACTION_EFFORT ?? "high" },
     manner: { type: "string" },
     notes: { type: "string" },

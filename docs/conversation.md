@@ -20,7 +20,7 @@ savoir lequel :
 
 | Agent | Ce qu'il fait pour MEMO | État |
 |---|---|---|
-| **Conversation** (`agent-conversation.md`) | Sa voix : écouter, reformuler, relancer, classer ce qu'on lui dit | En production (Claude Sonnet 5) — le fichier **est** le prompt système |
+| **Conversation** (`agent-conversation.md`) | Sa voix : écouter, reformuler, relancer, classer ce qu'on lui dit | En production (Claude Opus 5.6) — le fichier **est** le prompt système |
 | **Transcription & Rédaction** (`agent-transcription.md`) | Son écrivain : transformer un vocal en texte fidèle et agréable à lire | En production (OpenAI `gpt-4o-transcribe`, puis Claude Opus 5) |
 | **Photo** (`agent-photo.md`) | Choisir et ordonner les photos d'un souvenir | Non implémenté — phase 2 |
 | **Mise en page** (`agent-layout.md`) | Composer le carnet sans réécrire un mot | En production, à l'aperçu |
@@ -1115,7 +1115,7 @@ attend donc son voyage au lieu d'être refusé — et perdu.
 | Supprimer | `DELETE /v1/trips/:id/chat` | Propriétaire seul, 403 sinon |
 | Supprimer un souvenir | `DELETE /v1/entries/:id` (existe) | Le souvenir, son fichier, **et les bulles qui le montraient** (§ 6 ter) |
 | Déplacer une bulle | `POST /v1/trips/:id/chat/:messageId/step` | Des photos seulement ; épingle l'étape sur la bulle, que `pinnedSteps` fait passer devant le découpage (§ 6 ter) |
-| Répondre | job `memobook.converse` | `AnthropicResponder` (Sonnet 5, prompt = `agents/agent-conversation.md`, sortie JSON contrainte : bulles, classement, puces, relance, rose/épine/graine, `callToActionId`) → repli `HeuristicResponder` sans clé Anthropic → `FakeResponder` sous `PIPELINE_MODE=fake`, en CI et dans les tests |
+| Répondre | job `memobook.converse` | `AnthropicResponder` (Opus 5.6, prompt = `agents/agent-conversation.md`, sortie JSON contrainte : bulles, classement, puces, relance, rose/épine/graine, `callToActionId`) → repli `HeuristicResponder` sans clé Anthropic → `FakeResponder` sous `PIPELINE_MODE=fake`, en CI et dans les tests |
 | Le crédit du jour | `backend/src/services/dailyCredit.ts`, table `trip_daily_usage` | Décompté sous le verrou du voyage ; servi en `dailyCredit` ; refus `429 daily_credit_exhausted` (§ 6 bis) |
 | Un bouton | `payload.callToAction = { id }` → `message.callToAction` | Catalogue `callsToAction.ts`, résolu pour chaque lecteur (§ 6 bis) |
 | Ce que MEMO a déjà demandé | `memos.conversationState` | `roseEpineGraineAskedFor`, `closingAskedFor`, et pour l'étape manquante `gapAskedFor`, `gapOffered`, `gapDeclines`, `gapLastAskedAt`, `tellingDay` (§ 6 bis) |
@@ -1124,8 +1124,8 @@ attend donc son voyage au lieu d'être refusé — et perdu.
 Le détail — champs, codes d'erreur, tests, phasage en quatre PR — est dans le
 plan de la branche `atelier-conversation` et sera reporté dans
 `archive/ui-development-journal.md` § 14.1 à mesure. Le choix du moteur lui-même — pourquoi
-Sonnet 5 ici et Opus 5 pour la rédaction, ce que ça coûte, et ce qui ferait
-changer d'avis — est dans [`modeles-ia.md`](modeles-ia.md) (23/09/2026).
+Opus 5.6 ici comme pour la rédaction, ce que ça coûte, et ce qui ferait
+changer d'avis — est dans [`modeles-ia.md`](modeles-ia.md) (31/12/2026).
 
 ## 13. Comment on saura que MEMO est bon
 

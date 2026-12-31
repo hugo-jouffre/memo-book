@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Logger } from "pino";
 import { loadConversationRules } from "../lib/templates.js";
 import { logModelUsage } from "./modelUsage.js";
+import { texteDeLaReponse } from "./reponseClaude.js";
 import {
   ASIDE_LIMIT,
   HISTORY_TEXT_LIMIT,
@@ -39,6 +40,15 @@ import {
   type SuggestionId,
   type SuggestionIntent,
 } from "./conversationCopy.js";
+
+/**
+ * Les plafonds de sortie du chat. **La réflexion se compte dedans**, et Opus 5.6
+ * réfléchit à chaque appel, sans qu'on puisse l'en empêcher : les anciens
+ * (2 000, 1 000 et 400) laissaient trop peu de place au texte. Seuls les jetons
+ * produits sont facturés, un plafond large ne coûte rien en soi.
+ */
+const TOUR_MAX_TOKENS = 8_000;
+const PETITE_REPONSE_MAX_TOKENS = 4_000;
 
 /**
  * MEMO, pour de vrai — `docs/conversation.md`, `agents/agent-conversation.md`.
@@ -89,7 +99,7 @@ export class AnthropicResponder implements MemoResponder {
     const response = await this.client.messages.create({
       model: this.model,
       // Trois bulles courtes : le plafond sert à la réflexion, pas au texte.
-      max_tokens: 2_000,
+      max_tokens: TOUR_MAX_TOKENS,
       thinking: { type: "adaptive" },
       output_config: {
         // `low` et non `high` : un tour de conversation se décide en quelques
@@ -102,7 +112,7 @@ export class AnthropicResponder implements MemoResponder {
       messages: [{ role: "user", content: buildUserPrompt(input) }],
     });
 
-    logModelUsage(this.logger, "reponse", this.model, 2_000, response.usage);
+    logModelUsage(this.logger, "reponse", this.model, TOUR_MAX_TOKENS, response.usage);
 
     // À vérifier avant `content` : un refus renvoie un 200 avec un tableau
     // vide, et `content[0]` planterait sur un récit parfaitement anodin.
@@ -113,8 +123,7 @@ export class AnthropicResponder implements MemoResponder {
       throw new Error("La réponse s'est arrêtée avant la fin.");
     }
 
-    const text = response.content.find((block) => block.type === "text")?.text;
-    if (!text) throw new Error("Le modèle n'a produit aucun texte exploitable.");
+    const text = texteDeLaReponse(response);
 
     return validateReply(toReply(JSON.parse(text) as RawReply, received, this.model), input);
   }
@@ -127,7 +136,7 @@ export class AnthropicResponder implements MemoResponder {
   async gatherContext(input: TripContextTurnInput): Promise<TripContextTurnReply> {
     const response = await this.client.messages.create({
       model: this.model,
-      max_tokens: 2_000,
+      max_tokens: TOUR_MAX_TOKENS,
       thinking: { type: "adaptive" },
       output_config: {
         effort: "low",
@@ -137,12 +146,11 @@ export class AnthropicResponder implements MemoResponder {
       messages: [{ role: "user", content: buildTripContextPrompt(input) }],
     });
 
-    logModelUsage(this.logger, "contexte", this.model, 2_000, response.usage);
+    logModelUsage(this.logger, "contexte", this.model, TOUR_MAX_TOKENS, response.usage);
 
     if (response.stop_reason === "refusal") throw new Error("Le modèle a refusé ce tour de contexte.");
     if (response.stop_reason === "max_tokens") throw new Error("La réponse s'est arrêtée avant la fin.");
-    const text = response.content.find((block) => block.type === "text")?.text;
-    if (!text) throw new Error("Le modèle n'a produit aucun texte exploitable.");
+    const text = texteDeLaReponse(response);
 
     const raw = JSON.parse(text) as RawTripContext;
     const acknowledgement = raw.acknowledgement?.trim() ?? "";
@@ -181,7 +189,7 @@ export class AnthropicResponder implements MemoResponder {
   async askMissingDay(input: MissingDayTurnInput): Promise<MissingDayTurnReply> {
     const response = await this.client.messages.create({
       model: this.model,
-      max_tokens: 1_000,
+      max_tokens: PETITE_REPONSE_MAX_TOKENS,
       thinking: { type: "adaptive" },
       output_config: {
         effort: "low",
@@ -191,12 +199,11 @@ export class AnthropicResponder implements MemoResponder {
       messages: [{ role: "user", content: buildMissingDayPrompt(input) }],
     });
 
-    logModelUsage(this.logger, "journee-manquante", this.model, 1_000, response.usage);
+    logModelUsage(this.logger, "journee-manquante", this.model, PETITE_REPONSE_MAX_TOKENS, response.usage);
 
     if (response.stop_reason === "refusal") throw new Error("Le modèle a refusé la question du trou.");
     if (response.stop_reason === "max_tokens") throw new Error("La réponse s'est arrêtée avant la fin.");
-    const text = response.content.find((block) => block.type === "text")?.text;
-    if (!text) throw new Error("Le modèle n'a produit aucun texte exploitable.");
+    const text = texteDeLaReponse(response);
 
     const raw = JSON.parse(text) as { text?: string | null };
     return { text: acceptableMissingDay(raw.text ?? ""), model: this.model };
@@ -205,7 +212,8 @@ export class AnthropicResponder implements MemoResponder {
   async suggestTheme(input: TripThemeTurnInput): Promise<TripThemeTurnReply> {
     const response = await this.client.messages.create({
       model: this.model,
-      max_tokens: 400,
+      max_tokens: PETITE_REPONSE_MAX_TOKENS,
+      thinking: { type: "adaptive" },
       output_config: {
         effort: "low",
         format: { type: "json_schema", schema: tripThemeSchema() },
@@ -214,12 +222,11 @@ export class AnthropicResponder implements MemoResponder {
       messages: [{ role: "user", content: buildTripThemePrompt(input) }],
     });
 
-    logModelUsage(this.logger, "theme", this.model, 400, response.usage);
+    logModelUsage(this.logger, "theme", this.model, PETITE_REPONSE_MAX_TOKENS, response.usage);
 
     if (response.stop_reason === "refusal") throw new Error("Le modèle a refusé le thème.");
     if (response.stop_reason === "max_tokens") throw new Error("La réponse s'est arrêtée avant la fin.");
-    const text = response.content.find((block) => block.type === "text")?.text;
-    if (!text) throw new Error("Le modèle n'a produit aucun texte exploitable.");
+    const text = texteDeLaReponse(response);
 
     const raw = JSON.parse(text) as { slug?: string | null };
     return { slug: acceptableTripTheme(raw.slug ?? null, input.themes), model: this.model };

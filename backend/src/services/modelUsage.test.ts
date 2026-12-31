@@ -28,7 +28,7 @@ describe("le compteur de jetons", () => {
   it("écrit ce qu'un appel a consommé, cache compris", () => {
     const { logger, infos } = logueurQuiGarde();
 
-    logModelUsage(logger, "recit", "claude-opus-5", 64_000, {
+    logModelUsage(logger, "recit", "claude-opus-5-6", 64_000, {
       input_tokens: 2_400,
       output_tokens: 6_000,
       cache_read_input_tokens: 25_900,
@@ -38,7 +38,7 @@ describe("le compteur de jetons", () => {
     expect(infos).toHaveLength(1);
     expect(infos[0]).toMatchObject({
       step: "recit",
-      model: "claude-opus-5",
+      model: "claude-opus-5-6",
       inputTokens: 2_400,
       outputTokens: 6_000,
       // Les règles d'écriture relues depuis le cache : 10 % du tarif d'entrée,
@@ -54,7 +54,7 @@ describe("le compteur de jetons", () => {
 
     // 58 000 sur 64 000 : l'appel a réussi. Le suivant, sur un carnet d'un
     // souvenir de plus, ne réussira pas — c'est tout l'intérêt de l'alerte.
-    logModelUsage(logger, "recit", "claude-opus-5", 64_000, { output_tokens: 58_000 });
+    logModelUsage(logger, "recit", "claude-opus-5-6", 64_000, { output_tokens: 58_000 });
 
     expect(infos).toHaveLength(1);
     expect(alertes).toHaveLength(1);
@@ -64,7 +64,7 @@ describe("le compteur de jetons", () => {
   it("se tait quand il reste de la marge", () => {
     const { logger, alertes } = logueurQuiGarde();
 
-    logModelUsage(logger, "recit", "claude-opus-5", 64_000, { output_tokens: 6_000 });
+    logModelUsage(logger, "recit", "claude-opus-5-6", 64_000, { output_tokens: 6_000 });
 
     expect(alertes).toHaveLength(0);
     expect(modelUsageLine("recit", "m", 64_000, { output_tokens: 6_000 }).headroomPercent).toBe(91);

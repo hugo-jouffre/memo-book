@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
  * avec un `fetch` simulé, sans réseau ni clé.
  *
  * Le jour 8 du carnet de Gaëlle sortait « coupé avant la fin » à chaque
- * génération (Paul, 21/12/2026) : `claude-opus-5` réfléchit par défaut, sa
+ * génération (Paul, 21/12/2026) : `claude-opus-5-6` réfléchit par défaut, sa
  * réflexion se compte dans `max_tokens`, et 16 000 ne suffisaient pas. La
  * rédaction et l'analyse demandent maintenant 64 000 jetons, en diffusion,
  * comme le back-end (`RECIT_MAX_TOKENS`, `redaction.ts`).
@@ -57,7 +57,7 @@ function diffusion(texte: string, stopReason: string | null, { coupure = 7 } = {
 }
 
 const page = { understanding: { heart: "la vieille ville à pied" }, title: "La vieille Lisbonne à pied", text: "On marche, on monte, on monte… Pas mal d'escaliers !", doubts: [] };
-const corps = { fournisseur: "anthropic", cleAnthropic: "cle-de-test", modele: "claude-opus-5", systeme: "Tu es l'écrivain.", message: "Le vocal." };
+const corps = { fournisseur: "anthropic", cleAnthropic: "cle-de-test", modele: "claude-opus-5-6", systeme: "Tu es l'écrivain.", message: "Le vocal." };
 
 describe("le moteur navigateur", () => {
   it("rédige en diffusion, avec un plafond qui laisse la place à la réflexion", async () => {
@@ -69,7 +69,7 @@ describe("le moteur navigateur", () => {
     const resultat = await M.rediger(corps);
     expect(resultat).toEqual(page);
     expect(appels).toHaveLength(1);
-    expect(appels[0]!.corps).toMatchObject({ model: "claude-opus-5", stream: true, max_tokens: 64000 });
+    expect(appels[0]!.corps).toMatchObject({ model: "claude-opus-5-6", stream: true, max_tokens: 64000 });
     expect(M.MAX_TOKENS_ANTHROPIC).toBeGreaterThanOrEqual(64000);
   });
 

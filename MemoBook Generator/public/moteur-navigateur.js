@@ -130,7 +130,7 @@
    * Le plafond de sortie d'une rédaction ou d'une analyse chez Anthropic.
    *
    * **La réflexion du modèle se compte dedans**, avec le texte produit, et
-   * `claude-opus-5` réfléchit par défaut. À 16 000, elle absorbait le budget :
+   * `claude-opus-5-6` réfléchit à chaque appel. À 16 000, elle absorbait le budget :
    * le jour 8 du carnet de Gaëlle (19 vocaux, 1 750 signes) sortait « coupé
    * avant la fin » à chaque génération, et l'atelier refusait d'envoyer le
    * carnet (Paul, 21/12/2026). Le back-end a buté sur le même mur le
@@ -291,7 +291,7 @@
     const cle = ((anthropic ? corps.cleAnthropic : corps.cleOpenai) || "").trim();
     if (!cle) throw new Error(`Aucune clé ${anthropic ? "Anthropic" : "OpenAI"}`);
 
-    const modele = corps.modele || (anthropic ? "claude-opus-5" : "gpt-4o");
+    const modele = corps.modele || (anthropic ? "claude-opus-5-6" : "gpt-4o");
     const consigne = globalThis.consigneDecoupage(
       corps.blocs,
       corps.indications,
@@ -353,7 +353,7 @@
     const anthropic = corps.fournisseur === "anthropic";
     const cle = ((anthropic ? corps.cleAnthropic : corps.cleOpenai) || "").trim();
     if (!cle) throw new Error(`Aucune clé ${anthropic ? "Anthropic" : "OpenAI"}`);
-    const modele = corps.modele || (anthropic ? "claude-opus-5" : "gpt-4o");
+    const modele = corps.modele || (anthropic ? "claude-opus-5-6" : "gpt-4o");
 
     const [url, init] = anthropic
       ? [`${BASE_ANTHROPIC}/messages`, {
@@ -402,7 +402,7 @@
     const anthropic = corps.fournisseur === "anthropic";
     const cle = ((anthropic ? corps.cleAnthropic : corps.cleOpenai) || "").trim();
     if (!cle) throw new Error(`Aucune clé ${anthropic ? "Anthropic" : "OpenAI"}`);
-    const modele = corps.modele || (anthropic ? "claude-opus-5" : "gpt-4o");
+    const modele = corps.modele || (anthropic ? "claude-opus-5-6" : "gpt-4o");
     const contenu = globalThis.messagesAnalyse(corps.consigne, corps.images, anthropic);
 
     const [url, init] = anthropic

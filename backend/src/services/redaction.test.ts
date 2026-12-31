@@ -516,7 +516,7 @@ describe("createRedactor", () => {
         PIPELINE_MODE: mode,
         live,
         ANTHROPIC_API_KEY: key,
-        ANTHROPIC_REDACTION_MODEL: "claude-opus-5",
+        ANTHROPIC_REDACTION_MODEL: "claude-opus-5-6",
       }) as Env;
 
     // « Personne n'appelle personne » : la seule chose qui coupe Claude.

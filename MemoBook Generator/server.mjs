@@ -44,7 +44,7 @@ const DEFAUTS = {
   // Mêmes valeurs que backend/src/env.ts : l'atelier ne doit pas inventer un
   // troisième jeu de modèles à côté du pipeline et du script.
   modeleOpenai: "gpt-4o",
-  modeleAnthropic: "claude-opus-5",
+  modeleAnthropic: "claude-opus-5-6",
 };
 
 /* ------------------------------------------------------------------ clés --- */

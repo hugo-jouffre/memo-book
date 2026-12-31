@@ -67,7 +67,7 @@ describe("le plafond de jetons de la rédaction", () => {
       { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ text: "ok" }) }] },
       appels,
     );
-    const redactor = new AnthropicRedactor(client, "claude-opus-5", muet);
+    const redactor = new AnthropicRedactor(client, "claude-opus-5-6", muet);
 
     await redactor.redact(souvenir()).catch(() => undefined);
 
@@ -85,7 +85,7 @@ describe("le plafond de jetons de la rédaction", () => {
       { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ text: "ok" }) }] },
       appels,
     );
-    const redactor = new AnthropicRedactor(client, "claude-opus-5", muet);
+    const redactor = new AnthropicRedactor(client, "claude-opus-5-6", muet);
 
     await redactor.redact(souvenir()).catch(() => undefined);
 
@@ -110,7 +110,7 @@ describe("le plafond de jetons de la rédaction", () => {
       [],
     );
 
-    await new AnthropicRedactor(client, "claude-opus-5", logueur).redact(souvenir()).catch(() => undefined);
+    await new AnthropicRedactor(client, "claude-opus-5-6", logueur).redact(souvenir()).catch(() => undefined);
 
     expect(compte).toHaveLength(1);
     expect(compte[0]).toMatchObject({ step: "recit", outputTokens: 64_000, headroomPercent: 0 });
@@ -118,7 +118,7 @@ describe("le plafond de jetons de la rédaction", () => {
 
   it("n'accuse pas la longueur du souvenir quand le plafond est atteint", async () => {
     const client = clientQuiRend({ stop_reason: "max_tokens", content: [] }, []);
-    const redactor = new AnthropicRedactor(client, "claude-opus-5", muet);
+    const redactor = new AnthropicRedactor(client, "claude-opus-5-6", muet);
 
     const erreur = await redactor.redact(souvenir()).then(
       () => null,

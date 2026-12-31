@@ -42,7 +42,7 @@ const { values } = parseArgs({
   options: {
     payer: { type: "boolean", default: false },
     only: { type: "string" },
-    model: { type: "string", default: process.env.ANTHROPIC_REDACTION_MODEL ?? "claude-opus-5" },
+    model: { type: "string", default: process.env.ANTHROPIC_REDACTION_MODEL ?? "claude-opus-5-6" },
   },
 });
 

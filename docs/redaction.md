@@ -15,7 +15,7 @@
 | Étape | Où | Qui |
 |---|---|---|
 | Le vocal devient du texte brut | job `transcribe` | `gpt-4o-transcribe`, avec les noms que le carnet connaît déjà (`transcriptionHintFor`) |
-| **Le texte brut devient une page** | job `redact` | **Claude Opus 5**, piloté par `agents/agent-transcription.md` |
+| **Le texte brut devient une page** | job `redact` | **Claude Opus 5.6**, piloté par `agents/agent-transcription.md` |
 | MEMO propose le texte : « Il te convient ? » | `askValidation` | Le code — et la bulle cite les passages que l'écrivain n'a pas compris |
 | Le voyageur corrige au clavier | app iOS | Sa version fait autorité, plus jamais réécrite |
 
@@ -1224,7 +1224,7 @@ elle existe, la transcription brute sinon : sans clé, règles injoignables ou
 modèle en échec, le carnet se fait quand même.
 
 **Le modèle.** La rédaction a son propre fournisseur dans l'atelier, séparé de
-celui du découpage : Anthropic / `claude-opus-5` par défaut, celui de l'app
+celui du découpage : Anthropic / `claude-opus-5-6` par défaut, celui de l'app
 (Hugo, 23/10/2026) — deux carnets, une seule plume. Le découpage reste sur
 OpenAI, pour qu'une seule clé suffise à faire tourner l'atelier. Sans clé
 Anthropic, les pages sont écrites par l'autre fournisseur plutôt que pas du
