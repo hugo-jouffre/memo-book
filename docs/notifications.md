@@ -58,6 +58,15 @@ l'étape dont il écrit la relance (`services/tripFacts.ts`). Sans étape — av
 le départ, avant le premier récit — elle retombe sur la destination : c'est
 tout ce qu'on sait, et c'est encore vrai.
 
+**L'accroche du voyage ne sert qu'une fois** (T333-A, 01/01/2027). Quand le
+voyage en a une (`memos.prompt`, « Comment ça se passe à Trastevere ? »), elle
+remplaçait les trois textes de la relance d'écriture, et restait la même tant
+que rien n'était raconté : 6 relances sur 9 reprenaient la précédente mot pour
+mot. Elle ouvre maintenant le silence, si ce voyageur ne l'a pas déjà lue sur
+ce voyage dans les 60 derniers jours ; les relances suivantes prennent les
+textes variés. Et quand elle nomme le lieu, le titre dit seulement « Ton carnet
+t'attend ».
+
 Les textes sont dans `backend/src/services/notificationCopy.ts`. **Aucun ne vient
 d'une maquette** : la feuille donne l'objectif et le ton, pas les mots. Clara
 doit les relire (T242).

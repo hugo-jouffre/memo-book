@@ -303,7 +303,7 @@ export async function loadPlannerAccount(
         kind: { not: "trip_end_email" },
         sentAt: { gte: new Date(now.getTime() - HISTORY_DAYS * DAY_MS) },
       },
-      select: { kind: true, memoId: true, dedupeKey: true, sentAt: true, openedAt: true },
+      select: { kind: true, memoId: true, dedupeKey: true, body: true, sentAt: true, openedAt: true },
     }),
     prisma.chatMessage.count({
       where: {
@@ -427,6 +427,8 @@ export async function loadPlannerAccount(
               dedupeKey: delivery.dedupeKey,
               sentOn: localDate(delivery.sentAt, timeZone),
               opened: delivery.openedAt !== null,
+              memoId: delivery.memoId,
+              body: delivery.body,
             },
           ]
         : [],

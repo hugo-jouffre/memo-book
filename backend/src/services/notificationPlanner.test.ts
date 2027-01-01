@@ -338,6 +338,27 @@ describe("la relance d'écriture", () => {
     expect(due?.body).toBe("Comment ça se passe à Trastevere ?");
   });
 
+  it("ne la redit ni dans le même silence, ni au suivant", () => {
+    const prompt = "Comment ça se passe à Trastevere ?";
+    const reminder = (over: Partial<PlannerAccount>, date: string) =>
+      planNotifications(account({ trips: [trip({ prompt })], ...over }), [], date).find(
+        (n) => n.kind === "writing_reminder",
+      );
+    const sent = (memoId: string): PlannerDelivery => ({
+      kind: "writing_reminder",
+      dedupeKey: `camille:writing_reminder:${memoId}:2026-09-20:1`,
+      sentOn: "2026-09-22",
+      opened: false,
+      memoId,
+      body: prompt,
+    });
+
+    expect(reminder({}, "2026-10-07")?.body).not.toBe(prompt);
+    expect(reminder({ deliveries: [sent("rome")] }, "2026-10-05")?.body).not.toBe(prompt);
+    // Lue sur un autre voyage, elle est neuve ici.
+    expect(reminder({ deliveries: [sent("lisbonne")] }, "2026-10-05")?.body).toBe(prompt);
+  });
+
   it("va chercher un carnet encore vide, à compter du départ", () => {
     const empty = account({ trips: [trip({ storyCount: 0, lastStoryOn: null })] });
     const due = planNotifications(empty, [], "2026-10-03").find((n) => n.kind === "writing_reminder");
