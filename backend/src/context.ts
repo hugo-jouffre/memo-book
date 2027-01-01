@@ -12,6 +12,7 @@ import { createResponder, type MemoResponder } from "./services/conversation.js"
 import { createSocialVerifier, type SocialVerifier } from "./services/socialIdentity.js";
 import { createMailer, type Mailer } from "./services/mailer.js";
 import { createPaymentGateway, type PaymentGateway } from "./services/payments.js";
+import { createSightSource, type SightSource } from "./services/sightsToSee.js";
 import { createMediaStorage, type MediaStorage } from "./services/storage.js";
 import { createStructurer, type Structurer } from "./services/structuring.js";
 import { createBeautyJudge, type BeautyJudge } from "./services/photoBeauty.js";
@@ -62,6 +63,8 @@ export interface AppContext {
   googlePlay: GooglePlay;
   /** Les notifications, par APNs — voir `services/apns.ts`. */
   push: PushSender;
+  /** Ce qu'il y a à voir quelque part, pour les relances — voir `services/sightsToSee.ts`. */
+  sights: SightSource;
 }
 
 export interface CreateContextOptions {
@@ -109,6 +112,7 @@ export function createContext(env: Env, options: CreateContextOptions = {}): App
     appStore: createAppStoreVerifier(env),
     googlePlay: createGooglePlay(env),
     push: createPushSender(env, logger),
+    sights: createSightSource(env),
   };
 
   const context = { ...base, ...options.overrides };

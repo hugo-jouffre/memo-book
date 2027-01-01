@@ -35,8 +35,10 @@ import {
   type PlannerTrip,
   type PushKind,
 } from "./notificationPlanner.js";
+import { sightReminderText } from "./notificationCopy.js";
 import { billablePages, unitPriceCents } from "./printPricing.js";
 import { schoolCalendarOf, type SchoolHolidayPeriod, type SchoolZone } from "./schoolHolidays.js";
+import { alreadyTold, plainWords } from "./sightsToSee.js";
 import { storeManageUrl } from "./subscriptionCatalog.js";
 import {
   LIVING_SUBSCRIPTION_STATUSES,
@@ -172,7 +174,8 @@ export async function sendDueNotifications(
         const candidates = planNotifications(account, holidays, today);
         const chosen = selectNotifications(candidates, account.deliveries, today, hour);
 
-        for (const notification of chosen) {
+        for (const planned of chosen) {
+          const notification = await withSight(context, id, planned);
           if (await deliver(context, id, notification, now)) report.sent += 1;
         }
 
@@ -199,6 +202,58 @@ export async function sendDueNotifications(
   }
 
   return report;
+}
+
+/**
+ * **« Tu as vu ça ? »** (T333-B) : remplace le texte d'une relance par une chose
+ * précise à voir là où est le voyageur. Jamais ce que le carnet raconte déjà,
+ * jamais deux fois la même à la même personne. Sans rien à demander — pas de
+ * page, guide en panne —, la relance garde son texte.
+ */
+export async function withSight(
+  context: AppContext,
+  accountId: string,
+  notification: PlannedNotification,
+): Promise<PlannedNotification> {
+  const { sightAt, memoId } = notification;
+  if (!sightAt || !memoId) return notification;
+  try {
+    const already = await context.prisma.notificationDelivery.findMany({
+      where: { accountId, memoId, kind: "writing_reminder" },
+      select: { dedupeKey: true, body: true },
+    });
+    // Déjà partie à une passe précédente : `deliver` s'arrêtera, inutile de chercher.
+    if (already.some((delivery) => delivery.dedupeKey === notification.dedupeKey)) return notification;
+
+    const sights = await context.sights.around(sightAt.place, sightAt.countryCode);
+    if (sights.length === 0) return notification;
+
+    const [stories, turns] = await Promise.all([
+      context.prisma.entry.findMany({
+        where: { memoId },
+        select: { transcript: true, redactedText: true, editedText: true },
+      }),
+      context.prisma.chatMessage.findMany({
+        where: { memoId, author: "traveller", text: { not: null } },
+        select: { text: true },
+      }),
+    ]);
+    const told = new Set(
+      [
+        ...stories.flatMap((story) => [story.transcript, story.redactedText, story.editedText]),
+        ...turns.map((turn) => turn.text),
+      ].flatMap((text) => plainWords(text ?? "")),
+    );
+    const sight = sights.find(
+      (one) =>
+        !alreadyTold(one, sightAt.place, told) &&
+        !already.some((delivery) => delivery.body.startsWith(`${one.name} :`)),
+    );
+    return sight ? { ...notification, ...sightReminderText({ place: sightAt.place, sight: sight.name }) } : notification;
+  } catch (cause) {
+    context.logger.warn({ err: cause, accountId, memoId }, "Chose à voir non trouvée : relance habituelle.");
+    return notification;
+  }
 }
 
 /** Les vacances qui ne sont pas encore finies. */
@@ -272,7 +327,8 @@ export async function loadPlannerAccount(
       // numérotées dans l'ordre du voyage par `tripFacts`, la dernière est
       // donc la plus récente — c'est déjà ainsi que `writePrompt` choisit
       // celle dont il écrit la relance.
-      steps: { orderBy: { number: "desc" }, take: 1, select: { placeName: true } },
+      steps: { orderBy: { number: "desc" }, take: 1, select: { placeName: true, destinationCountryCode: true } },
+      destinationCountryCode: true,
     },
   });
   const memoIds = memos.map((memo) => memo.id);
@@ -383,6 +439,7 @@ export async function loadPlannerAccount(
     city: memo.destinationCity,
     // Là où l'on en est, quand une étape le dit. Nul avant la première.
     currentPlace: memo.steps[0]?.placeName?.trim() || null,
+    currentCountryCode: memo.steps[0]?.destinationCountryCode ?? memo.destinationCountryCode,
     startsOn: memo.startDate ? tripDate(memo.startDate) : null,
     endsOn: memo.endDate ? tripDate(memo.endDate) : null,
     createdOn: localDate(memo.createdAt, timeZone),

@@ -395,6 +395,40 @@ async function notificationBubbles(memoId: string) {
   return messages.filter((message) => (message.payload as { notification?: string } | null)?.notification);
 }
 
+describe("« tu as vu ça ? » (T333-B)", () => {
+  it("demande à la deuxième relance une chose à voir que le carnet ne raconte pas", async () => {
+    const { accountId, authorization } = await registerAccount(harness.app);
+    await registerToken(authorization);
+    const memo = await tripEndingOctober12(accountId);
+    await harness.prisma.memo.update({ where: { id: memo.id }, data: { destinationCountryCode: "IT" } });
+    // « Le Colisée. », raconté le 3 : la deuxième relance tombe le 7.
+    await harness.prisma.entry.updateMany({
+      where: { memoId: memo.id },
+      data: { createdAt: new Date("2026-10-03T10:00:00Z") },
+    });
+    const asked: [string, string | null][] = [];
+    const context = {
+      ...harness.context,
+      sights: {
+        around: (place: string, country: string | null) => {
+          asked.push([place, country]);
+          return Promise.resolve(
+            ["Colisée", "Villa Farnesina"].map((name) => ({ name, latitude: 41.89, longitude: 12.49 })),
+          );
+        },
+      },
+    };
+
+    // 19 h 30 à Paris, puis l'heure suivante : une seule fois.
+    await sendDueNotifications(context, new Date("2026-10-07T17:30:00Z"));
+    await sendDueNotifications(context, new Date("2026-10-07T18:30:00Z"));
+
+    expect(push.sent.map((one) => one.message.title)).toEqual(["Tu as vu ça, à Rome ?"]);
+    expect(push.sent[0]?.message.body).toContain("Villa Farnesina :");
+    expect(asked).toEqual([["Rome", "IT"]]);
+  });
+});
+
 describe("le nouveau récit d'un co-voyageur", () => {
   /** 10 h 35 à Paris le 4 octobre. */
   const OCTOBER_4_MORNING = new Date("2026-10-04T08:35:00Z");
