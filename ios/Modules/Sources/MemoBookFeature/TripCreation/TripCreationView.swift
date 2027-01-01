@@ -59,7 +59,9 @@ public struct TripCreationView: View {
         .frame(maxWidth: Self.contentWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BrandBackdrop())
-        .brandHiddenNavigationBar()
+        // Passé la première étape, le glissé du bord recule comme la flèche
+        // (T347) ; celui du contenu, plus bas, ne part pas du bord.
+        .brandHiddenNavigationBar(previousStep: model.canGoBack ? { goBack() } : nil)
         .brandKeyboardDismissBar()
         // La palette de la marque est un papier crème : elle ne se retourne
         // pas en sombre. Voir le commentaire de `MemoBookColor`.
