@@ -34,6 +34,7 @@ function entry(
     insights: EMPTY_INSIGHTS,
     cdnUrl: null,
     continuesPrevious: false,
+    completesEntryId: null,
     pinnedStepId,
     capturedPlaceName: null,
     pinnedPlaceName: null,

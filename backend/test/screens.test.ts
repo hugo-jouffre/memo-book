@@ -143,6 +143,15 @@ afterAll(async () => {
  */
 let accessCodeCounter = 0;
 
+/**
+ * Dans `jours` jours, à `heure` UTC. Une date écrite en dur finit par arriver :
+ * un voyage « à venir » au 1er janvier 2027 a rougi la CI le 1er janvier 2027.
+ */
+function dansJours(jours: number, heure = 0): Date {
+  const jour = new Date();
+  return new Date(Date.UTC(jour.getUTCFullYear(), jour.getUTCMonth(), jour.getUTCDate() + jours, heure));
+}
+
 async function seedTrip(accountId: string, overrides = {}) {
   accessCodeCounter += 1;
   return harness.prisma.memo.create({
@@ -446,8 +455,9 @@ describe("le profil", () => {
     const account = await registerAccount(harness.app);
     const trip = await seedTrip(account.accountId, {
       destinationCity: "Rome",
-      startDate: new Date("2026-12-10T00:00:00Z"),
-      endDate: new Date("2027-01-02T00:00:00Z"),
+      // 24 jours, en cours quel que soit le jour où le test tourne.
+      startDate: dansJours(-10),
+      endDate: dansJours(13),
       distanceKilometres: 87.4,
     });
 
@@ -459,7 +469,7 @@ describe("le profil", () => {
           status: "ready",
           redactionStatus: "ready",
           transcript: "Une demi-heure de train et plus personne.",
-          capturedAt: new Date("2026-12-11T10:00:00Z"),
+          capturedAt: dansJours(-9, 10),
           insights: {
             countries: [{ code: "IT", name: "Italie" }],
             regions: ["Latium"],
@@ -476,7 +486,7 @@ describe("le profil", () => {
           status: "ready",
           redactionStatus: "pending",
           transcript: "Pas encore rédigé.",
-          capturedAt: new Date("2026-12-12T10:00:00Z"),
+          capturedAt: dansJours(-8, 10),
         },
       ],
     });
@@ -1882,7 +1892,7 @@ describe("la galerie de la communauté", () => {
     const islande = await seedTrip(account.accountId, {
       title: "Islande",
       stage: "upcoming",
-      startDate: new Date("2027-01-01T00:00:00Z"),
+      startDate: dansJours(30),
     });
     expect(await ask()).toBe(islande.id);
 

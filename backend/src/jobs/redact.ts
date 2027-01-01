@@ -1,10 +1,12 @@
 import { Prisma } from "@prisma/client";
 import type { AppContext } from "../context.js";
 import {
+  completedStepOf,
   EMPTY_COHERENCE_SHEET,
   firstUnwrittenName,
   parseInsights,
   type CoherenceSheet,
+  type CompletableStep,
   type QuizHistory,
   type RedactedNeighbour,
   type RedactionInput,
@@ -195,6 +197,7 @@ export async function redactEntry(
           capturedAt: { lt: entry.capturedAt },
         },
         orderBy: { capturedAt: "asc" },
+        include: { step: { select: { number: true, placeName: true, livedFromDay: true, livedToDay: true } } },
       }),
       // Les précisions données dans la conversation — « c'était avec Clara, le
       // mardi » — font partie du récit au même titre que la transcription. Le
@@ -236,6 +239,7 @@ export async function redactEntry(
     });
 
     const quizzes = quizHistoryOf(earlier, entry);
+    const completable = completableStepsOf(earlier);
     const memo = entry.memo;
     const modelStarted = Date.now();
     const result = await redactor.redact({
@@ -283,6 +287,7 @@ export async function redactEntry(
       },
       coherenceSheet: parseCoherenceSheet(memo.coherenceSheet),
       previous,
+      completable,
       // Tout le carnet, pas seulement les trois dernières étapes : un encart
       // ne se répète pas à dix étapes d'écart non plus.
       earlier: {
@@ -291,10 +296,21 @@ export async function redactEntry(
       },
       quizzes,
     });
-    // Un seul quiz par étape : la règle ne dépend pas de l'écrivain.
-    const quiz = quizzes.thisStepHasOne ? null : result.quiz;
-
     const livedFrom = result.livedFrom ?? knownDay;
+
+    // **L'étape que ce récit complète** (T337-D2), relue contre son jour — celui
+    // que le voyageur a fixé à la main d'abord.
+    const completed = completedStepOf(
+      result.completesStep,
+      completable,
+      livedDaysOf({
+        ...entry,
+        livedFromDay: livedFrom ? calendarColumn(livedFrom) : null,
+        livedToDay: result.livedTo ? calendarColumn(result.livedTo) : null,
+      }),
+    );
+    // Un seul quiz par étape : la règle ne dépend pas de l'écrivain.
+    const quiz = quizzes.thisStepHasOne || completed?.hasQuiz ? null : result.quiz;
 
     // La fiche et le texte sont écrits ensemble : une fiche mise à jour pour
     // un texte qui n'a pas été enregistré ferait dériver toutes les étapes
@@ -305,11 +321,12 @@ export async function redactEntry(
         data: {
           redactedText: result.text,
           suggestedTitle: result.title,
-          // **Ce récit prolonge le précédent** : les deux ne feront qu'une
-          // étape (28/10/2026). L'écrivain seul peut le dire, il lit les
-          // deux. Le découpage, lui, se refait tout seul derrière
-          // (`refreshTripFacts`).
-          continuesPreviousStep: result.continuesPrevious,
+          // **Ce récit complète une étape déjà racontée**, la dernière ou une
+          // plus ancienne : il la rejoint au lieu d'en ouvrir une. Le
+          // découpage se refait tout seul derrière (`refreshTripFacts`).
+          completesEntryId: completed?.entryId ?? null,
+          // L'ancienne façon de le dire, que la nouvelle remplace.
+          continuesPreviousStep: false,
           // **Les moments entendus dans ce seul récit**, s'il y en a
           // plusieurs (28/10/2026). Une proposition, rien de plus : c'est
           // MEMO qui la pose, et le voyageur qui tranche.
@@ -433,6 +450,42 @@ export async function redactEntry(
     if (!rewrite) await confirmRedaction(prisma, entryId).catch(() => false);
     throw cause;
   }
+}
+
+/**
+ * **Les étapes que ce récit peut compléter** (T337-D2) : celles qui ont déjà un
+ * récit, dans l'ordre du voyage.
+ *
+ * L'ancre est le premier récit de l'étape que le voyageur n'y a pas déplacé
+ * lui-même : un récit déplacé peut repartir, et il emmènerait ceux qui le
+ * complètent. Une étape qui n'a que des récits déplacés n'est pas proposée.
+ */
+export function completableStepsOf(
+  earlier: {
+    id: string;
+    stepId: string | null;
+    pinnedStepId: string | null;
+    suggestedTitle: string | null;
+    quizQuestion: string | null;
+    step: { number: number; placeName: string | null; livedFromDay: Date | null; livedToDay: Date | null } | null;
+  }[],
+): CompletableStep[] {
+  const latest = earlier.at(-1)?.stepId;
+  const steps = new Map<string, CompletableStep>();
+  for (const { stepId, step, ...story } of earlier) {
+    if (!stepId || !step || story.pinnedStepId || steps.has(stepId)) continue;
+    steps.set(stepId, {
+      number: step.number,
+      placeName: step.placeName,
+      title: story.suggestedTitle,
+      livedFrom: step.livedFromDay,
+      livedTo: step.livedToDay,
+      entryId: story.id,
+      hasQuiz: earlier.some((row) => row.stepId === stepId && row.quizQuestion),
+      isLatest: stepId === latest,
+    });
+  }
+  return [...steps.values()].sort((a, b) => a.number - b.number);
 }
 
 /**

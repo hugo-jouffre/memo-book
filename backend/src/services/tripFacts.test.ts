@@ -21,6 +21,8 @@ function story(
   id: string,
   options: {
     continues?: boolean;
+    /** Le récit dont il complète l'étape (T337-D2). */
+    completes?: string;
     place?: string;
     pinnedStepId?: string;
     stepId?: string;
@@ -40,6 +42,7 @@ function story(
     insights: { ...EMPTY_INSIGHTS, ...(options.place ? { currentPlace: options.place } : {}) },
     cdnUrl: null,
     continuesPrevious: options.continues ?? false,
+    completesEntryId: options.completes ?? null,
     pinnedStepId: options.pinnedStepId ?? null,
     capturedPlaceName: null,
     pinnedPlaceName: null,
@@ -67,6 +70,7 @@ function photo(id: string, place?: string) {
     insights: EMPTY_INSIGHTS,
     cdnUrl: null,
     continuesPrevious: false,
+    completesEntryId: null,
     pinnedStepId: null,
     capturedPlaceName: place ?? null,
     pinnedPlaceName: null,
@@ -130,6 +134,59 @@ describe("sauf quand un récit prolonge le précédent (28/10/2026)", () => {
   it("une photo rejoint l'étape réunie, pas une étape à elle", () => {
     const groups = groupIntoSteps([story("un"), story("deux", { continues: true }), photo("p")]);
     expect(shape(groups)).toEqual([["un", "deux", "p"]]);
+  });
+});
+
+describe("et quand un récit complète une étape ancienne (T337-D2)", () => {
+  it("il la rejoint, même trois étapes plus tard", () => {
+    const groups = groupIntoSteps([story("nikko"), story("kyoto"), story("osaka"), story("oubli", { completes: "nikko" })]);
+    expect(shape(groups)).toEqual([["nikko", "oubli"], ["kyoto"], ["osaka"]]);
+  });
+
+  it("il suit celui qu'il complète quand celui-ci en complétait déjà un", () => {
+    const groups = groupIntoSteps([
+      story("nikko"),
+      story("kyoto"),
+      story("oubli", { completes: "nikko" }),
+      story("encore", { completes: "oubli" }),
+    ]);
+    expect(shape(groups)).toEqual([["nikko", "oubli", "encore"], ["kyoto"]]);
+  });
+
+  /** Un récit posé sur une journée passée se lit avant celui qu'il complète. */
+  it("l'ordre des dates ne compte pas", () => {
+    expect(shape(groupIntoSteps([story("oubli", { completes: "nikko" }), story("nikko")]))).toEqual([["nikko", "oubli"]]);
+  });
+
+  it("si ce récit est effacé, ceux qui le complétaient restent ensemble", () => {
+    const groups = groupIntoSteps([
+      story("un", { completes: "efface" }),
+      story("autre"),
+      story("deux", { completes: "efface" }),
+    ]);
+    expect(shape(groups)).toEqual([["autre"], ["un", "deux"]]);
+  });
+
+  /** « Déplacer » ne déplace que le récit choisi. */
+  it("si ce récit est déplacé à la main, il n'emmène pas les autres", () => {
+    const groups = groupIntoSteps([
+      story("ailleurs", { stepId: "e2" }),
+      story("parti", { stepId: "e1", pinnedStepId: "e2" }),
+      story("reste", { stepId: "e1", completes: "parti" }),
+    ]);
+    expect(shape(groups)).toEqual([["ailleurs", "parti"], ["reste"]]);
+  });
+
+  it("deux récits qui se désignent l'un l'autre ne bloquent rien", () => {
+    expect(shape(groupIntoSteps([story("a", { completes: "b" }), story("b", { completes: "a" })]))).toEqual([["a", "b"]]);
+  });
+
+  it("une photo qui l'illustre rejoint l'étape complétée", () => {
+    const groups = groupIntoSteps([story("nikko"), story("kyoto"), story("oubli", { completes: "nikko" }), photo("p")], {
+      stepOf: new Map(),
+      illustrates: new Map([["p", "oubli"]]),
+    });
+    expect(shape(groups)).toEqual([["nikko", "oubli", "p"], ["kyoto"]]);
   });
 });
 

@@ -44,6 +44,7 @@
     "plancher": "tsx scripts/mesurer-remplissage.ts",
     "conversation:eval": "tsx --env-file-if-exists=.env scripts/conversation-eval.ts",
     "dates:eval": "tsx --env-file-if-exists=.env scripts/dates-eval.ts",
+    "etapes:eval": "tsx --env-file-if-exists=.env scripts/etapes-eval.ts",
     "redaction:eval": "tsx --env-file-if-exists=.env scripts/redaction-eval.ts",
     "emails:assets": "tsx scripts/publish-email-assets.ts",
     "emails:sync": "tsx scripts/resend-templates.ts",

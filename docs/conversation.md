@@ -876,7 +876,7 @@ seul, sans rien dire. Une photo, elle, a toujours eu son épingle : l'étape de
 **sa bulle** (`pinnedSteps`), que le découpage respecte.
 
 D'où `entries.pinnedStepId` (19/11/2026), qui porte le geste pour un récit et
-passe devant tout le découpage, `continuesPreviousStep` compris — la main
+passe devant tout le découpage, `completesEntryId` compris — la main
 l'emporte sur la machine, comme `separatedByTraveller` pour « Séparer ces
 récits ». Le récit déplacé **rejoint le groupe** de son étape d'arrivée au lieu
 d'ouvrir la sienne ; si plus aucun récit ne porte cette étape (elle n'avait que

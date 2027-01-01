@@ -126,6 +126,14 @@ npm run dates:eval -- --payer              # lance le modèle et note
 npm run dates:eval -- --payer --only lendemain
 ```
 
+**Les étapes aussi** (T337-D2) : ce récit ouvre-t-il une étape, ou en complète-t-il
+une ? Celui-là lance la rédaction du récit, donc coûte plus cher par exemple.
+
+```bash
+npm run etapes:eval                        # montre les 10 exemples, gratuit
+npm run etapes:eval -- --payer             # lance le modèle et note
+```
+
 **Chaque rapport dit son effort** (26/11/2026). Il notait le modèle et le hash
 des règles, pas le réglage qui fait l'essentiel du temps de réponse : comparer
 T307 au passage du 23/11 a obligé à **supposer** que celui-là avait tourné au
@@ -590,6 +598,32 @@ où quelqu'un cherche un nom, dans un **jeu séparé**. Pas un dixième vocal
 inventé dans le corpus des neuf — il perdrait sa valeur de ligne de base de
 non-régression. Avec ce jeu, la règle se mesure là où elle agit, et les neuf
 continuent de dire ce qu'elle casse ailleurs.
+
+### 31/12/2026 — Compléter la bonne étape, même ancienne (T337-D2)
+
+Un récit ne pouvait rejoindre que celui envoyé **juste avant**
+(`continuesPreviousStep`). « J'ai oublié de dire qu'à Kyoto… », dit trois étapes
+plus tard, ouvrait une étape de plus.
+
+- L'écrivain reçoit **toutes les étapes en une ligne** (numéro, lieu, jour, titre),
+  et rend `completesStep` : le numéro de celle que le récit complète, ou 0. Il faut
+  un signe dans les mots du voyageur ; le même lieu ou le même jour ne suffit pas.
+- ⚠️ `completesStep` **remplace** `continuesPrevious` dans le bloc du récit, celui
+  qui a déjà dépassé la grammaire d'Anthropic : un entier à la place d'un booléen,
+  sans « ou null », pour ne rien alourdir.
+- Le serveur vérifie (`completedStepOf`) : numéro inconnu, ou jours connus qui ne se
+  touchent pas, et le récit ouvre sa propre étape.
+- On retient le **récit** qui porte l'étape (`entries.completesEntryId`), pas son
+  numéro : les étapes se recalculent. « Séparer » et « Déplacer » passent devant.
+- Un quiz par étape, toujours : une étape qui en a déjà un n'en reçoit pas un second.
+
+Une colonne de plus en base, vide. Les récits déjà réunis le restent ; les autres ne
+sont pas relus.
+
+**Essayé le 31/12/2026 avec le vrai modèle** (`npm run etapes:eval -- --payer`,
+Opus 5) : Anthropic accepte le nouveau format, et les **10 exemples sur 10** sont
+justes, pour 0,84 $. ⚠️ À l'effort `high`, alors que le serveur tourne par défaut en
+`medium` : le banc suit maintenant le réglage du serveur, pas encore relancé avec.
 
 ### 30/12/2026 — « Le lendemain » a un point de départ (T337-C)
 

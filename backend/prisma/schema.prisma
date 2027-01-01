@@ -1275,10 +1275,19 @@ model Entry {
   /// est retournés au même bar » ouvre une étape ou prolonge celle d'avant.
   /// Faux par défaut, donc un souvenir fait son étape — la règle d'avant
   /// (12/10/2026), qui reste la plus fréquente.
+  ///
+  /// ⚠️ **Plus écrit depuis T337-D2** (31/12/2026) : `completesEntryId` dit la
+  /// même chose de n'importe quelle étape. Gardé pour les récits d'avant.
   continuesPreviousStep Boolean @default(false)
 
+  /// **Ce récit complète une étape déjà racontée**, la dernière ou une plus
+  /// ancienne (T337-D2) : l'identifiant du récit qui la porte. Nul le plus
+  /// souvent, un récit fait son étape. Écrit par la rédaction ; « Séparer » et
+  /// « Déplacer » passent devant. Sans relation : voir la migration.
+  completesEntryId String?
+
   /// **Le voyageur a séparé ce récit du précédent**, depuis la carte de
-  /// l'étape. Passe devant ``continuesPreviousStep`` : la main l'emporte sur
+  /// l'étape. Passe devant ``completesEntryId`` : la main l'emporte sur
   /// la machine, comme `editedText` l'emporte sur `redactedText`.
   separatedByTraveller Boolean @default(false)
 

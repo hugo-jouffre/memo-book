@@ -33,6 +33,7 @@ function story(options: { livedFrom?: string; livedTo?: string; capturedOn?: str
     insights: EMPTY_INSIGHTS,
     cdnUrl: null,
     continuesPrevious: false,
+    completesEntryId: null,
     pinnedStepId: null,
     capturedPlaceName: null,
     pinnedPlaceName: null,
