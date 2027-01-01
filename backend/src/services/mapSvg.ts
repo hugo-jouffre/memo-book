@@ -68,6 +68,26 @@ function countries(): Record<string, Country> {
   return cache;
 }
 
+/**
+ * Ce point est-il dans ce pays, à un demi-degré près ? Chaque morceau du pays
+ * se lit par sa boîte : les contours sont trop simplifiés pour dire si un port
+ * est à terre, et la question est de départager deux villes du même nom. Un
+ * pays inconnu rend `false`.
+ */
+export function countryContains(code: string, latitude: number, longitude: number): boolean {
+  const margin = 0.5;
+  return (countries()[code.toUpperCase()]?.rings ?? []).some((ring) => {
+    const longitudes = ring.map(([lon]) => lon);
+    const latitudes = ring.map(([, lat]) => lat);
+    return (
+      longitude >= Math.min(...longitudes) - margin &&
+      longitude <= Math.max(...longitudes) + margin &&
+      latitude >= Math.min(...latitudes) - margin &&
+      latitude <= Math.max(...latitudes) + margin
+    );
+  });
+}
+
 export function knownRegions(): string[] {
   return Object.keys(countries()).sort();
 }

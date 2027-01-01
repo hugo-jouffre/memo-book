@@ -359,6 +359,19 @@ describe("la relance d'écriture", () => {
     expect(reminder({ deliveries: [sent("lisbonne")] }, "2026-10-05")?.body).toBe(prompt);
   });
 
+  it("demande « tu as vu ça ? » une fois par silence : la deuxième, ou la seule du rythme modéré (T333-B)", () => {
+    const at = (over: Partial<PlannerTrip>, date: string) =>
+      planNotifications(account({ trips: [trip({ currentCountryCode: "IT", ...over })] }), [], date).find(
+        (n) => n.kind === "writing_reminder",
+      )?.sightAt;
+
+    expect(at({}, "2026-10-05")).toBeUndefined();
+    expect(at({}, "2026-10-07")).toEqual({ place: "Rome", countryCode: "IT" });
+    expect(at({ currentPlace: "Trastevere" }, "2026-10-07")?.place).toBe("Trastevere");
+    expect(at({}, "2026-10-09")).toBeUndefined();
+    expect(at({ narrationPace: "weekly", endsOn: "2026-10-31" }, "2026-10-10")?.place).toBe("Rome");
+  });
+
   it("va chercher un carnet encore vide, à compter du départ", () => {
     const empty = account({ trips: [trip({ storyCount: 0, lastStoryOn: null })] });
     const due = planNotifications(empty, [], "2026-10-03").find((n) => n.kind === "writing_reminder");

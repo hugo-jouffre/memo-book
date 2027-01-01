@@ -67,6 +67,20 @@ ce voyage dans les 60 derniers jours ; les relances suivantes prennent les
 textes variés. Et quand elle nomme le lieu, le titre dit seulement « Ton carnet
 t'attend ».
 
+**« Tu as vu ça, à Kyoto ? »** (T333-B, 01/01/2027). Une relance par silence
+demande une chose précise à voir là où l'on est : la deuxième au rythme
+soutenu, la seule au rythme modéré (elle passe alors devant l'accroche). La
+source est Wikivoyage en français (`services/sightsToSee.ts`), sans IA : le nom
+est repris tel quel. Seul le nom du lieu part chez Wikivoyage, et la page lue
+est gardée 180 jours dans le seau public ; un lieu sans page n'y laisse rien.
+
+- **Écarté** : ce qui est à plus de dix kilomètres ou sans position, un lieu
+  dont le pays ne correspond pas à celui de l'étape, les lieux de mémoire
+  (`PLACE_OF_MEMORY`), les gares et les choses fermées.
+- **Jamais** ce que le carnet ou le fil raconte déjà — un seul mot propre au
+  nom suffit —, ni deux fois la même à la même personne sur ce voyage.
+- **Rien à demander, ou Wikivoyage en panne** : la relance garde son texte.
+
 Les textes sont dans `backend/src/services/notificationCopy.ts`. **Aucun ne vient
 d'une maquette** : la feuille donne l'objectif et le ton, pas les mots. Clara
 doit les relire (T242).

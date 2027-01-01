@@ -175,6 +175,13 @@ export const TRIP_END_EMAIL_EARLIEST_HOUR = 10;
  */
 const MAX_REMINDERS_PER_SILENCE: Record<RhythmTier, number> = { sustained: 3, moderate: 1, light: 0 };
 
+/**
+ * La relance qui demande « tu as vu ça ? » (T333-B) : une par silence, la
+ * deuxième — la première invite, d'après le récit. Le rythme modéré n'en a
+ * qu'une, c'est donc elle.
+ */
+const SIGHT_RANK: Record<RhythmTier, number> = { sustained: 2, moderate: 1, light: 0 };
+
 /** Le carnet pas commandé : trois jours après la fin, puis dix. */
 const UNORDERED_BOOK_DAYS = [3, 10] as const;
 
@@ -228,6 +235,8 @@ export interface PlannerTrip {
    * premier récit.
    */
   currentPlace: string | null;
+  /** Le pays de ce lieu, pour ne pas prendre une ville pour une autre (T333-B). */
+  currentCountryCode?: string | null;
 
   /** Les dates du voyage, dans le calendrier du voyageur. */
   startsOn: LocalDate | null;
@@ -342,6 +351,12 @@ export interface PlannedNotification extends NotificationText {
    * bulle ne s'y écrit qu'une fois.
    */
   chat?: { key: string; text: string };
+  /**
+   * Cette relance peut demander « tu as vu ça ? » (T333-B) : le lieu où
+   * chercher. Le planificateur ne lit aucun guide ; c'est l'envoi qui remplace
+   * le texte s'il trouve, et garde celui-ci sinon.
+   */
+  sightAt?: { place: string; countryCode: string | null };
 }
 
 // ---------------------------------------------------------------------------
@@ -566,8 +581,9 @@ export function planNotifications(
     const rank = Math.floor(silence / interval);
     if (rank < 1 || rank > MAX_REMINDERS_PER_SILENCE[rhythm.tier]) continue;
 
-    candidates.push(
-      planned(
+    const place = trip.currentPlace?.trim() || trip.city?.trim();
+    candidates.push({
+      ...planned(
         account,
         "writing_reminder",
         `${trip.id}:${lastActivity}:${rank}`,
@@ -585,7 +601,10 @@ export function planNotifications(
           rank,
         }),
       ),
-    );
+      ...(place && rank === SIGHT_RANK[rhythm.tier]
+        ? { sightAt: { place, countryCode: trip.currentCountryCode ?? null } }
+        : {}),
+    });
   }
 
   // --- Rythme : ce que le voyage raconte --------------------------------------

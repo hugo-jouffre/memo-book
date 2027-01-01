@@ -179,6 +179,22 @@ export function writingReminderText(input: {
   return { title: variant.title(atPlace(trip)), body: variant.body };
 }
 
+/**
+ * **« Tu as vu ça ? »** (T333-B) — une chose précise à voir là où l'on est,
+ * reprise telle quelle d'un guide (`sightsToSee.ts`).
+ *
+ * ⚠️ **Le nom est seul devant ses deux-points** : un guide écrit « Château de
+ * Nijō » ou « Kinkaku-ji », sans dire l'article ni le genre, et « tu as vu le
+ * Villa Farnesina » serait pire que rien. ⚠️ **Le texte vaut aussi pour un
+ * non** : on ne sait pas s'il y est allé.
+ */
+export function sightReminderText(input: { place: string; sight: string }): NotificationText {
+  return {
+    title: names(input.sight, input.place) ? "Tu as vu ça ?" : `Tu as vu ça, à ${input.place.trim()} ?`,
+    body: `${input.sight} : si oui, raconte-le à MEMO. Sinon, dis-lui ce que tu as vu à la place.`,
+  };
+}
+
 /** Le texte nomme-t-il ce lieu, en mot entier, aux accents et à la casse près ? */
 function names(text: string, place: string): boolean {
   const words = (value: string) =>
