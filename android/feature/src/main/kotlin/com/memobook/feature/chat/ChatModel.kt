@@ -327,6 +327,9 @@ class ChatModel(
         val draft: String = "",
         val isEditingTranscript: Boolean = false,
         val returnsToWritingAfterRecording: Boolean = false,
+
+        /** « Jeter ce vocal ? » est posée — voir [tapDiscardRecording]. */
+        val confirmsRecordingDiscard: Boolean = false,
         val viewedPhotos: ChatPhotoViewing? = null,
         /**
          * **La feuille d'un geste de fiche** (T288, porté par T321) :
@@ -440,6 +443,7 @@ class ChatModel(
     val callToActionStates: Map<String, ChatCallToActionState> get() = current.callToActionStates
     val isEditingTranscript: Boolean get() = current.isEditingTranscript
     val returnsToWritingAfterRecording: Boolean get() = current.returnsToWritingAfterRecording
+    val confirmsRecordingDiscard: Boolean get() = current.confirmsRecordingDiscard
 
     var composer: ChatComposerMode
         get() = current.composer
@@ -1163,10 +1167,10 @@ class ChatModel(
     /**
      * Referme l'outil ouvert et ramène la barre à ses trois boutons.
      *
-     * C'est la croix qui remplace le burger. Elle **jette** un enregistrement
-     * en cours : c'est le seul geste de la barre qui puisse perdre quelque
-     * chose, et c'est aussi ce qu'on attend d'une croix — sinon elle laisserait
-     * le micro tourner derrière une barre au repos.
+     * C'est la croix noire, celle du clavier et du micro armé. Pendant un
+     * vocal, la croix est rouge et fait autre chose — voir
+     * [tapDiscardRecording] (T340). Un enregistrement encore ouvert ici serait
+     * jeté : le micro ne tourne pas derrière une barre au repos.
      */
     fun collapseComposer() {
         if (recorder.isRecording) cancelRecording()
@@ -2017,7 +2021,30 @@ class ChatModel(
         startSamplingLevels(resetting = false)
     }
 
+    /**
+     * **La croix rouge, pendant un vocal** (T340). Elle ne jette que le vocal :
+     * le texte commencé avant lui reste dans le champ.
+     *
+     * Au-delà de quelques secondes, elle demande d'abord. Le micro se suspend le
+     * temps de la question — sans quoi l'hésitation s'enregistrerait, et la
+     * limite du jour pourrait envoyer le vocal pendant qu'on décide de le jeter.
+     * Gardé, il reste en pause : le bouton bleu le reprend.
+     */
+    fun tapDiscardRecording() {
+        if (!recorder.isRecording) return
+        pauseRecording()
+        if (ChatCopy.DiscardRecording.asks(elapsed = recorder.elapsed)) {
+            change { copy(confirmsRecordingDiscard = true) }
+        } else {
+            cancelRecording()
+        }
+    }
+
+    /** « Le garder » : rien n'est jeté, le vocal attend en pause. */
+    fun keepRecording() = change { copy(confirmsRecordingDiscard = false) }
+
     fun cancelRecording() {
+        if (current.confirmsRecordingDiscard) change { copy(confirmsRecordingDiscard = false) }
         levelSampler?.cancel()
         mutableCapturedLevels.value = emptyList()
         recorder.cancel()

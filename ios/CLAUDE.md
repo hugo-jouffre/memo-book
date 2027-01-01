@@ -452,7 +452,7 @@ descendre le **crédit du jour** pendant qu'on parle
 pulsation à 5 s et l'arrêt net à zéro se règlent sur ce que le serveur mesurera
 dans le fichier.
 
-### Un vocal en cours n'est jeté que par la corbeille
+### Un vocal en cours n'est jeté que par la croix rouge
 
 Quitter un écran l'arrête, ne l'efface pas. `ChatModel.teardown()` appelait
 `recorder.cancel()`, et le fichier partait avec : ouvrir les réglages du voyage
@@ -462,10 +462,12 @@ effaçait ce qu'on venait de dire (T252). Il appelle maintenant
 micro n'enregistre pas les réglages, et le vocal est encore là au retour,
 puisque l'écran reste dans la pile et son modèle avec.
 
-Un seul geste perd un vocal, et il est explicite : la **corbeille** de la barre
-d'envoi, qui ne paraît qu'une fois l'enregistrement suspendu
-(`ChatModel.cancelRecording()`, `collapseComposer()`). C'est aussi pour ça que
-`cancel()` relâche la session audio comme `stop()` : un vocal jeté rend la main
+Un seul geste perd un vocal, et il est explicite : la **croix rouge** à gauche de
+la barre d'envoi (`ChatModel.tapDiscardRecording()`, T340). Au-delà de dix
+secondes elle demande d'abord, micro suspendu ; elle ne jette que le vocal, pas
+le texte commencé avant lui. Le bouton bleu de la barre, lui, suspend et reprend
+— la corbeille qui prenait sa place en pause ne laissait aucun moyen de
+reprendre. `cancel()` relâche la session audio comme `stop()` : un vocal jeté rend la main
 aux autres apps, qu'un `.duckOthers` laissait en sourdine.
 
 ### Aux tailles de texte accessibles

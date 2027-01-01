@@ -458,11 +458,11 @@ public final class AudioRecorder {
         /// ou se garde en quittant la conversation ne dépend que de ces deux
         /// états, mais les atteindre par ``start()`` demanderait le micro — et
         /// le ferait demander à qui lance les tests.
-        public func openWithoutMicrophone() {
+        public func openWithoutMicrophone(elapsed: TimeInterval = 0) {
             isRecording = true
             isPaused = false
             level = 0
-            elapsed = 0
+            self.elapsed = elapsed
         }
     #endif
 

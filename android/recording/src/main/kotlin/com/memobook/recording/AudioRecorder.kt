@@ -267,6 +267,14 @@ class AudioRecorder(
         abandonFocus()
     }
 
+    /**
+     * **Ouvre un vocal sans micro**, pour les tests : ce que la barre en fait ne
+     * dépend que de ces états, et [start] demanderait un vrai micro.
+     */
+    fun openWithoutMicrophone(elapsed: Double = 0.0) {
+        mutableState.value = State(isRecording = true, elapsed = elapsed)
+    }
+
     private fun startMetering() {
         meterJob?.cancel()
         meterJob = scope.launch {
