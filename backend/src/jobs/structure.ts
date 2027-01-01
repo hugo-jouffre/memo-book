@@ -4,11 +4,12 @@ import { bookCoversOf, coverPhotoEntryIds } from "../services/bookCovers.js";
 import { currentBookFingerprint } from "../services/bookFingerprint.js";
 import { applyBookSettings, keepsPhotos } from "../services/bookSettings.js";
 import { firstNameOf } from "../services/conversationThread.js";
-import { mesurerLaFidelite, resumeDeFidelite } from "../services/fideliteDuRecit.js";
+import { ecartDeTexte, mesurerLaFidelite, resumeDeFidelite, texteTouche } from "../services/fideliteDuRecit.js";
 import { timeZoneOf } from "../services/dailyCredit.js";
 import { printedDaysOf } from "../services/printedDays.js";
 import { validatePayload } from "../services/payloadValidator.js";
 import {
+  HeuristicStructurer,
   groupEntriesByDay,
   ouvrirLesChapitresSurUneCarte,
   paysParJournee,
@@ -16,6 +17,7 @@ import {
   quizForBook,
   withBestPhotosFirst,
   type StructuringEntry,
+  type StructuringInput,
 } from "../services/structuring.js";
 import { parseTripContext } from "../services/tripContext.js";
 import { pinnedSteps, refreshTripFactsQuietly } from "../services/tripFacts.js";
@@ -363,7 +365,7 @@ export async function structureRender(
     const electedCoverUrl = (cdnUrl: string | null | undefined) =>
       cdnUrl && !isSimulatedCdnUrl(cdnUrl) ? cdnUrl : null;
 
-    const compose = await structurer.structure({
+    const matiere: StructuringInput = {
       title: memo.title,
       subtitle: memo.subtitle,
       authors: memo.authors,
@@ -374,16 +376,14 @@ export async function structureRender(
       coverPhotoUrl: memo.coverPhotoUrl ?? electedCoverUrl(memo.coverEntry?.media?.cdnUrl),
       entries: structuringEntries,
       tripContext: parseTripContext(memo.tripContext),
-    });
+    };
+    let compose = await structurer.structure(matiere);
 
     // **Le metteur en page a-t-il réécrit le texte du voyageur ?** (T319)
     //
     // Son prompt le lui interdit en toutes lettres, et rien ne le vérifiait.
-    // ⚠️ **On mesure, on ne corrige pas** : le ticket demande de compter
-    // d'abord sur de vrais carnets. À zéro, un garde-fou suffira ; si ça
-    // arrive vraiment, c'est le repli déterministe ou le prompt qu'il faut
-    // reprendre. Décider avant de mesurer coûterait un rendu de plus à chaque
-    // composition.
+    // Compté le 31/12/2026 : zéro dans les carnets récents. Un garde-fou suffit
+    // (T337-E).
     const fidelite = mesurerLaFidelite(compose, structuringEntries);
     const resume = resumeDeFidelite(fidelite);
     if (resume) {
@@ -394,6 +394,20 @@ export async function structureRender(
         logger.info(trace, resume);
       }
     }
+
+    // **Un mot changé, oublié ou répété, et le carnet se refait sans modèle**
+    // (T337-E) : le composeur déterministe reprend les textes tels quels, et
+    // ne coûte aucun appel. On y perd les choix de mise en page du modèle,
+    // jamais un mot du voyageur. Les nombres seuls vont au journal.
+    const ecart = ecartDeTexte(compose, structuringEntries);
+    if (texteTouche(compose, structuringEntries)) {
+      logger.warn(
+        { renderId, memoId: memo.id, ...ecart, introuvables: fidelite.introuvables.length },
+        "La mise en page a touché au texte du voyageur : carnet refait sans modèle",
+      );
+      compose = await new HeuristicStructurer().structure(matiere);
+    }
+
     // Les réglages de personnalisation qui touchent le gabarit : pointillés,
     // décorations, et ce qui resterait de photos à 0 %.
     // Et la première étape s'ouvre sur une page de gauche.
@@ -484,6 +498,16 @@ export async function structureRender(
         photoStickers,
       ),
     );
+
+    // **Et sur les pages finales** : le composeur redécoupe le récit, il n'a pas
+    // à en perdre un mot (T337-E). À 100 % de photos, aucun récit ne s'imprime.
+    const ecartFinal = payload["photo_ratio"] !== 100 ? ecartDeTexte(payload, structuringEntries) : null;
+    if (ecartFinal) {
+      logger.error(
+        { renderId, memoId: memo.id, ...ecartFinal },
+        "Les pages du carnet ne portent pas exactement le texte du voyageur",
+      );
+    }
 
     // **Les deux plats que le voyageur a validés** (T259) : le gabarit dessine
     // le gabarit choisi, avec sa photo, ses mots et ses chiffres. Posés ici et

@@ -121,8 +121,37 @@
       .replace(/(\d) (?=(?:mm|cm|km|m|kg|g|l|h|min|°C|°)(?![\p{L}\d]))/gu, `$1${INSECABLE}`)
       .replace(/(\d) (?=\d{3}(?!\d))/g, `$1${INSECABLE}`);
 
+  /*
+   * **Le prénom de qui raconte voyage dans son paragraphe** (T337-E). Quand un
+   * carnet a plusieurs voix, le serveur pose un prénom au-dessus d'un
+   * paragraphe (T317). Donné ici comme un paragraphe de plus, il s'imprimait
+   * comme du récit, pouvait rester seul en bas d'une page et coupait des
+   * phrases en deux. Il ouvre donc son paragraphe, entre deux signes
+   * invisibles, rallongé à la place qu'il prend sur la page — sa ligne et la
+   * ligne vide qui suit : toutes les mesures d'ici se font sur la longueur du
+   * texte, et le comptent sans le savoir. `paragraphesEnHtml` le ressort dans
+   * la classe que le gabarit dessine.
+   */
+  const BORNE_VOIX = "\u2063";
+  const ESPACE_VOIX = "\u2064";
+  const LONGUEUR_VOIX = 100;
+  const VOIX_EN_TETE = new RegExp(`^${BORNE_VOIX}([^${BORNE_VOIX}]+)${BORNE_VOIX}+`);
+
+  /** Le paragraphe, ouvert par le prénom de qui raconte. */
+  const avecLaVoix = (prenom, texte) =>
+    `${BORNE_VOIX}${String(prenom).trim().replace(/\s/g, ESPACE_VOIX)}`.padEnd(LONGUEUR_VOIX - 1, BORNE_VOIX) + BORNE_VOIX + texte;
+
+  /** Ce que le prénom prend au début d'un paragraphe : 0 quand il n'y en a pas. */
+  const longueurDeLaVoix = (texte) => VOIX_EN_TETE.exec(texte)?.[0].length ?? 0;
+
   const paragraphesEnHtml = (paragraphes) =>
-    paragraphes.map((t) => `<p>${echapperHtml(typographie(t))}</p>`).join("");
+    paragraphes
+      .map((t) => {
+        const voix = VOIX_EN_TETE.exec(t);
+        const prenom = voix ? `<p class="mb-note__qui">${echapperHtml(voix[1].replaceAll(ESPACE_VOIX, " "))}</p>` : "";
+        return `${prenom}<p>${echapperHtml(typographie(voix ? t.slice(voix[0].length) : t))}</p>`;
+      })
+      .join("");
 
   /*
    * **Les heures et les quantités en chiffres** (Gaëlle, 21/12/2026 : « écrire
@@ -391,15 +420,17 @@
    */
   function couperAuPlus(paragraphe, place) {
     const fenetre = paragraphe.slice(0, place + 1);
+    // Un prénom en tête ne compte pas dans le bout qui doit valoir la coupe.
+    const minimum = MIN_SIGNES_COUPE + longueurDeLaVoix(paragraphe);
     const derniere = (motif) => {
       let fin = -1;
       for (const m of fenetre.matchAll(motif)) fin = m.index + m[0].length;
       return fin;
     };
     let coupe = derniere(/[.!?…]\s/g);
-    if (coupe < MIN_SIGNES_COUPE) coupe = derniere(/,\s/g);
-    if (coupe < MIN_SIGNES_COUPE) coupe = fenetre.lastIndexOf(" ");
-    if (coupe < MIN_SIGNES_COUPE) return null;
+    if (coupe < minimum) coupe = derniere(/,\s/g);
+    if (coupe < minimum) coupe = fenetre.lastIndexOf(" ");
+    if (coupe < minimum) return null;
     return [paragraphe.slice(0, coupe).trim(), paragraphe.slice(coupe).trim()];
   }
 
@@ -1825,10 +1856,11 @@
    */
   function couperPres(paragraphe, cible, max) {
     let meilleure = null;
+    const voix = longueurDeLaVoix(paragraphe);
     for (const { motif, min, cout } of COUPES) {
       for (const m of paragraphe.matchAll(motif)) {
         const c = m.index + m[0].length;
-        if (c < min || c > max || paragraphe.length - c < min) continue;
+        if (c - voix < min || c > max || paragraphe.length - c < min) continue;
         const note = Math.abs(c - cible) + cout;
         if (!meilleure || note < meilleure.note) meilleure = { c, note };
       }
@@ -3707,7 +3739,8 @@
     const texteDe = (plan) =>
       [
         ...(plan.bandeau ? [plan.bandeau.titre, plan.bandeau.lieu] : []),
-        ...(plan.texte || []),
+        // Sans le prénom de qui raconte : « Rose » n'appelle pas le sticker de la rose.
+        ...(plan.texte || []).map((t) => t.slice(longueurDeLaVoix(t))),
         plan.encart?.texte,
         plan.quiz?.question,
         ...(plan.photos || []).flatMap((p) => [p.legende, p.etiquette, scenes[plan.etape]?.get(String(p.id))]),
@@ -5332,6 +5365,7 @@
     TOLERANCE_PAGES_CIBLE,
     corpsAmple,
     paragraphesEnHtml,
+    avecLaVoix,
     typographie,
     paragraphesDansLOrdre,
     repartirToutesLesPhotos,

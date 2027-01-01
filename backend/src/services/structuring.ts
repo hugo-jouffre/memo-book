@@ -6,7 +6,9 @@ import { photosLesPlusNettes, type PhotoQuality } from "./photoPicking.js";
 import { loadLayoutKnowledgeBase, loadPayloadSchema } from "../lib/templates.js";
 import {
   ATTRIBUTION_CLASS,
+  ATTRIBUTION_COST,
   EDITORIAL_LIMITS,
+  SANS_RECIT,
   bodyLength,
   sansAttributions,
   STEP_SIZES,
@@ -271,7 +273,10 @@ function toBodyHtml(
     .replace(/\s+/g, " ")
     .trim()
     .split(/(?<=[.!?…])\s+/)
-    .filter(Boolean);
+    .filter(Boolean)
+    // Une phrase plus longue qu'un paragraphe — un vocal d'un seul souffle —
+    // se partage. Elle était **coupée net**, et sa fin perdue (T337-E).
+    .flatMap((sentence) => phraseEnMorceaux(sentence, maxCharsPerParagraph));
 
   const paragraphs: string[] = [];
   let current = "";
@@ -288,10 +293,10 @@ function toBodyHtml(
   }
   if (current.length > 0) paragraphs.push(current);
 
-  if (paragraphs.length === 0) return "<p>Journée sans récit enregistré.</p>";
+  if (paragraphs.length === 0) return `<p>${SANS_RECIT}</p>`;
 
   return paragraphs
-    .map((paragraph) => `<p>${escapeHtml(paragraph.slice(0, maxCharsPerParagraph))}</p>`)
+    .map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`)
     .join("");
 }
 
@@ -343,6 +348,19 @@ function pagesDeLEtape(days: Record<string, unknown>[]): number {
     if (days[i]?.["day_intro"]) break;
   }
   return pages;
+}
+
+/** Une phrase en morceaux d'au plus `max` signes, sans perdre un mot. */
+function phraseEnMorceaux(phrase: string, max: number): string[] {
+  const morceaux: string[] = [];
+  let reste = phrase;
+  while (reste.length > max) {
+    const [debut, suite] = splitAt(reste, max);
+    morceaux.push(debut);
+    reste = suite;
+  }
+  if (reste) morceaux.push(reste);
+  return morceaux;
 }
 
 function splitAt(text: string, max: number): [string, string] {
@@ -399,23 +417,6 @@ interface Segment {
  * Le gabarit la pose sur une ligne de réglure pleine (`style.css`).
  */
 export { ATTRIBUTION_CLASS };
-
-/**
- * Ce qu'une attribution coûte à la capacité d'une page, en signes de récit.
- *
- * Le barème des capacités (`payloadValidator.LAYOUT_CAPACITY`) compte des
- * signes, et chaque `<p>` du carnet traîne déjà une ligne vide derrière lui
- * (`.mb-note p { margin-bottom: var(--mb-line) }`). Une attribution est un
- * `<p>` de plus : elle coûte donc **deux lignes**, la sienne et sa ligne vide.
- * À 45 à 55 signes par ligne sur une page A5, cela fait une centaine de
- * signes.
- *
- * ⚠️ **C'est une arithmétique, pas une mesure.** Elle penche exprès du côté de
- * la page un peu trop vide, qui est le bon côté de l'erreur : un récit qui
- * déborde de sa page est un carnet raté, un récit qui s'arrête deux lignes
- * trop tôt ne se voit pas. À confirmer sur un carnet rendu.
- */
-const ATTRIBUTION_COST = 100;
 
 /**
  * Sous ce reste de place, on ne commence pas une nouvelle voix : un prénom
@@ -551,7 +552,7 @@ function corpsDeLaPage(segments: Segment[]): string {
     return `${prenom}${toBodyHtml(segment.text)}`;
   });
   const html = morceaux.join("");
-  return html.length > 0 ? html : "<p>Journée sans récit enregistré.</p>";
+  return html.length > 0 ? html : `<p>${SANS_RECIT}</p>`;
 }
 
 /**

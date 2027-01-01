@@ -324,6 +324,26 @@ export function pagesAvantEtapes(payload: Record<string, unknown>): number {
  */
 export const ATTRIBUTION_CLASS = "mb-note__qui";
 
+/**
+ * Ce qu'une attribution coûte à la capacité d'une page, en signes de récit.
+ *
+ * Le barème des capacités (`payloadValidator.LAYOUT_CAPACITY`) compte des
+ * signes, et chaque `<p>` du carnet traîne déjà une ligne vide derrière lui
+ * (`.mb-note p { margin-bottom: var(--mb-line) }`). Une attribution est un
+ * `<p>` de plus : elle coûte donc **deux lignes**, la sienne et sa ligne vide.
+ * À 45 à 55 signes par ligne sur une page A5, cela fait une centaine de
+ * signes.
+ *
+ * ⚠️ **C'est une arithmétique, pas une mesure.** Elle penche exprès du côté de
+ * la page un peu trop vide, qui est le bon côté de l'erreur : un récit qui
+ * déborde de sa page est un carnet raté, un récit qui s'arrête deux lignes
+ * trop tôt ne se voit pas. À confirmer sur un carnet rendu.
+ */
+export const ATTRIBUTION_COST = 100;
+
+/** Ce que dit une journée sans aucun récit : c'est le serveur qui l'écrit. */
+export const SANS_RECIT = "Journée sans récit enregistré.";
+
 const ATTRIBUTION_HTML = new RegExp(`<p class="${ATTRIBUTION_CLASS}">[^<]*</p>`, "g");
 
 /**

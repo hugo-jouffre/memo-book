@@ -133,21 +133,20 @@ souvenirs, aux espaces et à la typographie près. Trois verdicts :
 Le coût est nul : aucun appel de modèle, de la comparaison de chaînes sur un
 texte déjà en mémoire.
 
-⚠️ **Ça mesure, ça ne corrige rien, et c'est délibéré.** Relancer le modèle
-sur un paragraphe introuvable coûterait un rendu de plus à **chaque**
-composition, pour un phénomène dont on ne connaît pas encore la fréquence. La
-part des paragraphes introuvables part donc dans les journaux
-(`jobs/structure.ts`, en `warn` dès qu'il y en a un). À zéro sur de vrais
-carnets, un garde-fou suffira ; si ça arrive vraiment, c'est le repli
-déterministe ou le prompt qu'il faut reprendre.
+**Compté le 31/12/2026, puis protégé (T337-E).** Sur sept jours de journaux
+(trois compositions du même grand carnet), 311 paragraphes sur 314 se
+retrouvaient. Les trois autres étaient très probablement « Journée sans récit
+enregistré », que le serveur écrit lui-même : elle ne se compte plus. Le
+carnet gardé en base portait ses 548 paragraphes sans rien de perdu ni de
+répété. Un garde-fou suffit donc.
 
-**Deux limites de la mesure, écrites ici pour qu'on ne les redécouvre pas.**
-La page d'introduction n'est pas mesurée : `intro_title` et `intro_text` sont
-la seule prose que le metteur en page compose lui-même, et le prompt l'y
-autorise. Et une phrase de moins de quatre mots ne compte pas comme preuve :
-« On repart. » se retrouve dans n'importe quel souvenir, et l'accepter
-masquerait une paraphrase autour d'elle. La mesure penche donc du côté du
-faux négatif : elle peut rater une réécriture, elle n'en invente pas.
+`ecartDeTexte` compte les mots des deux côtés, ce que la mesure ci-dessus ne
+voyait pas : un passage **oublié** ou **répété**. Au moindre écart,
+`jobs/structure.ts` refait le carnet avec `HeuristicStructurer`, qui reprend
+les textes tels quels, sans appel de modèle. On y perd les choix de mise en
+page du modèle, jamais un mot du voyageur. Le même compte se refait sur les
+pages finales, après le composeur, et un écart y part en `error` ; il ne
+bloque pas le carnet.
 
 ### Reconnaître les voix d'un même téléphone : ce que ça coûterait (28/11/2026, T317)
 

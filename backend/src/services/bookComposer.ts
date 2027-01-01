@@ -29,6 +29,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { etapesDe, layoutDe, paragraphesDe, PLANCHES, photosRequired, type PhotoRatio } from "./photoRatio.js";
+import { ATTRIBUTION_CLASS, ATTRIBUTION_COST, EDITORIAL_LIMITS, bodyLength, pageCapacity } from "./payloadValidator.js";
 
 type Jour = Record<string, unknown>;
 
@@ -42,6 +43,8 @@ interface Sticker {
 interface Composeur {
   composerJours: (etapes: unknown[], options: Record<string, unknown>) => Jour[];
   paragraphesEnHtml: (paragraphes: string[]) => string;
+  /** Le paragraphe, ouvert par le prénom de qui raconte (T337-E). */
+  avecLaVoix: (prenom: string, texte: string) => string;
 }
 
 const require = createRequire(import.meta.url);
@@ -101,13 +104,109 @@ const texte = (valeur: unknown): string => (typeof valeur === "string" ? valeur 
 const urlDe = (photo: unknown): string =>
   typeof photo === "string" ? photo : texte((photo as Record<string, unknown> | null)?.["url"]);
 
+/** Un paragraphe de récit, et le prénom posé juste au-dessus de lui (T317). */
+interface Paragraphe {
+  texte: string;
+  voix: string | null;
+}
+
+const PRENOM_OU_RECIT = new RegExp(
+  `<p class="${ATTRIBUTION_CLASS}">([^<]*)</p>|((?:(?!<p class="${ATTRIBUTION_CLASS}">)[\\s\\S])+)`,
+  "g",
+);
+
+/**
+ * Le récit d'une étape, ses pages d'avant oubliées (T337-E).
+ *
+ * Le composeur refait les pages : ce que la mise en page précédente avait posé
+ * **à cause d'un bas de page** n'a plus de raison d'être. Un prénom redit en
+ * haut de page part, seul le changement de voix reste ; et une phrase que la
+ * page coupait en deux se recolle, tant que le paragraphe reste lisible.
+ */
+function recitDeLEtape(pages: Jour[]): Paragraphe[] {
+  const recit: Paragraphe[] = [];
+  let voixCourante: string | null = null;
+
+  for (const page of pages) {
+    let prenom: string | null = null;
+    let enTeteDePage = true;
+    for (const [, nom, html] of texte(page["body_html"]).matchAll(PRENOM_OU_RECIT)) {
+      if (nom !== undefined) {
+        prenom = paragraphesDe(nom)[0] ?? null;
+        continue;
+      }
+      for (const morceau of paragraphesDe(html ?? "")) {
+        const change = prenom !== null && prenom !== voixCourante;
+        const precedent = recit.at(-1);
+        if (
+          enTeteDePage &&
+          !change &&
+          precedent &&
+          !/[.!?…]["'»”)\s]*$/.test(precedent.texte) &&
+          /^\p{Ll}/u.test(morceau) &&
+          precedent.texte.length + 1 + morceau.length <= EDITORIAL_LIMITS.bodyHtmlCharsPerParagraph
+        ) {
+          precedent.texte += ` ${morceau}`;
+        } else {
+          recit.push({ texte: morceau, voix: change ? prenom : null });
+        }
+        if (change) voixCourante = prenom;
+        prenom = null;
+        enTeteDePage = false;
+      }
+    }
+  }
+  return recit;
+}
+
+/**
+ * **Redire qui raconte en haut de page** (Hugo, 28/11/2026), sur les pages que
+ * le composeur vient de faire — et seulement là où deux lignes de plus ne
+ * dérangent rien. Une page à photos, à encart ou à quiz se règle à la hauteur
+ * de son récit : on n'y ajoute rien. Sans ce rappel, le lecteur reste sur le
+ * dernier prénom lu, qui est le bon : un changement de voix, lui, est toujours
+ * nommé.
+ */
+function redireQuiRaconte(jours: Jour[]): void {
+  const prenomDe = new RegExp(`<p class="${ATTRIBUTION_CLASS}">([^<]*)</p>`, "g");
+  const enTete = `<p class="${ATTRIBUTION_CLASS}">`;
+  let voix: string | null = null;
+
+  for (const jour of jours) {
+    if (jour["day_intro"]) voix = null;
+    const recit = texte(jour["body_html"]);
+    const occupe = (["photos", "fun_facts", "stickers"] as const).some(
+      (champ) => Array.isArray(jour[champ]) && jour[champ].length > 0,
+    );
+    if (
+      voix !== null &&
+      recit.length > 0 &&
+      !recit.startsWith(enTete) &&
+      !occupe &&
+      !jour["quiz"] &&
+      !jour["prompt"] &&
+      !jour["taille_texte"]
+    ) {
+      const prenoms = [...recit.matchAll(prenomDe)].length;
+      if (bodyLength(jour) + (prenoms + 1) * ATTRIBUTION_COST <= pageCapacity(jour)) {
+        jour["body_html"] = `${enTete}${voix}</p>${recit}`;
+      }
+    }
+    // Le nom est relu tel qu'il est écrit, déjà échappé.
+    for (const champ of ["body_html", "body_html_apres"]) {
+      for (const [, nom] of texte(jour[champ]).matchAll(prenomDe)) voix = nom ?? voix;
+    }
+  }
+}
+
 /** Une étape du payload de l'app, dans la forme que le composeur lit (`composerJours`). */
 function etapeDuPayload(pages: Jour[], rang: number, funFacts: boolean, quiz: boolean) {
   const premiere = pages[0] ?? {};
   const intro = (premiere["day_intro"] ?? {}) as Record<string, unknown>;
-  const paragraphes = pages
-    .filter((page) => !(PLANCHES as readonly string[]).includes(layoutDe(page)))
-    .flatMap((page) => paragraphesDe(texte(page["body_html"])));
+  const recit = recitDeLEtape(
+    pages.filter((page) => !(PLANCHES as readonly string[]).includes(layoutDe(page))),
+  );
+  const { avecLaVoix } = charger();
   const photos = pages
     .flatMap((page) => (Array.isArray(page["photos"]) ? (page["photos"] as unknown[]) : []))
     .filter((p) => urlDe(p))
@@ -139,8 +238,9 @@ function etapeDuPayload(pages: Jour[], rang: number, funFacts: boolean, quiz: bo
     numero: texte(intro["day_number"]),
     lieuComplet: texte(intro["location"]),
     dateLongue: texte(intro["date"]) || texte(premiere["date"]),
-    paragraphes,
-    recit: paragraphes.join(" "),
+    paragraphes: recit.map(({ texte: mots, voix }) => (voix ? avecLaVoix(voix, mots) : mots)),
+    // Sans les prénoms : c'est là que se cherchent les mots du récit.
+    recit: recit.map(({ texte: mots }) => mots).join(" "),
     photos,
     // La carte que l'agent a choisie pour ouvrir le chapitre.
     carte: premiere["map"] ?? premiere["map_svg"] ?? null,
@@ -269,5 +369,6 @@ export function composerCarnet(payload: Record<string, unknown>, options: Compos
     }
     sortie.push(jour);
   }
+  redireQuiRaconte(sortie);
   return sortie;
 }
