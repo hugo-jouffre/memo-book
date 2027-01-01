@@ -85,17 +85,38 @@ describe("les relances d'écriture", () => {
 
   /**
    * ⚠️ **La relance du voyage passe devant** : écrite à partir de ce qui a
-   * déjà été raconté, elle est plus juste que n'importe quelle variante.
+   * déjà été raconté, elle est plus juste que n'importe quelle variante. Mais
+   * une seule fois (T333-A) : servie aux trois rangs, c'était trois fois le
+   * même texte.
    */
-  it("laissent la relance du voyage prendre la place du texte", () => {
-    const avecPrompt = writingReminderText({
-      trip: rome,
-      prompt: "Comment ça se passe à Trastevere ?",
-      hasStories: true,
-      rank: 2,
-    });
+  const accroche = (prompt: string, over: Partial<Parameters<typeof writingReminderText>[0]> = {}) =>
+    writingReminderText({ trip: rome, prompt, hasStories: true, rank: 1, ...over });
 
-    expect(avecPrompt.body).toBe("Comment ça se passe à Trastevere ?");
-    expect(avecPrompt.title).toBe(relance(2, true).title);
+  it("ouvrent sur la relance du voyage, puis passent aux autres textes", () => {
+    const prompt = "Comment ça se passe à Trastevere ?";
+
+    expect(accroche(prompt)).toEqual({ title: "Ton carnet à Rome t’attend", body: prompt });
+    expect(accroche(prompt, { rank: 2 })).toEqual(relance(2, true));
+    expect(accroche(prompt, { rank: 3 })).toEqual(relance(3, true));
+  });
+
+  it("ne redisent pas une relance du voyage déjà lue", () => {
+    const prompt = "Comment ça se passe à Trastevere ?";
+
+    expect(accroche(prompt, { alreadyRead: [prompt] })).toEqual(relance(1, true));
+    expect(accroche(prompt, { alreadyRead: ["Et après Ostie, quelle est la suite ?"] }).body).toBe(prompt);
+  });
+
+  it("taisent le lieu dans le titre quand la relance du voyage le dit", () => {
+    expect(accroche("Comment ça se passe à ROME ?").title).toBe("Ton carnet t’attend");
+    expect(
+      accroche("Et après Saint Étienne, quelle est la suite ?", {
+        trip: { ...rome, currentPlace: "Saint-Etienne" },
+      }).title,
+    ).toBe("Ton carnet t’attend");
+    // « Aix » n'est pas dans « Aixois » : on cherche le mot entier.
+    expect(accroche("Un café aixois ?", { trip: { city: "Aix", title: "Sud" } }).title).toBe(
+      "Ton carnet à Aix t’attend",
+    );
   });
 });

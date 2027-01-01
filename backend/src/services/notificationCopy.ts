@@ -149,6 +149,11 @@ export function renewalReminderText(input: { renewsOn: LocalDate; daysBefore: nu
 export function writingReminderText(input: {
   trip: { city: string | null; currentPlace?: string | null; title: string };
   prompt: string | null;
+  /**
+   * Les relances que ce voyageur a déjà lues sur ce voyage (T333-A). Une
+   * accroche ne se redit pas : elle ne bouge pas tant que rien n'est raconté.
+   */
+  alreadyRead?: readonly string[];
   hasStories: boolean;
   /**
    * **La combientième relance de ce silence** (T325) : 1, 2 ou 3 — le
@@ -160,11 +165,31 @@ export function writingReminderText(input: {
   const variants = input.hasStories ? SILENCE_AFTER_STORIES : SILENCE_BEFORE_FIRST;
   // Hors bornes — un rang que le planificateur n'enverra pas — on retombe sur
   // la première : c'est celle qui ne suppose rien.
-  const variant = variants[Math.min(Math.max(input.rank ?? 1, 1), variants.length) - 1] ?? variants[0];
-  return {
-    title: variant.title(atPlace(trip)),
-    body: input.prompt?.trim() || variant.body,
-  };
+  const rank = Math.min(Math.max(input.rank ?? 1, 1), variants.length);
+  const variant = variants[rank - 1] ?? variants[0];
+
+  const prompt = input.prompt?.trim();
+  if (prompt && rank === 1 && !input.alreadyRead?.includes(prompt)) {
+    const place = trip.city?.trim() || trip.title.trim();
+    return {
+      title: names(prompt, place) ? "Ton carnet t’attend" : `Ton carnet ${atPlace(trip)} t’attend`,
+      body: prompt,
+    };
+  }
+  return { title: variant.title(atPlace(trip)), body: variant.body };
+}
+
+/** Le texte nomme-t-il ce lieu, en mot entier, aux accents et à la casse près ? */
+function names(text: string, place: string): boolean {
+  const words = (value: string) =>
+    ` ${value
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()} `;
+  const wanted = words(place);
+  return wanted.trim().length > 0 && words(text).includes(wanted);
 }
 
 /**
@@ -195,7 +220,11 @@ export function writingReminderText(input: {
  *
  * ⚠️ **La relance du voyage passe devant** (`memos.prompt`) quand elle
  * existe : elle est écrite à partir de ce qui a déjà été raconté, donc plus
- * juste que n'importe laquelle de ces phrases.
+ * juste que n'importe laquelle de ces phrases. **Mais une seule fois**
+ * (T333-A) : elle ne bouge pas pendant un silence, et la servir aux trois
+ * rangs rendait trois fois le même texte — 6 relances sur 9 depuis T325. Elle
+ * ouvre donc le premier silence où elle est neuve, puis ces phrases prennent
+ * la suite. Son titre tait le lieu quand elle le nomme déjà.
  */
 interface ReminderVariant {
   title: (place: string) => string;

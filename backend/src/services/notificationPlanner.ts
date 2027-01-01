@@ -283,6 +283,9 @@ export interface PlannerDelivery {
   dedupeKey: string;
   sentOn: LocalDate;
   opened: boolean;
+  /** Le voyage dont elle parlait, et ses mots : une accroche ne se redit pas (T333-A). */
+  memoId?: string | null;
+  body?: string;
 }
 
 export interface PlannerAccount {
@@ -570,7 +573,17 @@ export function planNotifications(
         `${trip.id}:${lastActivity}:${rank}`,
         trip.id,
         NOTIFICATION_LINKS.chat(trip.id),
-        writingReminderText({ trip, prompt: trip.prompt, hasStories: trip.storyCount > 0, rank }),
+        writingReminderText({
+          trip,
+          prompt: trip.prompt,
+          alreadyRead: account.deliveries.flatMap((delivery) =>
+            delivery.kind === "writing_reminder" && delivery.memoId === trip.id && delivery.body
+              ? [delivery.body]
+              : [],
+          ),
+          hasStories: trip.storyCount > 0,
+          rank,
+        }),
       ),
     );
   }
