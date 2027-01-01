@@ -88,6 +88,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # La même compilation que le Dockerfile : un fichier de `src/` qui lit
+      # `scripts/` ou `test/` passe le typecheck, et casse la mise en ligne.
+      - name: Compilation de production
+        run: npm run build
+
       - name: Lint
         run: npm run lint
 
