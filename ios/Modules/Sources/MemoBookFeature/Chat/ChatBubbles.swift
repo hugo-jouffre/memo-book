@@ -58,6 +58,9 @@ struct ChatMessageRow: View {
         VStack(alignment: alignment, spacing: MemoBookSpacing.xs / 2) {
             authorCaption
             row
+                // Sous une bulle de MEMO, rien ne suit : la moitié basse de la
+                // pastille garde sa place, au lieu de mordre la bulle d'après.
+                .padding(.bottom, !isTraveller && !typeSize.isAccessibilitySize ? badgeOverhang : 0)
             deliveryNotice
             deliveryTicks
         }
@@ -125,52 +128,98 @@ struct ChatMessageRow: View {
         if isTraveller, message.authorName == nil {
             switch message.delivery {
             case .sending:
-                // **⬆️ quand le tour attend le réseau** (T296) : la pastille
-                // le dit mieux qu'une coche grise, qui ne disait pas ce qu'on
-                // attendait. En vol — parti, pas encore accusé —, la coche
-                // garde sa place : il n'y a rien de plus à en dire.
-                if model.isWaitingForNetwork(message.id), let reaction = model.reaction(for: message) {
-                    reactionBadge(reaction)
-                        .padding(.horizontal, MemoBookSpacing.snug)
-                } else {
-                    HStack(spacing: MemoBookSpacing.xs / 2) {
-                        // Plusieurs photos lourdes mettent un quart de minute
-                        // à partir, et la coche seule n'en disait rien (T331).
+                HStack(spacing: MemoBookSpacing.xs / 2) {
+                    // Plusieurs photos lourdes mettent un quart de minute
+                    // à partir, et la coche seule n'en disait rien (T331).
+                    // Hors ligne, rien ne part : c'est ⬆️ qui le dit, sur la
+                    // bulle.
+                    if !model.isWaitingForNetwork(message.id) {
                         BrandLongWait(message: sendingMessage, announces: false)
-                        ChatDeliveryTicks(isDelivered: false)
                     }
-                    .padding(.horizontal, MemoBookSpacing.snug)
+                    ChatDeliveryTicks(isDelivered: false)
                 }
+                .padding(.horizontal, MemoBookSpacing.snug)
             case .sent:
                 HStack(spacing: MemoBookSpacing.xs / 2) {
                     // **L'oreille, le temps de la transcription** (T316) :
                     // c'est tout ce qu'on montre pendant qu'un vocal se
                     // transcrit. La fiche, elle, attend d'avoir un texte
                     // (``ChatModel/messages``).
-                    if model.isBeingTranscribed(message) { listeningEar }
-                    // **La pastille prend la place des deux coches** (T296) :
-                    // « arrivé » et « pris en compte » côte à côte seraient
-                    // deux objets pour un seul trajet. Sans pastille — un
-                    // serveur d'avant le 28/11/2026 —, les coches reprennent
-                    // la leur, et rien n'est perdu.
-                    if let reaction = model.reaction(for: message) {
-                        reactionBadge(reaction)
-                    } else {
-                        ChatDeliveryTicks(isDelivered: true)
+                    if model.isBeingTranscribed(message) {
+                        listeningEar
+                        // La pastille descend entre elle et les coches.
+                        if hasBadge { Color.clear.frame(width: badgeSide, height: 1) }
                     }
+                    // **Les coches ont retrouvé leur place** (T349) : la
+                    // pastille, montée sur la bulle, ne la leur prend plus.
+                    ChatDeliveryTicks(isDelivered: true)
                 }
                 .padding(.horizontal, MemoBookSpacing.snug)
             case .failed, .waitingForCredit, .waitingForUnlimited:
                 EmptyView()
             }
-        } else if !isTraveller {
-            memoReaction
         }
     }
 
-    /// **Le 👍 d'une bulle de MEMO** (T296) : posé, ou proposé.
+    // MARK: La pastille, à cheval sur la bulle
+
+    /// Le diamètre de la pastille. Un côté fixe et non un rembourrage : une
+    /// capsule s'allongeait avec le glyphe (T349).
+    @ScaledMetric(relativeTo: .caption) private var badgeSide: CGFloat = 26
+
+    /// La coche, pour savoir où elle s'arrête — voir ``badgeInset``.
+    @ScaledMetric(relativeTo: .caption) private var tickSide: CGFloat = ChatDeliveryTicks.side
+
+    /// La pastille que cette bulle porte.
     ///
-    /// Proposé seulement là où une validation attend — la bulle qui offre
+    /// Sur une bulle à soi, l'état du tour ; rien sous un échec ou une attente
+    /// de crédit, que la mention dessous explique déjà, ni sur la bulle d'un
+    /// co-voyageur. Sur celle de MEMO, le 👍 qu'on y a posé.
+    private var badge: ChatReaction? {
+        guard isTraveller else { return message.reaction }
+        guard message.authorName == nil else { return nil }
+        switch message.delivery {
+        case .sending: return model.isWaitingForNetwork(message.id) ? model.reaction(for: message) : nil
+        case .sent: return model.reaction(for: message)
+        case .failed, .waitingForCredit, .waitingForUnlimited: return nil
+        }
+    }
+
+    private var hasBadge: Bool { badge != nil || model.canReact(to: message) }
+
+    /// Ce que la pastille descend sous le cadre de la bulle, pointe comprise.
+    private var badgeOverhang: CGFloat { hasBadge ? badgeSide / 2 - BrandBubbleShape.drop : 0 }
+
+    /// Ce que la bulle ajoute sous son contenu : la moitié haute de la
+    /// pastille, et deux points d'air.
+    private var badgeFootroom: CGFloat {
+        hasBadge ? max(0, badgeSide / 2 + 2 - MemoBookSpacing.xs) : 0
+    }
+
+    /// Du bord de la bulle au centre de la pastille : après la queue, qu'elle
+    /// laisse voir ; et, sur une bulle à soi, à gauche des deux coches.
+    private var badgeInset: CGFloat {
+        guard isTraveller else { return BrandBubbleShape.spur + MemoBookSpacing.snug + badgeSide / 2 }
+        return MemoBookSpacing.snug + tickSide * 1.45 + MemoBookSpacing.xs / 2 + badgeSide / 2
+    }
+
+    /// **À cheval sur le bord du bas, comme sur WhatsApp** (T349) : le centre
+    /// de la pastille est sur le contour. Posée **par-dessus** la bulle et son
+    /// menu : l'appui long éclaire la bulle seule.
+    private func badged(_ content: some View) -> some View {
+        content
+            .environment(\.chatBubbleFootroom, badgeFootroom)
+            .overlay(alignment: isTraveller ? .bottomTrailing : .bottomLeading) {
+                badgeOnOutline
+                    .alignmentGuide(.bottom) { $0[VerticalAlignment.center] + BrandBubbleShape.drop }
+                    .alignmentGuide(.leading) { $0[HorizontalAlignment.center] - badgeInset }
+                    .alignmentGuide(.trailing) { $0[HorizontalAlignment.center] + badgeInset }
+            }
+    }
+
+    /// Posée, ou — le 👍 d'une bulle de MEMO (T296) — proposée.
+    ///
+    /// Proposé seulement là où une validation attend : la bulle qui offre
     /// « Ça me convient » (``ChatModel/canReact(to:)``). C'est la règle du
     /// menu de l'appui long : ce qui ne s'applique pas à une bulle n'y figure
     /// pas.
@@ -179,43 +228,38 @@ struct ChatMessageRow: View {
     /// l'étoile d'une photo principale, et non la pâleur des choses
     /// indisponibles : celui-ci se touche, et il marche.
     @ViewBuilder
-    private var memoReaction: some View {
-        if let reaction = message.reaction {
-            reactionBadge(reaction)
-                .padding(.horizontal, MemoBookSpacing.snug)
+    private var badgeOnOutline: some View {
+        if let badge {
+            badgeCircle(badge.emoji)
+                .accessibilityLabel(badge.label)
+                // L'appui long traverse la pastille jusqu'à la bulle.
+                .allowsHitTesting(false)
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                // Un emoji seul s'annoncerait « visage avec des yeux » : c'est
+                // le libellé du serveur que VoiceOver lit.
+                .id(badge.emoji)
         } else if model.canReact(to: message) {
             Button {
                 model.react(to: message)
             } label: {
-                Text(ChatCopy.Reaction.validated.emoji)
-                    .font(MemoBookFont.caption)
-                    .opacity(0.5)
-                    .padding(.horizontal, MemoBookSpacing.xs)
-                    .padding(.vertical, 3)
-                    .overlay(Capsule().stroke(MemoBookColor.hairline, lineWidth: 1))
-                    .frame(minHeight: MemoBookSpacing.minimumTapTarget)
+                badgeCircle(ChatCopy.Reaction.validated.emoji, isProposed: true)
+                    .frame(minWidth: MemoBookSpacing.minimumTapTarget, minHeight: MemoBookSpacing.minimumTapTarget)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(ChatCopy.Reaction.validateHint)
-            .padding(.horizontal, MemoBookSpacing.snug)
             .transition(.opacity)
         }
     }
 
-    /// La pastille elle-même : le glyphe sur un rond de papier, et le libellé
-    /// du serveur pour VoiceOver — un emoji seul s'annoncerait « visage avec
-    /// des yeux ».
-    private func reactionBadge(_ reaction: ChatReaction) -> some View {
-        Text(reaction.emoji)
+    private func badgeCircle(_ emoji: String, isProposed: Bool = false) -> some View {
+        Text(emoji)
             .font(MemoBookFont.caption)
-            .padding(.horizontal, MemoBookSpacing.xs)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(MemoBookColor.surface))
-            .overlay(Capsule().stroke(MemoBookColor.hairline, lineWidth: 1))
-            .accessibilityLabel(reaction.label)
-            .transition(.scale(scale: 0.6).combined(with: .opacity))
-            .id(reaction.emoji)
+            .fixedSize()
+            .opacity(isProposed ? 0.5 : 1)
+            .frame(width: badgeSide, height: badgeSide)
+            .background(MemoBookColor.surface, in: .circle)
+            .overlay { Circle().strokeBorder(MemoBookColor.hairline, lineWidth: 1) }
     }
 
     /// **Le petit 👂 posé sur un vocal qu'on écoute** (T316, Hugo).
@@ -262,7 +306,8 @@ struct ChatMessageRow: View {
     private var row: some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: alignment, spacing: MemoBookSpacing.xs / 2) {
-                selectable(bubble)
+                badged(selectable(bubble))
+                    .padding(.bottom, badgeOverhang)
                 if !actions.isEmpty {
                     HStack(spacing: 0) { actionButtons }
                 }
@@ -273,7 +318,7 @@ struct ChatMessageRow: View {
                     Spacer(minLength: 0)
                     actionButtons
                 }
-                selectable(bubble)
+                badged(selectable(bubble))
                 if !isTraveller {
                     actionButtons
                     Spacer(minLength: 0)
@@ -559,7 +604,10 @@ extension ChatMessageRow {
 struct ChatDeliveryTicks: View {
     let isDelivered: Bool
 
-    @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 13
+    /// Le côté d'une coche, à la taille de texte courante.
+    static let side: CGFloat = 13
+
+    @ScaledMetric(relativeTo: .caption) private var side: CGFloat = Self.side
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {

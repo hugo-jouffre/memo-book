@@ -110,6 +110,14 @@ public struct BrandBubbleShape: Shape {
     }
 }
 
+extension EnvironmentValues {
+    /// Ce qu'une bulle ajoute sous son contenu, pour qu'une pastille posée à
+    /// cheval sur son bord du bas ne morde pas la dernière ligne (T349). Dans
+    /// l'environnement : c'est la rangée qui pose la pastille, et chaque sorte
+    /// de contenu dessine sa bulle.
+    @Entry public var chatBubbleFootroom: CGFloat = 0
+}
+
 /// **La** bulle de conversation de l'app : le fond, la queue, les marges et la
 /// largeur maximale, une fois pour toutes.
 ///
@@ -153,6 +161,7 @@ public struct BrandChatBubble<Content: View>: View {
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.chatBubbleFootroom) private var footroom
 
     private var side: BrandBubbleShape.Side {
         author.isTraveller ? .trailing : .leading
@@ -163,6 +172,7 @@ public struct BrandChatBubble<Content: View>: View {
     public var body: some View {
         content
             .frame(maxWidth: Self.maximumContentWidth(for: typeSize), alignment: .leading)
+            .padding(.bottom, footroom)
             .padding(.horizontal, MemoBookSpacing.snug)
             .padding(.vertical, MemoBookSpacing.xs)
             // La place de la queue, réservée du côté où elle s'accroche.

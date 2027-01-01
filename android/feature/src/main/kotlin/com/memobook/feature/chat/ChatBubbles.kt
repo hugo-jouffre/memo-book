@@ -18,6 +18,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -74,6 +77,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,6 +107,7 @@ import com.memobook.design.BrandText
 import com.memobook.design.BrandSheetHost
 import com.memobook.design.BrandTagPill
 import com.memobook.design.BrandWaveform
+import com.memobook.design.LocalChatBubbleFootroom
 import com.memobook.design.MemoBookColor
 import com.memobook.design.MemoBookFont
 import com.memobook.design.MemoBookSpacing
@@ -238,7 +243,15 @@ private fun BubbleAndActions(
     // la forme de la bulle, queue comprise — un rectangle arrondi lui
     // couperait sa pointe — et en bleu soutenu, parce que le fond d'une bulle
     // du voyageur est déjà le bleu clair.
-    val bubble: @Composable () -> Unit = {
+    val badge = badge(message, model)
+    val hasBadge = badge != null || model.canReact(message)
+    val isAccessibilitySize = isAccessibilityTextSize()
+    val badgeSide = scaled(Badge.side)
+    // Sous une bulle de MEMO, rien ne suit ; sous une bulle en très grand
+    // texte, ce sont ses commandes. La moitié basse de la pastille y garde sa
+    // place, au lieu de mordre ce qui vient après.
+    val overhang = if (hasBadge && (!isTraveller || isAccessibilitySize)) badgeSide / 2 - BrandBubbleShape.drop else 0.dp
+    val bareBubble: @Composable () -> Unit = {
         Box(
             Modifier
                 .combinedClickable(
@@ -270,6 +283,14 @@ private fun BubbleAndActions(
             Bubble(message, model, row, isExpanded, isFirstDraft, onToggleExpansion, onCallToAction)
         }
     }
+    val bubble: @Composable () -> Unit = {
+        Box(Modifier.padding(bottom = overhang)) {
+            // La moitié haute de la pastille, et deux points d'air.
+            val footroom = if (hasBadge) (badgeSide / 2 + 2.dp - MemoBookSpacing.xs).coerceAtLeast(0.dp) else 0.dp
+            CompositionLocalProvider(LocalChatBubbleFootroom provides footroom) { bareBubble() }
+            if (hasBadge) BadgeOnOutline(message, model, badge, badgeSide)
+        }
+    }
     val buttons: @Composable () -> Unit = {
         actions.forEach { action ->
             ChatActionButton(
@@ -286,7 +307,7 @@ private fun BubbleAndActions(
         }
     }
 
-    if (isAccessibilityTextSize()) {
+    if (isAccessibilitySize) {
         Column(
             verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2),
             horizontalAlignment = if (isTraveller) Alignment.End else Alignment.Start,
@@ -638,31 +659,22 @@ private fun WaitingForUnlimitedNotice(message: ChatMessage, model: ChatModel, on
  */
 @Composable
 private fun DeliveryTicksIfOwn(message: ChatMessage, model: ChatModel) {
-    if (!message.author.isTraveller || message.authorName != null) {
-        if (!message.author.isTraveller) MemoReaction(message, model)
-        return
-    }
-    val reaction = model.reaction(message)
+    if (!message.author.isTraveller || message.authorName != null) return
     when (message.delivery) {
-        // **⬆️ quand le tour attend le réseau** (T296) : la pastille le dit
-        // mieux qu'une coche grise, qui ne disait pas ce qu'on attendait. En
-        // vol — parti, pas encore accusé —, la coche garde sa place.
-        ChatDelivery.Sending ->
-            if (model.isWaitingForNetwork(message.id) && reaction != null) {
-                ReactionBadge(reaction, Modifier.padding(horizontal = MemoBookSpacing.snug))
-            } else {
-                Row(
-                    Modifier.padding(horizontal = MemoBookSpacing.snug),
-                    horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Plusieurs photos lourdes mettent un quart de minute à
-                    // partir, et la coche seule n'en disait rien (T331).
-                    val photos = message.body as? ChatMessageBody.Photos
-                    BrandLongWait(message = photos?.let { LongWaitCopy.photos(it.attachments.size) }, announces = false)
-                    ChatDeliveryTicks(isDelivered = false)
-                }
+        ChatDelivery.Sending -> Row(
+            Modifier.padding(horizontal = MemoBookSpacing.snug),
+            horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Plusieurs photos lourdes mettent un quart de minute à partir, et
+            // la coche seule n'en disait rien (T331). Hors ligne, rien ne
+            // part : c'est ⬆️ qui le dit, sur la bulle.
+            if (!model.isWaitingForNetwork(message.id)) {
+                val photos = message.body as? ChatMessageBody.Photos
+                BrandLongWait(message = photos?.let { LongWaitCopy.photos(it.attachments.size) }, announces = false)
             }
+            ChatDeliveryTicks(isDelivered = false)
+        }
         ChatDelivery.Sent -> Row(
             Modifier.padding(horizontal = MemoBookSpacing.snug),
             horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs / 2),
@@ -671,66 +683,111 @@ private fun DeliveryTicksIfOwn(message: ChatMessage, model: ChatModel) {
             // **L'oreille, le temps de la transcription** (T316) : c'est tout
             // ce qu'on montre pendant qu'un vocal se transcrit. La fiche, elle,
             // attend d'avoir un texte (`ChatModel.messages`).
-            if (model.isBeingTranscribed(message)) ListeningEar()
-            // **La pastille prend la place des deux coches** (T296) : « arrivé »
-            // et « pris en compte » côte à côte seraient deux objets pour un
-            // seul trajet. Sans pastille — un serveur d'avant le 28/11/2026 —,
-            // les coches reprennent la leur.
-            if (reaction != null) ReactionBadge(reaction) else ChatDeliveryTicks(isDelivered = true)
+            if (model.isBeingTranscribed(message)) {
+                ListeningEar()
+                // La pastille descend entre elle et les coches.
+                if (badge(message, model) != null) Spacer(Modifier.width(scaled(Badge.side)))
+            }
+            // **Les coches ont retrouvé leur place** (T349) : la pastille,
+            // montée sur la bulle, ne la leur prend plus.
+            ChatDeliveryTicks(isDelivered = true)
         }
         is ChatDelivery.Failed, is ChatDelivery.WaitingForCredit, ChatDelivery.WaitingForUnlimited -> Unit
     }
 }
 
+// MARK: La pastille, à cheval sur la bulle
+
+private object Badge {
+    /** Le diamètre. Un côté fixe et non un rembourrage : la pastille s'allongeait avec le glyphe (T349). */
+    val side: Dp = 26.dp
+}
+
 /**
- * **Le 👍 d'une bulle de MEMO** (T296) : posé, ou proposé.
+ * La pastille que cette bulle porte.
  *
- * Proposé seulement là où une validation attend — la bulle qui offre « Ça me
- * convient » ([ChatModel.canReact]). C'est la règle du menu de l'appui long :
- * ce qui ne s'applique pas à une bulle n'y figure pas.
- *
- * **Creux, il propose ; plein, il est posé** — le même langage que l'étoile
- * d'une photo principale, et non la pâleur des choses indisponibles : celui-ci
- * se touche, et il marche.
+ * Sur une bulle à soi, l'état du tour ; rien sous un échec ou une attente de
+ * crédit, que la mention dessous explique déjà, ni sur la bulle d'un
+ * co-voyageur. Sur celle de MEMO, le 👍 qu'on y a posé.
  */
-@Composable
-private fun MemoReaction(message: ChatMessage, model: ChatModel) {
-    val reaction = message.reaction
-    when {
-        reaction != null -> ReactionBadge(reaction, Modifier.padding(horizontal = MemoBookSpacing.snug))
-        model.canReact(message) -> BrandText(
-            ChatCopy.Reaction.validated.emoji,
-            style = MemoBookFont.caption,
-            modifier = Modifier
-                .padding(horizontal = MemoBookSpacing.snug)
-                .clip(CircleShape)
-                .clickable(onClickLabel = ChatCopy.Reaction.validateHint) { model.react(message) }
-                .border(1.dp, MemoBookColor.hairline, CircleShape)
-                .defaultMinSize(minHeight = MemoBookSpacing.minimumTapTarget)
-                .padding(horizontal = MemoBookSpacing.xs, vertical = 3.dp)
-                .alpha(0.5f)
-                .semantics { contentDescription = ChatCopy.Reaction.validateHint },
-        )
-        else -> Unit
+private fun badge(message: ChatMessage, model: ChatModel): ChatReaction? {
+    if (!message.author.isTraveller) return message.reaction
+    if (message.authorName != null) return null
+    return when (message.delivery) {
+        ChatDelivery.Sending -> if (model.isWaitingForNetwork(message.id)) model.reaction(message) else null
+        ChatDelivery.Sent -> model.reaction(message)
+        is ChatDelivery.Failed, is ChatDelivery.WaitingForCredit, ChatDelivery.WaitingForUnlimited -> null
     }
 }
 
 /**
- * La pastille elle-même : le glyphe sur un rond de papier, et le libellé du
- * serveur pour TalkBack — un emoji seul s'y annoncerait « visage avec des
- * yeux ».
+ * **À cheval sur le bord du bas, comme sur WhatsApp** (T349) : le centre de la
+ * pastille est sur le contour — après la queue, qu'elle laisse voir ; et, sur
+ * une bulle à soi, à gauche des deux coches.
+ *
+ * Posée, ou — le 👍 d'une bulle de MEMO (T296) — **proposée**, seulement là où
+ * une validation attend : la bulle qui offre « Ça me convient »
+ * ([ChatModel.canReact]). **Creux, il propose ; plein, il est posé** — le même
+ * langage que l'étoile d'une photo principale, et non la pâleur des choses
+ * indisponibles : celui-ci se touche, et il marche.
  */
 @Composable
-private fun ReactionBadge(reaction: ChatReaction, modifier: Modifier = Modifier) {
-    BrandText(
-        reaction.emoji,
-        style = MemoBookFont.caption,
-        modifier = modifier
+private fun BoxScope.BadgeOnOutline(message: ChatMessage, model: ChatModel, badge: ChatReaction?, side: Dp) {
+    val isTraveller = message.author.isTraveller
+    val inset = if (isTraveller) {
+        MemoBookSpacing.snug + scaled(ChatTickSide) * 1.45f + MemoBookSpacing.xs / 2 + side / 2
+    } else {
+        BrandBubbleShape.spur + MemoBookSpacing.snug + side / 2
+    }
+    val onOutline = Modifier
+        .matchParentSize()
+        .layout { measurable, constraints ->
+            // Mesurée librement : la cible du 👍 peut être plus haute que la bulle.
+            val placeable = measurable.measure(Constraints())
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val center = if (isTraveller) constraints.maxWidth - inset.roundToPx() else inset.roundToPx()
+                placeable.place(
+                    x = center - placeable.width / 2,
+                    y = constraints.maxHeight - BrandBubbleShape.drop.roundToPx() - placeable.height / 2,
+                )
+            }
+        }
+    if (badge != null) {
+        // Un emoji seul s'annoncerait « visage avec des yeux » : c'est le
+        // libellé du serveur que TalkBack lit.
+        BadgeCircle(badge.emoji, side, onOutline.clearAndSetSemantics { contentDescription = badge.label })
+    } else {
+        Box(
+            onOutline
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClickLabel = ChatCopy.Reaction.validateHint,
+                ) { model.react(message) }
+                .defaultMinSize(MemoBookSpacing.minimumTapTarget, MemoBookSpacing.minimumTapTarget)
+                .clearAndSetSemantics {
+                    contentDescription = ChatCopy.Reaction.validateHint
+                    role = Role.Button
+                    onClick { model.react(message); true }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            BadgeCircle(ChatCopy.Reaction.validated.emoji, side, isProposed = true)
+        }
+    }
+}
+
+@Composable
+private fun BadgeCircle(emoji: String, side: Dp, modifier: Modifier = Modifier, isProposed: Boolean = false) {
+    Box(
+        modifier
+            .size(side)
             .background(MemoBookColor.surface, CircleShape)
-            .border(1.dp, MemoBookColor.hairline, CircleShape)
-            .padding(horizontal = MemoBookSpacing.xs, vertical = 3.dp)
-            .semantics { contentDescription = reaction.label },
-    )
+            .border(1.dp, MemoBookColor.hairline, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        BrandText(emoji, style = MemoBookFont.caption, modifier = Modifier.alpha(if (isProposed) 0.5f else 1f), maxLines = 1)
+    }
 }
 
 /**
@@ -760,7 +817,7 @@ private fun ListeningEar() {
  */
 @Composable
 fun ChatDeliveryTicks(isDelivered: Boolean, modifier: Modifier = Modifier) {
-    val side = scaled(13.dp)
+    val side = scaled(ChatTickSide)
     val reduceMotion = isReduceMotionEnabled()
     Box(
         modifier
@@ -780,6 +837,9 @@ fun ChatDeliveryTicks(isDelivered: Boolean, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Le côté d'une coche, à la taille de texte courante. */
+private val ChatTickSide: Dp = 13.dp
 
 @Composable
 private fun Tick(side: Dp) {
