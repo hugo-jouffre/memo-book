@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { stepInputOf, verdictDeLEtape, type StepScene } from "../../scripts/etapesDuBanc.js";
-import { completableStepsOf } from "../jobs/redact.js";
-import { buildRedactionPrompt, completedStepOf, RECIT_SCHEMA, type CompletableStep } from "./redaction.js";
+import { stepInputOf, verdictDeLEtape, type StepScene } from "../scripts/etapesDuBanc.js";
+import { completableStepsOf } from "../src/jobs/redact.js";
+import { buildRedactionPrompt, completedStepOf, RECIT_SCHEMA, type CompletableStep } from "../src/services/redaction.js";
 
 /**
  * **Un récit complète la bonne étape, même ancienne** (T337-D2). Il ne pouvait
@@ -80,7 +80,7 @@ describe("les étapes proposées à l'écrivain", () => {
 
 describe("ce que l'écrivain reçoit et rend", () => {
   const scene = JSON.parse(
-    readFileSync(new URL("../../test/fixtures/redaction/etapes.json", import.meta.url), "utf8"),
+    readFileSync(new URL("./fixtures/redaction/etapes.json", import.meta.url), "utf8"),
   ) as StepScene;
   const example = scene.examples[0]!;
 
