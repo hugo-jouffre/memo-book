@@ -95,7 +95,9 @@ fun TripCover(
             CompanionStack(
                 trip.companions,
                 Modifier
-                    .align(Alignment.BottomEnd)
+                    // **À gauche** depuis T343 : le coin droit est à la carte
+                    // du voyage, que `FeaturedTripCard` pose par-dessus.
+                    .align(Alignment.BottomStart)
                     .padding(MemoBookSpacing.xs + 2.dp),
             )
         }

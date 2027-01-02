@@ -41,12 +41,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.memobook.core.Destination
 import com.memobook.core.HomeFeed
+import com.memobook.core.MapCopy
 import com.memobook.core.Trip
 import com.memobook.core.TripStage
 import com.memobook.core.TripStats
@@ -81,7 +83,7 @@ import java.time.temporal.ChronoUnit
  * Le voyage du moment : couverture, pays, état, titre, dates et compteurs.
  */
 @Composable
-fun FeaturedTripCard(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+fun FeaturedTripCard(trip: Trip, modifier: Modifier = Modifier, onMap: () -> Unit, onOpen: () -> Unit) {
     Box {
         Column(
             modifier
@@ -90,7 +92,7 @@ fun FeaturedTripCard(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
                 .cardButton(onOpen),
             verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs),
         ) {
-            TripCover(trip, aspectRatio = 16f / 9f, modifier = Modifier.padding(MemoBookSpacing.xs))
+            TripCover(trip, aspectRatio = COVER_RATIO, modifier = Modifier.padding(MemoBookSpacing.xs))
 
             Column(
                 Modifier
@@ -118,6 +120,8 @@ fun FeaturedTripCard(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
             }
         }
 
+        MapButton(onMap)
+
         // Un bout de scotch collé en haut de la carte, comme sur une page de
         // carnet.
         //
@@ -140,6 +144,48 @@ fun FeaturedTripCard(trip: Trip, modifier: Modifier = Modifier, onOpen: () -> Un
         )
     }
 }
+
+/**
+ * La petite carte du voyage, dans le coin bas droit de la photo (T343).
+ *
+ * ⚠️ **Posée sur la carte, pas dans son bouton** : TalkBack l'aurait fondue
+ * dans la carte. Le gabarit transparent reprend la photo et sa marge, pour
+ * tomber au même endroit quelle que soit la largeur de l'écran ; lui ne prend
+ * aucun appui.
+ */
+@Composable
+private fun MapButton(onMap: () -> Unit) {
+    Box(
+        Modifier
+            .padding(MemoBookSpacing.xs)
+            .fillMaxWidth()
+            .aspectRatio(COVER_RATIO),
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        Box(
+            Modifier
+                // La cible déborde du rond : elle est reprise sur la marge.
+                .padding(MemoBookSpacing.xs + 2.dp - (MemoBookSpacing.minimumTapTarget - CompanionStack.diameter) / 2)
+                .size(MemoBookSpacing.minimumTapTarget)
+                .cardButton(onMap)
+                .semantics { contentDescription = MapCopy.open },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painterResource(R.drawable.icon_lucide_map),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(MemoBookColor.action),
+                modifier = Modifier
+                    // Le rond des visages d'en face.
+                    .size(CompanionStack.diameter)
+                    .background(MemoBookColor.surface, CircleShape)
+                    .padding((CompanionStack.diameter - 20.dp) / 2),
+            )
+        }
+    }
+}
+
+private const val COVER_RATIO = 16f / 9f
 
 /**
  * Le pays à gauche, l'état à droite — sauf en taille accessible, où la
@@ -619,7 +665,7 @@ private fun TripCardsPreview() {
             .padding(MemoBookSpacing.screenMargin),
         verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.m),
     ) {
-        feed.ongoingTrips.firstOrNull()?.let { FeaturedTripCard(it) {} }
+        feed.ongoingTrips.firstOrNull()?.let { FeaturedTripCard(it, onMap = {}) {} }
         feed.ongoingTrips.getOrNull(1)?.let { CompactTripCard(it) {} }
         UpcomingTripCard(
             Trip(id = "a-venir", title = "Kyoto au printemps", stage = TripStage.Upcoming, startDate = Instant.now().plusSeconds(12 * 86_400)),

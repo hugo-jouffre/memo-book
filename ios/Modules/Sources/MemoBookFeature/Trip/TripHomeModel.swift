@@ -314,6 +314,9 @@ public enum TripIntent: Sendable, Hashable {
     /// on parle sans avoir à le demander.
     case openStep(tripId: String, stepId: String)
 
+    /// « Carte », à droite d'« Accéder au chat » (T343).
+    case openMap
+
     /// « Besoin d'aide ? » depuis le paywall qu'ouvre un micro verrouillé :
     /// le support, la même destination que depuis l'accueil et le profil.
     case openHelp

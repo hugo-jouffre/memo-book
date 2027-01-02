@@ -728,7 +728,7 @@ private fun ColumnScope.HomeLoadedContent(
             val featured = ongoing.first()
             Rising(ongoingHeadingOrder + 1) {
                 TripDrawer(featured) { accessibility ->
-                    FeaturedTripCard(featured, accessibility) { onIntent(HomeIntent.OpenTrip(featured.id)) }
+                    FeaturedTripCard(featured, accessibility, onMap = { onIntent(HomeIntent.OpenMap) }) { onIntent(HomeIntent.OpenTrip(featured.id)) }
                 }
             }
 
