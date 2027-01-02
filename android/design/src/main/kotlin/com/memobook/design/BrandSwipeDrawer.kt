@@ -1,7 +1,9 @@
 package com.memobook.design
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,14 +42,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -60,6 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
@@ -108,7 +116,8 @@ class BrandSwipeAction(
  *   rien consommé ;
  * - **ses deux arrêts** — la carte en pleine largeur, ou le tiroir — sont des
  *   ancres, et le relâché va à la plus proche selon la position et l'élan, sans
- *   saut : le décalage est lu au placement, pas recomposé ;
+ *   saut : le décalage est lu au placement, pas recomposé. Au-delà du tiroir,
+ *   la carte résiste puis revient — voir [SwipeDrawerBounce] ;
  * - **le toucher de la carte ne part pas au bout d'un glissé** : le glissé
  *   consomme le doigt, et le `clickable` de la carte s'annule de lui-même.
  *
@@ -199,9 +208,15 @@ private fun SwipeBand(actions: List<BrandSwipeAction>, card: @Composable () -> U
     val state = remember { AnchoredDraggableState(Slot.Card, anchors(drawerPx)) }
     LaunchedEffect(drawerPx) { state.updateAnchors(anchors(drawerPx)) }
 
+    // Le rebond au-delà du tiroir (T342), sauf si le téléphone demande moins de
+    // mouvement : la carte garde alors son arrêt net.
+    var bandPx by remember { mutableIntStateOf(0) }
+    val velocityThreshold = with(density) { 125.dp.toPx() }
+    val bounce = remember(state, velocityThreshold) { SwipeDrawerBounce(state, velocityThreshold) { bandPx.toFloat() } }
+
     // De combien la bande a glissé, en pixels : c'est ce qui fait arriver les
     // icônes l'une après l'autre. Lu au dessin et au placement seulement.
-    val scrolled = { (-state.offset).takeUnless { it.isNaN() }?.coerceAtLeast(0f) ?: 0f }
+    val scrolled = { (bounce.pull - state.offset).takeUnless { it.isNaN() }?.coerceAtLeast(0f) ?: 0f }
     // Le tiroir est là, au moins en partie : ses boutons se touchent.
     val isOpen by remember(openThreshold) { derivedStateOf { scrolled() > openThreshold } }
 
@@ -243,9 +258,10 @@ private fun SwipeBand(actions: List<BrandSwipeAction>, card: @Composable () -> U
                 }
             }
         },
-        modifier = Modifier.anchoredDraggable(
+        modifier = Modifier.onSizeChanged { bandPx = it.width }.anchoredDraggable(
             state = state,
             orientation = Orientation.Horizontal,
+            overscrollEffect = if (reduceMotion) null else bounce,
             flingBehavior = AnchoredDraggableDefaults.flingBehavior(
                 state,
                 positionalThreshold = { distance -> distance * 0.5f },
@@ -267,6 +283,84 @@ private fun SwipeBand(actions: List<BrandSwipeAction>, card: @Composable () -> U
         }
     }
 }
+
+/**
+ * **L'élastique du tiroir**, celui qu'une bande d'iOS reçoit du système (T342) :
+ * tirer plus loin que le tiroir résiste puis revient, et un doigt lancé vite
+ * dépasse un peu l'arrêt avant de s'y poser. `anchoredDraggable` borne le doigt
+ * à ses ancres et rend ce qui reste à un `OverscrollEffect` : c'est celui-ci.
+ *
+ * Seulement **après** le tiroir. Une carte fermée ne se tire pas vers la droite,
+ * où il n'y a rien à découvrir : la bande borne son glissé à zéro.
+ *
+ * @param velocityThreshold la vitesse, en pixels par seconde, à partir de
+ *   laquelle l'élan décide seul de l'arrêt — les 125 dp/s de Foundation.
+ */
+private class SwipeDrawerBounce(
+    private val state: AnchoredDraggableState<Slot>,
+    private val velocityThreshold: Float,
+    private val bandWidth: () -> Float,
+) : OverscrollEffect {
+    /** Ce que le doigt a tiré au-delà du tiroir, avant la résistance. */
+    private var finger by mutableFloatStateOf(0f)
+
+    /** Ce que la carte en suit. */
+    val pull: Float get() = rubberBand(finger, bandWidth())
+
+    override val isInProgress: Boolean get() = finger > 0f
+
+    override fun applyToScroll(delta: Offset, source: NestedScrollSource, performScroll: (Offset) -> Offset): Offset {
+        // Un doigt qui rattrape la carte en plein rebond la reprend où elle est,
+        // au lieu de la voir sauter sur son arrêt.
+        val past = state.anchors.minPosition() - state.offset
+        if (past > 0f) finger = rubberBandInverse(past, bandWidth())
+
+        // On rend d'abord ce qui a été tiré en trop, puis la bande glisse.
+        val released = min(finger, max(0f, delta.x))
+        finger -= released
+        val rest = Offset(delta.x - released, 0f)
+        val left = rest.x - performScroll(rest).x
+        if (left < 0f) finger -= left
+        return delta
+    }
+
+    override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
+        val drawer = state.anchors.minPosition()
+        val start = state.offset - pull
+        val opens = when {
+            velocity.x <= -velocityThreshold -> true
+            velocity.x >= velocityThreshold -> false
+            else -> start < drawer / 2
+        }
+        // Fermer n'a pas de rebond : c'est le glissé d'avant. Une carte tirée en
+        // trop puis renvoyée fort repart, elle, de là où le doigt l'a laissée.
+        if (!opens && finger == 0f) {
+            performFling(velocity)
+            return
+        }
+        // Un seul ressort de bout en bout : il porte l'élan au-delà de l'arrêt et
+        // l'en ramène, sans pause entre les deux.
+        state.anchoredDrag(if (opens) Slot.Drawer else Slot.Card) { anchors, slot ->
+            finger = 0f
+            animate(start, anchors.positionOf(slot), velocity.x, SwiftMotion.smooth(0.35f)) { value, speed -> dragTo(value, speed) }
+        }
+    }
+}
+
+/**
+ * La résistance d'une `UIScrollView` au-delà de son bout : le doigt tire
+ * [distance], la bande en suit un peu plus de la moitié, puis de moins en moins,
+ * sans jamais dépasser sa propre largeur.
+ */
+internal fun rubberBand(distance: Float, width: Float): Float =
+    if (width <= 0f || distance <= 0f) 0f else width * (1f - 1f / (distance * RUBBER_BAND / width + 1f))
+
+/** Ce que le doigt a dû tirer pour que la bande en soit à [pull]. */
+internal fun rubberBandInverse(pull: Float, width: Float): Float =
+    if (width <= 0f || pull <= 0f) 0f else min(pull, width * 0.95f).let { width / RUBBER_BAND * it / (width - it) }
+
+/** Le coefficient d'UIKit. */
+private const val RUBBER_BAND = 0.55f
 
 private fun anchors(drawerPx: Float) = DraggableAnchors {
     Slot.Card at 0f
