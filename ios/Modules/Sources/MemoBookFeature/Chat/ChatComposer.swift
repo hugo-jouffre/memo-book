@@ -329,7 +329,7 @@ struct ChatSuggestionRail: View {
 /// | ``ChatComposerMode/tools`` | burger · photo · clavier · micro, à égalité de largeur | `start` |
 /// | ``ChatComposerMode/speaking`` | croix · photo · clavier serrés, « Record » qui s'étire | `Default` |
 /// | ``ChatComposerMode/writing`` | croix · le champ · le micro | `Start Typing` / `Finish Typing` |
-/// | *en cours d'enregistrement* | croix · pause ou corbeille · la frise · le chrono · envoyer | `Start Recording` / `Finish Recording` |
+/// | *en cours d'enregistrement* | croix rouge · pause ou reprise · la frise · le chrono · envoyer | `Start Recording` / `Finish Recording` |
 ///
 /// Le dernier n'est pas un mode : il se lit sur ``AudioRecorder/isRecording``.
 /// Deux sources pour le même fait finissent toujours par se contredire.
@@ -438,9 +438,9 @@ struct ChatSendingBar: View {
 
     /// La croix, dès qu'un outil est ouvert — et rien au repos.
     ///
-    /// C'est **la** sortie de secours : quel que soit l'outil ouvert — clavier,
-    /// micro armé, enregistrement en cours —, une tape ramène la barre à ses
-    /// trois boutons. Sans elle, il fallait deviner quel autre bouton allait
+    /// C'est **la** sortie de secours : clavier ou micro armé, une tape ramène
+    /// la barre à ses trois boutons. Pendant un vocal elle rougit et le jette
+    /// (``discardButton``). Sans elle, il fallait deviner quel autre bouton allait
     /// refermer celui-ci.
     ///
     /// Le burger de la maquette, qui tenait cette place au repos, est parti :
@@ -450,7 +450,33 @@ struct ChatSendingBar: View {
     /// de texte accessible.
     @ViewBuilder
     private var leadingControl: some View {
-        if !isAtRest { closeButton }
+        if model.recorder.isRecording {
+            discardButton
+        } else if !isAtRest {
+            closeButton
+        }
+    }
+
+    /// **La même croix, rouge, pendant un vocal** (T340) : elle le jette. Elle
+    /// prend la place de la corbeille, qui ne paraissait qu'en pause — et elle
+    /// dit enfin à VoiceOver ce qu'elle fait.
+    private var discardButton: some View {
+        barGlyph(
+            "IconLucideClose",
+            label: ChatCopy.Voice.discardRecording,
+            tint: MemoBookColor.error,
+            action: model.tapDiscardRecording
+        )
+        // Une alerte, pas un `confirmationDialog` : sur iPhone celui-ci cache
+        // « Le garder », et c'est la réponse de qui a pris la croix pour une
+        // sortie.
+        .alert(ChatCopy.DiscardRecording.title, isPresented: $model.confirmsRecordingDiscard) {
+            Button(ChatCopy.DiscardRecording.confirm, role: .destructive, action: model.cancelRecording)
+            Button(ChatCopy.DiscardRecording.keep, role: .cancel) {}
+        } message: {
+            Text(ChatCopy.DiscardRecording.body)
+        }
+        .transition(.scale(scale: 0.6).combined(with: .opacity))
     }
 
     /// **Un seul temps** (Hugo, 12/10/2026) : le clavier se baisse pendant
@@ -724,16 +750,17 @@ struct ChatSendingBar: View {
 
     // MARK: Pendant qu'on parle — nœuds `Start Recording` / `Finish Recording`
 
-    /// La frise, le chrono, et de quoi suspendre, jeter ou envoyer.
+    /// La frise, le chrono, et de quoi suspendre, reprendre ou envoyer.
     ///
-    /// Deux temps, comme la maquette : **en cours**, on peut suspendre, et le
-    /// micro allumé dit que ça enregistre ; **suspendu**, la pause devient une
-    /// corbeille — c'est là qu'on renonce — et la frise s'éteint sans s'effacer.
-    /// L'envoi est possible dans les deux.
+    /// Deux temps, le même bouton bleu (T340) : **en cours**, il suspend ;
+    /// **suspendu**, il reprend à la suite, et la frise s'éteint sans
+    /// s'effacer. L'envoi est possible dans les deux. Jeter est à gauche, sur
+    /// la croix : la corbeille qui prenait la place de la pause ne laissait
+    /// aucun moyen de reprendre.
     private var recordingControls: some View {
         HStack(spacing: MemoBookSpacing.xs) {
             if model.recorder.isPaused {
-                discardButton
+                resumeButton
             } else {
                 pauseButton
             }
@@ -769,18 +796,20 @@ struct ChatSendingBar: View {
         barGlyph(
             "IconLucidePauseCircle",
             label: ChatCopy.Voice.pauseRecording,
-            tint: MemoBookColor.error,
+            tint: MemoBookColor.blueText,
             action: model.pauseRecording
         )
         .transition(.scale.combined(with: .opacity))
     }
 
-    private var discardButton: some View {
+    /// Un micro, pas un triangle de lecture : sur un vocal en pause, le
+    /// triangle promettrait de le réécouter.
+    private var resumeButton: some View {
         barGlyph(
-            "IconTrash",
-            label: ChatCopy.Voice.discardRecording,
-            tint: MemoBookColor.error,
-            action: model.cancelRecording
+            "IconMic",
+            label: ChatCopy.Voice.resumeRecording,
+            tint: MemoBookColor.blueText,
+            action: model.resumeRecording
         )
         .transition(.scale.combined(with: .opacity))
     }
