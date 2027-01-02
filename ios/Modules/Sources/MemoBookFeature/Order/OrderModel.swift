@@ -252,13 +252,18 @@ public final class OrderModel {
         step = next
     }
 
+    private var previousStep: OrderStep? {
+        step.allowsGoingBack ? OrderStep(rawValue: step.rawValue - 1) : nil
+    }
+
+    /// `false` quand la flèche et le glissé quittent le tunnel.
+    public var canGoBack: Bool { previousStep != nil }
+
     /// Recule d'une étape. Rend `false` quand il n'y a plus d'étape derrière —
     /// c'est alors à l'écran de quitter le tunnel.
     @discardableResult
     public func goBack() -> Bool {
-        guard step.allowsGoingBack, let previous = OrderStep(rawValue: step.rawValue - 1) else {
-            return false
-        }
+        guard let previous = previousStep else { return false }
         errorMessage = nil
         isAdvancing = false
         step = previous

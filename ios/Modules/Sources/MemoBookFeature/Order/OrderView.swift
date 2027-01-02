@@ -34,7 +34,8 @@ public struct OrderView: View {
             steps
         }
         .background(BrandBackdrop())
-        .brandHiddenNavigationBar()
+        // Passé la première étape, le glissé recule comme la flèche (T347).
+        .brandHiddenNavigationBar(previousStep: model.canGoBack ? { goBack() } : nil)
         .brandKeyboardDismissBar()
         // Le crème de la marque ne se retourne pas en sombre — voir
         // `MemoBookColor`.
