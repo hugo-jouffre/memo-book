@@ -180,6 +180,10 @@ public struct BrandChatBubble<Content: View>: View {
             .padding(.bottom, BrandBubbleShape.drop)
             .background(shape.fill(fill ?? Self.fill(for: author)))
             .contentShape(shape)
+            // L'appui long éclaire la bulle, queue comprise (T348). Sans forme
+            // donnée, le système en éclaire le cadre, aux coins arrondis par
+            // lui, et coupe la pointe.
+            .contentShape(.contextMenuPreview, shape)
     }
 
     public static func fill(for author: ChatAuthor) -> Color {
