@@ -113,9 +113,6 @@ import com.memobook.feature.profile.SubscriptionCopy
  * **Il ne navigue pas.** Les lignes ouvrent des feuilles ou remontent une
  * intention à `RootView`, qui seul tient la pile.
  *
- * @param opening la feuille à ouvrir dès l'arrivée — celle des co-voyageurs
- *   quand on vient du « + » de l'accueil du voyage. `null` depuis la roue
- *   crantée.
  * @param onBack la flèche de l'en-tête — le `dismiss()` d'iOS.
  * @param inviteBase d'où part le lien d'invitation — domaine dédié ou API —, qui est
  *   tiré (`InviteLink.url`) — voir la feuille « Inviter un proche ».
@@ -128,7 +125,6 @@ fun TripSettingsView(
     onIntent: (TripSettingsIntent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    opening: TripSettingsSheet? = null,
     inviteBase: InviteBase? = null,
     showsDebugPanel: Boolean = false,
 ) {
@@ -140,7 +136,7 @@ fun TripSettingsView(
     // La feuille ouverte, s'il y en a une. Six lignes de l'écran en ouvrent
     // une désormais ; les autres remontent toujours une intention à
     // `RootView`, qui seul tient la pile.
-    var sheet by rememberSaveable { mutableStateOf(opening) }
+    var sheet by rememberSaveable { mutableStateOf<TripSettingsSheet?>(null) }
 
     // Le paywall, en plein écran par-dessus les réglages — ouvert par
     // « Passer en illimité » dans la feuille du crédit du jour, **après**

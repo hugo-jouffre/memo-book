@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -159,6 +160,9 @@ object TripCoverPlaceholder {
  *   visages se recouvrent d'un cinquième — elle flottait à côté du groupe au
  *   lieu d'en faire partie. Dans la pile, elle prend le même recouvrement, et
  *   se dessine par-dessus le dernier visage puisqu'elle vient en dernier.
+ * @param onFaces toucher les visages (T341). Fournie, elle en fait **un**
+ *   bouton : le groupe entier, et non un par visage, puisque tous ouvrent la
+ *   même liste.
  * @param isAddDimmed le « + » pâlit tant que le serveur n'a pas reçu le voyage
  *   — voir [com.memobook.feature.trip.TripAwaitingServer]. Il reste tapable :
  *   [onAdd] dit pourquoi.
@@ -172,6 +176,7 @@ fun CompanionStack(
     modifier: Modifier = Modifier,
     visibleLimit: Int = 3,
     onAdd: (() -> Unit)? = null,
+    onFaces: (() -> Unit)? = null,
     isAddDimmed: Boolean = false,
     facesLabel: String? = null,
 ) {
@@ -179,8 +184,24 @@ fun CompanionStack(
     val overflow = companions.size - shown.size
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(CompanionStack.overlap)) {
         Row(
-            if (facesLabel != null) Modifier.clearAndSetSemantics { contentDescription = facesLabel } else Modifier,
+            when {
+                // Même cible réglementaire que le « + », en hauteur : il donne
+                // déjà cette hauteur à la rangée, rien ne bouge.
+                onFaces != null && companions.isNotEmpty() -> Modifier
+                    .height(MemoBookSpacing.minimumTapTarget)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = PlainButtonIndication,
+                        onClickLabel = "Ouvrir la liste des co-voyageurs",
+                        role = Role.Button,
+                        onClick = onFaces,
+                    )
+                    .clearAndSetSemantics { contentDescription = facesLabel.orEmpty() }
+                facesLabel != null -> Modifier.clearAndSetSemantics { contentDescription = facesLabel }
+                else -> Modifier
+            },
             horizontalArrangement = Arrangement.spacedBy(CompanionStack.overlap),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             shown.forEach { companion ->
                 Box {

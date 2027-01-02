@@ -444,12 +444,23 @@ internal fun TripInviteSheet(model: TripSettingsModel, inviteBase: InviteBase?) 
     // alerte et non une feuille de plus : retirer quelqu'un est irréversible,
     // et c'est exactement ce qu'une alerte sait dire.
     var pendingRemoval by remember { mutableStateOf<com.memobook.core.Companion?>(null) }
+    val scope = rememberCoroutineScope()
 
     BrandSheet(BookCopy.Invite.title, subtitle = BookCopy.Invite.subtitle) {
         Column(
             Modifier.animateContentSize(SwiftMotion.snappy(0.25f)),
             verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.s),
         ) {
+            // **L'erreur se lit ici** (T341) : la feuille s'ouvre aussi depuis
+            // l'accueil du voyage, sans les réglages derrière.
+            state.errorMessage?.let { message ->
+                ErrorBanner(
+                    message,
+                    advice = state.errorAdvice,
+                    retry = if (settings == null) ({ scope.launch { model.load() } }) else null,
+                )
+            }
+
             CompanionList(
                 state = state,
                 onRemove = { pendingRemoval = it },
@@ -525,7 +536,7 @@ private fun CompanionList(
                 BrandSkeleton(height = 66.dp)
                 BrandSkeleton(height = 66.dp)
             }
-            else -> BrandText(BookCopy.Invite.empty, MemoBookFont.caption, color = MemoBookColor.inkMuted)
+            state.settings != null -> BrandText(BookCopy.Invite.empty, MemoBookFont.caption, color = MemoBookColor.inkMuted)
         }
     }
 }

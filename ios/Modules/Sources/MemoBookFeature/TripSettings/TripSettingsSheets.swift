@@ -359,6 +359,16 @@ struct TripInviteSheet: View {
     var body: some View {
         BrandSheet(BookCopy.Invite.title, subtitle: BookCopy.Invite.subtitle) {
             VStack(alignment: .leading, spacing: MemoBookSpacing.s) {
+                // **L'erreur se lit ici** (T341) : la feuille s'ouvre aussi
+                // depuis l'accueil du voyage, sans les réglages derrière.
+                if let message = model.errorMessage {
+                    ErrorBanner(
+                        message: message,
+                        advice: model.errorAdvice,
+                        retry: settings == nil ? { Task { await model.load() } } : nil
+                    )
+                }
+
                 list
 
                 // Un seul bouton, « Partager » (Hugo, 29/09/2026) : la feuille
@@ -379,6 +389,7 @@ struct TripInviteSheet: View {
                 }
             }
             .animation(.snappy(duration: 0.25), value: model.confirmation)
+            .animation(.snappy(duration: 0.25), value: model.errorMessage)
             .animation(.snappy(duration: 0.25), value: settings?.companions ?? [])
         }
         .alert(
@@ -425,7 +436,7 @@ struct TripInviteSheet: View {
             } else if model.isLoading {
                 BrandSkeleton(height: 66)
                 BrandSkeleton(height: 66)
-            } else {
+            } else if settings != nil {
                 Text(BookCopy.Invite.empty)
                     .font(MemoBookFont.caption)
                     .foregroundStyle(MemoBookColor.inkMuted)

@@ -270,7 +270,7 @@ extension HomeRoute {
     /// support (T226). Le carnet porte l'identifiant de son voyage.
     var supportTripId: String? {
         switch self {
-        case .trip(let id), .tripSettings(let id, _): id
+        case .trip(let id), .tripSettings(let id): id
         case .chat(let tripId, _), .bookCustomisation(let tripId), .covers(let tripId): tripId
         case .bookPreview(let memoId, _), .order(let memoId): memoId
         default: nil

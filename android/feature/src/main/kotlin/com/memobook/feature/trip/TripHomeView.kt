@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.memobook.core.Destination
+import com.memobook.core.InviteBase
 import com.memobook.core.TripDayRail
 import com.memobook.core.TripDetail
 import com.memobook.core.TripStep
@@ -62,6 +64,8 @@ import com.memobook.design.SwiftMotion
 import com.memobook.feature.LocalTripsAwaitingServer
 import com.memobook.feature.TripIntent
 import com.memobook.feature.home.FixtureTripId
+import com.memobook.feature.tripsettings.TripInviteSheet
+import com.memobook.feature.tripsettings.TripSettingsModel
 import com.memobook.networking.ApiError
 import java.io.IOException
 import kotlin.math.min
@@ -86,9 +90,18 @@ import kotlinx.coroutines.launch
  * @param onIntent ce que l'écran demande à l'app de faire. Il ne navigue pas
  *   lui-même — voir [TripIntent].
  * @param onBack la flèche de retour, le `dismiss()` d'iOS.
+ * @param companions ce que lit la feuille des co-voyageurs : le modèle des
+ *   réglages, qui porte déjà la liste, le retrait et le lien.
+ * @param inviteBase d'où part le lien d'invitation — voir [TripInviteSheet].
  */
 @Composable
-fun TripHomeView(model: TripHomeModel, onIntent: (TripIntent) -> Unit, onBack: () -> Unit) {
+fun TripHomeView(
+    model: TripHomeModel,
+    onIntent: (TripIntent) -> Unit,
+    onBack: () -> Unit,
+    companions: TripSettingsModel = remember { TripSettingsModel(tripId = "preview") },
+    inviteBase: InviteBase? = null,
+) {
     val state by model.state.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val scope = rememberCoroutineScope()
 
@@ -97,6 +110,11 @@ fun TripHomeView(model: TripHomeModel, onIntent: (TripIntent) -> Unit, onBack: (
 
     // La boîte « Disponible dès ta reconnexion », le temps de la lire.
     var showsAwaitingServer by remember { mutableStateOf(false) }
+
+    // La feuille des co-voyageurs, **ouverte sur place** (T341). Le « + »
+    // passait par l'écran des réglages : deux animations pour une liste de
+    // trois personnes, et on se retrouvait dans les réglages en la fermant.
+    var showsCompanions by rememberSaveable { mutableStateOf(false) }
 
     // L'étape dont la croix a été touchée : la feuille de confirmation est
     // ouverte sur elle (T235).
@@ -174,7 +192,7 @@ fun TripHomeView(model: TripHomeModel, onIntent: (TripIntent) -> Unit, onBack: (
                                 // copie dans la vue aurait fait deux vérités
                                 // pour la même valeur.
                                 onSettings = { open(TripIntent.OpenSettings(detail.trip.id), isAwaitingServer) },
-                                onInvite = { open(TripIntent.InviteCompanions(detail.trip.id), isAwaitingServer) },
+                                onCompanions = { if (isAwaitingServer) showsAwaitingServer = true else showsCompanions = true },
                                 isAwaitingServer = isAwaitingServer,
                                 layer = layer,
                             )
@@ -229,6 +247,23 @@ fun TripHomeView(model: TripHomeModel, onIntent: (TripIntent) -> Unit, onBack: (
         }
 
         BrandScreenLongWait(state.isLoading, Modifier.navigationBarsPadding())
+    }
+
+    BrandSheetHost(
+        isPresented = showsCompanions,
+        onDismissRequest = {
+            showsCompanions = false
+            // Les visages de la photo suivent ce qui vient de changer — une
+            // fois le retrait arrivé au serveur, sans quoi on relirait
+            // l'ancienne liste.
+            scope.launch {
+                companions.settle()
+                model.load()
+            }
+        },
+    ) {
+        LaunchedEffect(companions) { companions.load() }
+        TripInviteSheet(companions, inviteBase)
     }
 
     BrandSheetHost(
