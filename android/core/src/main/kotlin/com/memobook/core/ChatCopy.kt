@@ -703,6 +703,21 @@ object ChatCopy {
         const val hint = "Le retire de ton téléphone sans l’envoyer"
     }
 
+    /**
+     * La croix rouge, pendant un vocal (T340). Une croix ressemble à une
+     * sortie : au-delà de dix secondes, elle demande avant de jeter. Un essai de
+     * quelques secondes, lui, part sans question.
+     */
+    object DiscardRecording {
+        const val asksBeyondSeconds = 10.0
+        const val title = "Jeter ce vocal ?"
+        const val body = "Ce que tu viens de raconter sera perdu. C’est sans retour."
+        const val confirm = "Jeter"
+        const val keep = "Le garder"
+
+        fun asks(elapsed: Double): Boolean = elapsed > asksBeyondSeconds
+    }
+
     // MARK: - Ce que TalkBack annonce
     //
     // Tout élément interactif sans libellé visible en porte un, en français et

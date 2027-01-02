@@ -16,7 +16,7 @@ struct TripHeader: View {
     let onBack: () -> Void
     let onPrint: () -> Void
     let onSettings: () -> Void
-    let onInvite: () -> Void
+    let onCompanions: () -> Void
 
     /// Le serveur n'a pas encore reçu ce voyage : les réglages, l'aperçu et
     /// l'invitation pâlissent — voir ``TripAwaitingServer``.
@@ -32,6 +32,11 @@ struct TripHeader: View {
         case hero
         /// La même boîte, rien de dessiné : elle réserve dans le défilement
         /// la place exacte de la couverture.
+        ///
+        /// ⚠️ **Et c'est elle qui reçoit le doigt** (T341). Le défilement est
+        /// posé sur la photo : il avalait les touches du « + », qui n'ouvrait
+        /// plus rien depuis T290. Un calque transparent, posé ici sur les
+        /// visages, les lui rend ; VoiceOver, lui, garde les vrais boutons.
         ///
         /// ⚠️ **Une copie mesurée plutôt qu'une hauteur calculée.** La
         /// couverture grandit avec sa légende aux tailles de texte
@@ -69,8 +74,7 @@ struct TripHeader: View {
 
     var body: some View {
         switch layer {
-        case .hero: cover
-        case .ghost: cover.hidden()
+        case .hero, .ghost: cover
         case .controls: controls
         }
     }
@@ -179,11 +183,13 @@ struct TripHeader: View {
     private var caption: some View {
         VStack(alignment: .leading, spacing: MemoBookSpacing.s) {
             TripStatsRow(stats: trip.stats, tint: MemoBookColor.onAction, isSpread: false)
+                .ghosted(layer == .ghost)
 
             Text(trip.title)
                 .font(MemoBookFont.h1)
                 .foregroundStyle(MemoBookColor.onAction)
                 .fixedSize(horizontal: false, vertical: true)
+                .ghosted(layer == .ghost)
 
             people
         }
@@ -206,16 +212,26 @@ struct TripHeader: View {
         HStack(spacing: 0) {
             marker("IconUser")
                 .padding(.trailing, MemoBookSpacing.xs)
+                .ghosted(layer == .ghost)
 
             // Le « + » est **dans** la pile, pas à côté : c'est elle qui tient
             // le recouvrement des visages, et il doit être le même pour lui.
             CompanionStack(
                 companions: trip.companions,
                 visibleLimit: 2,
-                onAdd: onInvite,
+                onAdd: onCompanions,
+                onFaces: onCompanions,
                 isAddDimmed: isAwaitingServer,
                 facesLabel: collaboratorsLabel
             )
+            .ghosted(layer == .ghost)
+            .overlay {
+                if layer == .ghost {
+                    Button(action: onCompanions) { Color.clear.contentShape(.rect) }
+                        .buttonStyle(.plain)
+                        .accessibilityHidden(true)
+                }
+            }
 
             Spacer(minLength: 0)
         }
@@ -403,5 +419,14 @@ struct TripStepsPlaceholder: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .homeCard()
         .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Garde la place, ne dessine rien, ne répond à rien — `hidden()`, posé
+    /// seulement sur le fantôme de la couverture.
+    @ViewBuilder
+    fileprivate func ghosted(_ isGhost: Bool) -> some View {
+        if isGhost { hidden() } else { self }
     }
 }

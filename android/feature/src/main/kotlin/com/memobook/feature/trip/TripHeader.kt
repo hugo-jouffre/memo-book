@@ -98,7 +98,7 @@ internal fun TripHeader(
     onBack: () -> Unit,
     onPrint: () -> Unit,
     onSettings: () -> Unit,
-    onInvite: () -> Unit,
+    onCompanions: () -> Unit,
     isAwaitingServer: Boolean = false,
     layer: TripHeaderLayer = TripHeaderLayer.Hero,
 ) {
@@ -149,7 +149,7 @@ internal fun TripHeader(
             // la maquette la pose.
             Spacer(Modifier.height(TripHeaderMetrics.controlsHeight()))
             Spacer(Modifier.height(MemoBookSpacing.xl))
-            Caption(detail, onInvite, isAwaitingServer)
+            Caption(detail, onCompanions, isAwaitingServer)
         }
     }
 }
@@ -245,7 +245,7 @@ private fun Controls(onBack: () -> Unit, onSettings: () -> Unit, onPrint: () -> 
 // MARK: - Ce qu'on lit sur la photo
 
 @Composable
-private fun Caption(detail: TripDetail, onInvite: () -> Unit, isAwaitingServer: Boolean) {
+private fun Caption(detail: TripDetail, onCompanions: () -> Unit, isAwaitingServer: Boolean) {
     val trip = detail.trip
     Column(
         Modifier
@@ -264,7 +264,7 @@ private fun Caption(detail: TripDetail, onInvite: () -> Unit, isAwaitingServer: 
 
         BrandText(trip.title, MemoBookFont.h1, color = MemoBookColor.onAction)
 
-        People(detail, onInvite, isAwaitingServer)
+        People(detail, onCompanions, isAwaitingServer)
     }
 }
 
@@ -276,7 +276,7 @@ private fun Caption(detail: TripDetail, onInvite: () -> Unit, isAwaitingServer: 
  * qu'on ne peut ni remplir ni comprendre vaut moins que son absence.
  */
 @Composable
-private fun People(detail: TripDetail, onInvite: () -> Unit, isAwaitingServer: Boolean) {
+private fun People(detail: TripDetail, onCompanions: () -> Unit, isAwaitingServer: Boolean) {
     val companions = detail.trip.companions
     Row(verticalAlignment = Alignment.CenterVertically) {
         Image(
@@ -293,7 +293,8 @@ private fun People(detail: TripDetail, onInvite: () -> Unit, isAwaitingServer: B
         CompanionStack(
             companions,
             visibleLimit = 2,
-            onAdd = onInvite,
+            onAdd = onCompanions,
+            onFaces = onCompanions,
             isAddDimmed = isAwaitingServer,
             facesLabel = if (companions.isEmpty()) {
                 "Tu racontes ce voyage seul"

@@ -475,13 +475,21 @@ public final class TripSettingsModel {
                 let updated = try await removeCompanion(tripId, companion.id)
                 guard !Task.isCancelled else { return }
                 settings = updated
-                errorMessage = nil
+                clearError()
             } catch {
                 guard !Task.isCancelled else { return }
-                report(error)
+                // La ligne revient, **puis** on dit pourquoi : une relecture
+                // réussie efface l'erreur, et le refus passait inaperçu (T341).
                 await load()
+                report(error)
             }
         }
+    }
+
+    /// Attend que le dernier geste soit arrivé au serveur — pour l'écran qui
+    /// relit le voyage en refermant la feuille des co-voyageurs (T341).
+    public func settle() async {
+        await pendingSave?.value
     }
 
     /// Renvoie le lien d'invitation à quelqu'un qui n'est jamais entré.
@@ -491,6 +499,7 @@ public final class TripSettingsModel {
         Task {
             do {
                 try await resendInvitation(tripId, companion.id)
+                clearError()
                 confirm(BookCopy.Invite.resent(companion.name))
             } catch {
                 report(error)

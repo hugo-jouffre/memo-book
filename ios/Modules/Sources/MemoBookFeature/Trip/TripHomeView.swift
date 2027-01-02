@@ -18,6 +18,15 @@ import SwiftUI
 public struct TripHomeView: View {
     @State private var model: TripHomeModel
 
+    /// Ce que lit la feuille des co-voyageurs : le modèle des réglages, qui
+    /// porte déjà la liste, le retrait et le lien.
+    @State private var companions: TripSettingsModel
+
+    /// La feuille des co-voyageurs, **ouverte sur place** (T341). Le « + »
+    /// passait par l'écran des réglages : deux animations pour une liste de
+    /// trois personnes, et on se retrouvait dans les réglages en la fermant.
+    @State private var showsCompanions = false
+
     /// Ce que l'écran demande à l'app de faire. Il ne navigue pas lui-même —
     /// voir ``TripIntent``.
     private let onIntent: (TripIntent) -> Void
@@ -49,18 +58,22 @@ public struct TripHomeView: View {
     ///   - model: le modèle qui sert l'écran. Fourni, il fait autorité : c'est
     ///     lui qui porte déjà l'identifiant, et c'est par là que l'app branche
     ///     l'écran sur le réseau — voir ``AppDependencies/tripModel(id:)``.
+    ///   - companions: le modèle de la feuille des co-voyageurs.
     public init(
         tripId: String,
         model: TripHomeModel? = nil,
+        companions: TripSettingsModel? = nil,
         onIntent: @escaping (TripIntent) -> Void = { _ in }
     ) {
         _model = State(initialValue: model ?? TripHomeModel(tripId: tripId))
+        _companions = State(initialValue: companions ?? TripSettingsModel(tripId: tripId))
         self.onIntent = onIntent
     }
 
     /// Pour les aperçus et les tests, qui fournissent leur propre source.
     init(model: TripHomeModel, onIntent: @escaping (TripIntent) -> Void = { _ in }) {
         _model = State(initialValue: model)
+        _companions = State(initialValue: TripSettingsModel(tripId: "preview"))
         self.onIntent = onIntent
     }
 
@@ -123,6 +136,20 @@ public struct TripHomeView: View {
             )
             .onDisappear { model.dismissStepDeletionError() }
         }
+        .brandSheet(isPresented: $showsCompanions) {
+            TripInviteSheet(model: companions)
+                .task { await companions.load() }
+        }
+        .onChange(of: showsCompanions) { _, isShown in
+            guard !isShown else { return }
+            // Les visages de la photo suivent ce qui vient de changer — une
+            // fois le retrait arrivé au serveur, sans quoi on relirait
+            // l'ancienne liste.
+            Task {
+                await companions.settle()
+                await model.load()
+            }
+        }
         // L'écran s'ouvre sur le voyage qu'on avait ; quand le serveur en dit
         // plus — une étape de plus, des pages composées —, ça s'anime.
         .brandRefreshFlash(model.freshness.isUpdated)
@@ -166,7 +193,9 @@ public struct TripHomeView: View {
                 // portée. En garder une copie dans la vue aurait fait deux
                 // vérités pour la même valeur.
                 onSettings: { open(.openSettings(tripId: detail.trip.id), unless: isAwaitingServer) },
-                onInvite: { open(.inviteCompanions(tripId: detail.trip.id), unless: isAwaitingServer) },
+                onCompanions: {
+                    if isAwaitingServer { showsAwaitingServer = true } else { showsCompanions = true }
+                },
                 isAwaitingServer: isAwaitingServer,
                 layer: layer
             )
