@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.memobook.core.ChatCopy
 import com.memobook.core.ChatSuggestion
 import com.memobook.core.DailyCreditCopy
+import com.memobook.design.BrandAlert
 import com.memobook.design.BrandButton
 import com.memobook.design.BrandNotice
 import com.memobook.design.BrandText
@@ -449,7 +450,7 @@ private enum class BarLayout { Tools, Writing, Speaking, Recording }
  * | [ChatComposerMode.Tools] | photo · clavier · micro, à égalité de largeur | `start` |
  * | [ChatComposerMode.Speaking] | croix · photo · clavier serrés, « Record » qui s'étire | `Default` |
  * | [ChatComposerMode.Writing] | croix · le champ · le micro | `Start Typing` / `Finish Typing` |
- * | *en cours d'enregistrement* | croix · pause ou corbeille · la frise · le chrono · envoyer | `Start Recording` / `Finish Recording` |
+ * | *en cours d'enregistrement* | croix rouge · pause ou reprise · la frise · le chrono · envoyer | `Start Recording` / `Finish Recording` |
  *
  * Le dernier n'est pas un mode : il se lit sur [com.memobook.recording.AudioRecorder.isRecording].
  * Deux sources pour le même fait finissent toujours par se contredire.
@@ -485,6 +486,17 @@ fun ChatSendingBar(model: ChatModel, keyboard: ChatKeyboard, onAddPhotos: () -> 
     // cheveu puis revient, ce qui donne le rebond.
     val bounce = SwiftMotion.spring<Float>(response = 0.34f, dampingFraction = 0.62f)
 
+    BrandAlert(
+        isPresented = state.confirmsRecordingDiscard,
+        title = ChatCopy.DiscardRecording.title,
+        message = ChatCopy.DiscardRecording.body,
+        actions = listOf(
+            BrandAlert.Action(ChatCopy.DiscardRecording.confirm, BrandAlert.Role.Destructive, model::cancelRecording),
+            BrandAlert.Action(ChatCopy.DiscardRecording.keep, BrandAlert.Role.Cancel, model::keepRecording),
+        ),
+        onDismissRequest = model::keepRecording,
+    )
+
     Box(
         modifier
             .fillMaxWidth()
@@ -512,9 +524,20 @@ fun ChatSendingBar(model: ChatModel, keyboard: ChatKeyboard, onAddPhotos: () -> 
                 exit = if (reduceMotion) fadeOut(snap()) else scaleOut(targetScale = 0.6f) + fadeOut(),
             ) {
                 Box(Modifier.padding(end = MemoBookSpacing.snug)) {
-                    BarGlyph(R.drawable.icon_lucide_close, ChatCopy.Voice.collapse, MemoBookColor.ink) {
-                        keyboard.isWriting = false
-                        model.collapseComposer()
+                    // La même croix, rouge, pendant un vocal (T340) : elle le
+                    // jette, et TalkBack le dit.
+                    if (recording.isRecording) {
+                        BarGlyph(
+                            R.drawable.icon_lucide_close,
+                            ChatCopy.Voice.discardRecording,
+                            MemoBookColor.error,
+                            action = model::tapDiscardRecording,
+                        )
+                    } else {
+                        BarGlyph(R.drawable.icon_lucide_close, ChatCopy.Voice.collapse, MemoBookColor.ink) {
+                            keyboard.isWriting = false
+                            model.collapseComposer()
+                        }
                     }
                 }
             }
@@ -725,12 +748,13 @@ private fun ComposerField(model: ChatModel, keyboard: ChatKeyboard, modifier: Mo
 // MARK: Pendant qu'on parle — nœuds `Start Recording` / `Finish Recording`
 
 /**
- * La frise, le chrono, et de quoi suspendre, jeter ou envoyer.
+ * La frise, le chrono, et de quoi suspendre, reprendre ou envoyer.
  *
- * Deux temps, comme la maquette : **en cours**, on peut suspendre, et la frise
- * qui bouge dit que ça enregistre ; **suspendu**, la pause devient une
- * corbeille — c'est là qu'on renonce — et la frise s'éteint sans s'effacer.
- * L'envoi est possible dans les deux.
+ * Deux temps, le même bouton bleu (T340) : **en cours**, il suspend ;
+ * **suspendu**, il reprend à la suite, et la frise s'éteint sans s'effacer.
+ * L'envoi est possible dans les deux. Jeter est à gauche, sur la croix. Un
+ * micro pour reprendre, pas un triangle de lecture : sur un vocal en pause, il
+ * promettrait de le réécouter.
  */
 @Composable
 private fun RecordingControls(model: ChatModel) {
@@ -749,9 +773,9 @@ private fun RecordingControls(model: ChatModel) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (recording.isPaused) {
-            BarGlyph(R.drawable.icon_trash, ChatCopy.Voice.discardRecording, MemoBookColor.error, action = model::cancelRecording)
+            BarGlyph(R.drawable.icon_mic, ChatCopy.Voice.resumeRecording, MemoBookColor.blueText, action = model::resumeRecording)
         } else {
-            BarGlyph(R.drawable.icon_lucide_pause_circle, ChatCopy.Voice.pauseRecording, MemoBookColor.error, action = model::pauseRecording)
+            BarGlyph(R.drawable.icon_lucide_pause_circle, ChatCopy.Voice.pauseRecording, MemoBookColor.blueText, action = model::pauseRecording)
         }
 
         BrandWaveform(live = levels, modifier = Modifier.weight(1f), size = BrandWaveform.Size.Bar, isDimmed = recording.isPaused)

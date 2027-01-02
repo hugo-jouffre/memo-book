@@ -479,25 +479,27 @@ public enum MemoBookFont {
     /// Texte secondaire des cartes (General Sans Regular 12).
     public static let caption = Font.custom(BrandFonts.generalSansRegular, size: 12, relativeTo: .caption)
 
-    /// Le texte d'une bulle de conversation (General Sans Regular 17).
+    /// Le texte d'une bulle de conversation (General Sans Regular 16).
     ///
-    /// Un point de plus que ``body``, et l'écart est du dessin, pas un
-    /// arrondi : la maquette du chat reprend la taille de message d'iOS, qui
-    /// est celle qu'on lit en tenant son téléphone d'une main dans un train.
-    /// Un fil entier en 16 se lit moins bien qu'un paragraphe de carte en 16.
+    /// **16, la taille de ``body``** (T338). Il était à 17, la taille de
+    /// message d'iOS relevée sur la maquette ; mais un chiffre repris de
+    /// Messages ne fait pas la même page dans une autre police, et le fil
+    /// paraissait gros à côté. Comparé à l'écran : 16 gagne une ligne sur une
+    /// fiche de sept, et 15 n'en gagnait pas une de plus.
     ///
-    /// ⚠️ **Pas encore une variable Figma** : relevé sur les nœuds du chat
-    /// (General Sans Regular 17). À faire entrer dans les variables sous le nom
-    /// que choisira Clara.
-    public static let bubble = Font.custom(BrandFonts.generalSansRegular, size: 17, relativeTo: .body)
+    /// Toujours `relativeTo: .body` : il suit le réglage de taille d'iOS.
+    ///
+    /// ⚠️ **Pas encore une variable Figma**, et la maquette du chat est restée
+    /// à 17 : à dire à Clara.
+    public static let bubble = Font.custom(BrandFonts.generalSansRegular, size: 16, relativeTo: .body)
 
     /// L'action posée **dans** une bulle — « Voir plus ». Même taille que
     /// ``bubble``, une graisse au-dessus : elle se distingue du récit sans
     /// changer de corps, donc sans casser la ligne.
-    public static let bubbleAction = Font.custom(BrandFonts.generalSansMedium, size: 17, relativeTo: .body)
+    public static let bubbleAction = Font.custom(BrandFonts.generalSansMedium, size: 16, relativeTo: .body)
 
     /// Ce qu'on tape dans la barre d'envoi, et le libellé « Record » à côté.
-    /// (General Sans Regular 17 — la taille d'une bulle.)
+    /// (General Sans Regular 16 — la taille d'une bulle.)
     ///
     /// ⚠️ **Il était à 21, relevé sur la maquette Figma**, et l'argument se
     /// tenait : on écrit d'une main, souvent en marchant, et c'est la seule
@@ -505,15 +507,14 @@ public enum MemoBookFont {
     /// autrement (Hugo, 05/11/2026, depuis le Japon : « le texte dans l'input
     /// field du chat est trop gros, il doit être comme sur WhatsApp »).
     ///
-    /// **17, la taille de ``bubble``** : ce qui fait l'effet WhatsApp n'est pas
-    /// un chiffre copié, c'est que le champ et les bulles aient la **même**
-    /// taille — on relit ce qu'on vient d'écrire sans changement d'échelle, et
-    /// le texte qu'on tape ressemble déjà au message qu'il deviendra. Le
-    /// barème du chat est à 17, pas au 16 du corps : prendre `body` aurait
-    /// fait un champ plus petit que ses propres bulles.
+    /// **La taille de ``bubble``, quelle qu'elle soit** : ce qui fait l'effet
+    /// WhatsApp n'est pas un chiffre copié, c'est que le champ et les bulles
+    /// aient la **même** taille — on relit ce qu'on vient d'écrire sans
+    /// changement d'échelle, et le texte qu'on tape ressemble déjà au message
+    /// qu'il deviendra. Les deux sont passés ensemble de 17 à 16 (T338).
     ///
     /// La maquette diverge donc du code sur ce nœud : à dire à Clara.
-    public static let composer = Font.custom(BrandFonts.generalSansRegular, size: 17, relativeTo: .body)
+    public static let composer = Font.custom(BrandFonts.generalSansRegular, size: 16, relativeTo: .body)
 
     /// Les mentions de bas de page : version de l'app, droit d'auteur. Le plus
     /// petit corps de la marque, et le seul en dessous de la légende — il ne
