@@ -157,10 +157,11 @@ object MemoBookFont {
     val tagline = style(BrandFonts.generalSans, FontWeight.SemiBold, 14)
     val taglineRegular = style(BrandFonts.generalSans, FontWeight.Normal, 14)
     val caption = style(BrandFonts.generalSans, FontWeight.Normal, 12)
-    val bubble = style(BrandFonts.generalSans, FontWeight.Normal, 17)
-    val bubbleAction = style(BrandFonts.generalSans, FontWeight.Medium, 17)
+    /** Le texte d'une bulle. **16, la taille de [body]** (T338) : il était à 17, et le fil paraissait gros. */
+    val bubble = style(BrandFonts.generalSans, FontWeight.Normal, 16)
+    val bubbleAction = style(BrandFonts.generalSans, FontWeight.Medium, 16)
     /**
-     * Le champ de saisie du chat. **17, la taille de [bubble]** — il était à
+     * Le champ de saisie du chat. **La taille de [bubble]** — il était à
      * 21, relevé sur la maquette Figma (Hugo, 05/11/2026 : « le texte dans
      * l'input field du chat est trop gros, il doit être comme sur WhatsApp »).
      *
@@ -168,7 +169,7 @@ object MemoBookFont {
      * champ et les bulles aient la **même** taille : le texte qu'on tape
      * ressemble déjà au message qu'il deviendra.
      */
-    val composer = style(BrandFonts.generalSans, FontWeight.Normal, 17)
+    val composer = style(BrandFonts.generalSans, FontWeight.Normal, 16)
     val mention = style(BrandFonts.generalSans, FontWeight.Normal, 11)
     val notification = body
     val sectionTitle = style(BrandFonts.generalSans, FontWeight.SemiBold, 17)
