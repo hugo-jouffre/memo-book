@@ -131,10 +131,13 @@ public struct BrandSwipeDrawer<Content: View>: View {
                     .id(Slot.drawer)
             }
             .scrollTargetLayout()
-            // Pas d'élastique : ni avant la carte ni après le tiroir, il n'y a
-            // rien à découvrir, et le rebond faisait trembler les icônes. Posé
-            // sur le contenu, il remonte jusqu'à la bande — la plus proche.
-            .brandScrollWithoutBounce()
+            // **L'élastique du système, mais seulement après le tiroir** (T342) :
+            // tirer trop loin résiste puis revient, comme dans une liste d'iOS.
+            // Avant la carte il n'y a rien à découvrir, elle s'arrête net. Il
+            // était coupé des deux côtés depuis le 29/09/2026, parce qu'il
+            // faisait trembler les icônes : leur retard s'arrête à zéro une fois
+            // le tiroir ouvert (``remaining``), elles suivent donc la carte.
+            .brandScrollBounceAtEndOnly(isEnabled: !reduceMotion)
             // Le défilement se lit sur la bande, dans son propre espace : la
             // position de son bord gauche dit de combien on a tiré.
             .background {
