@@ -367,7 +367,7 @@ private fun Destination(state: RootState, route: HomeRoute, account: Account, ba
         // La galerie et la création **réémettent** des intentions de l'accueil.
         HomeRoute.Gallery -> GalleryEntry(dependencies, onIntent = state::handle, onBack = back)
         HomeRoute.TripCreation -> TripCreationEntry(dependencies, onIntent = state::handle, onBack = back)
-        is HomeRoute.TripSettings -> TripSettingsEntry(dependencies, route.id, route.opening, onIntent = state::handle, onBack = back)
+        is HomeRoute.TripSettings -> TripSettingsEntry(dependencies, route.id, onIntent = state::handle, onBack = back)
         is HomeRoute.BookPreview -> BookPreviewEntry(dependencies, route.memoId, route.sharing, onIntent = state::handle, onBack = back)
         is HomeRoute.Order -> OrderEntry(dependencies, route.memoId, account.email, onIntent = state::handle, onBack = back)
         is HomeRoute.BookCustomisation -> BookCustomisationEntry(dependencies, route.tripId, onIntent = state::handle, onBack = back)
@@ -756,7 +756,6 @@ internal class RootState(val dependencies: AppDependencies) {
             is TripIntent.TellMore -> path.add(HomeRoute.Chat(intent.tripId))
             is TripIntent.OpenStep -> path.add(HomeRoute.Chat(intent.tripId, intent.stepId))
             is TripIntent.OpenSettings -> path.add(HomeRoute.TripSettings(intent.tripId))
-            is TripIntent.InviteCompanions -> path.add(HomeRoute.TripSettings(intent.tripId, TripSettingsSheet.Companions))
             is TripIntent.OpenBookPreview -> path.add(HomeRoute.BookPreview(intent.tripId))
             TripIntent.OpenHelp -> path.add(HomeRoute.Support)
         }

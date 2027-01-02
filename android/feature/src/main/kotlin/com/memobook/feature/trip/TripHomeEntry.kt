@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.memobook.feature.AppDependencies
 import com.memobook.feature.TripIntent
+import com.memobook.feature.tripsettings.tripSettingsModel
 
 /**
  * L'accueil d'un voyage : en-tête, étapes, validation, suppression d'étape.
@@ -16,5 +17,6 @@ import com.memobook.feature.TripIntent
 @Composable
 fun TripHomeEntry(dependencies: AppDependencies, tripId: String, onIntent: (TripIntent) -> Unit, onBack: () -> Unit) {
     val model = viewModel(key = "trip-$tripId") { dependencies.tripModel(tripId) }
-    TripHomeView(model, onIntent = onIntent, onBack = onBack)
+    val companions = viewModel(key = "trip-companions-$tripId") { dependencies.tripSettingsModel(tripId) }
+    TripHomeView(model, onIntent = onIntent, onBack = onBack, companions = companions, inviteBase = dependencies.inviteBase)
 }

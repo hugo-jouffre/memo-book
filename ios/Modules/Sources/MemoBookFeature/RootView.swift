@@ -912,8 +912,6 @@ public struct RootView: View {
             path.append(.chat(tripId: tripId, stepId: stepId))
         case .openSettings(let tripId):
             path.append(.tripSettings(id: tripId))
-        case .inviteCompanions(let tripId):
-            path.append(.tripSettings(id: tripId, opening: .companions))
         case .openBookPreview(let tripId):
             path.append(.bookPreview(memoId: tripId))
         case .openHelp:
@@ -1162,7 +1160,7 @@ public struct RootView: View {
     private var currentTripId: String? {
         for route in path.reversed() {
             switch route {
-            case .trip(let id), .tripSettings(let id, _), .bookPreview(let id, _),
+            case .trip(let id), .tripSettings(let id), .bookPreview(let id, _),
                 .order(let id), .bookCustomisation(let id), .covers(let id),
                 .coverStyle(let id), .coverPhoto(let id), .coverTexts(let id):
                 return id
@@ -1195,6 +1193,7 @@ public struct RootView: View {
             TripHomeView(
                 tripId: id,
                 model: dependencies.tripModel(id: id),
+                companions: dependencies.tripSettingsModel(tripId: id),
                 onIntent: handle
             )
         case .chat(let tripId, let stepId):
@@ -1230,10 +1229,9 @@ public struct RootView: View {
             TripCreationView(model: dependencies.tripCreationModel(), onIntent: handle)
         case .memos:
             MemoListView()
-        case .tripSettings(let id, let opening):
+        case .tripSettings(let id):
             TripSettingsView(
                 model: dependencies.tripSettingsModel(tripId: id),
-                opening: opening,
                 onIntent: handle
             )
         case .bookPreview(let memoId, let sharing):
@@ -1333,9 +1331,8 @@ enum HomeRoute: Hashable {
     case tripCreation
     case memos
     /// Les réglages d'un voyage, ouverts par la roue crantée — depuis son
-    /// accueil comme depuis la conversation. `opening` : la feuille à ouvrir
-    /// en arrivant — les co-voyageurs, depuis le « + » de l'accueil du voyage.
-    case tripSettings(id: String, opening: TripSettingsSheet? = nil)
+    /// accueil comme depuis la conversation.
+    case tripSettings(id: String)
     /// L'aperçu du carnet : la page qui se monte, puis le PDF qu'on feuillette.
     ///
     /// L'identifiant est celui du **carnet** et non du voyage : c'est le carnet

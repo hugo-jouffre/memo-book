@@ -142,6 +142,23 @@ class TripSettingsModelTest {
         assertEquals(listOf(guest.id), removed)
     }
 
+    /**
+     * Un retrait refusé : la ligne revient **et** le refus se lit encore après
+     * la relecture (T341). `settle` rend la main une fois tout ça passé.
+     */
+    @Test fun aRefusedRemovalBringsTheLineBackAndSaysWhy() = runTest {
+        val model = TripSettingsModel(tripId = "rome", removeCompanion = { _, _ -> error("Refusé.") })
+        model.load()
+        val guest = assertNotNull(model.state.value.settings).companions.first { !it.isOwner }
+
+        model.remove(guest)
+        assertFalse(model.state.value.settings!!.companions.any { it.id == guest.id })
+        model.settle()
+
+        assertTrue(model.state.value.settings!!.companions.any { it.id == guest.id })
+        assertEquals("Refusé.", model.state.value.errorMessage)
+    }
+
     /** On ne renvoie un lien qu'à quelqu'un qui n'est jamais entré ; le mot s'efface tout seul. */
     @Test fun anInvitationIsResentOnlyToSomeoneWhoNeverCameIn() = runTest {
         val resent = mutableListOf<String>()

@@ -8,12 +8,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.memobook.feature.AppDependencies
 import com.memobook.feature.TripSettingsIntent
-import com.memobook.feature.TripSettingsSheet
 import com.memobook.feature.support.LocalSupportModel
 import com.memobook.feature.support.rememberSessionSupportModel
 
 /**
- * Les réglages d'un voyage et leurs feuilles. `opening` : la feuille à ouvrir en arrivant.
+ * Les réglages d'un voyage et leurs feuilles.
  *
  * La porte d'entrée de `RootView` vers cet écran : elle construit le modèle
  * (`viewModel { dependencies.tripSettingsModel(tripId) }`) et appelle la vue.
@@ -25,7 +24,7 @@ import com.memobook.feature.support.rememberSessionSupportModel
  * [TripSettingsIntent.TripDeleted] : `RootView` vide la pile.
  */
 @Composable
-fun TripSettingsEntry(dependencies: AppDependencies, tripId: String, opening: TripSettingsSheet?, onIntent: (TripSettingsIntent) -> Unit, onBack: () -> Unit) {
+fun TripSettingsEntry(dependencies: AppDependencies, tripId: String, onIntent: (TripSettingsIntent) -> Unit, onBack: () -> Unit) {
     val model = viewModel { dependencies.tripSettingsModel(tripId) }
     val context = LocalContext.current
     val isDebuggable = remember(context) { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
@@ -36,7 +35,6 @@ fun TripSettingsEntry(dependencies: AppDependencies, tripId: String, opening: Tr
             model = model,
             onIntent = onIntent,
             onBack = onBack,
-            opening = opening,
             inviteBase = dependencies.inviteBase,
             showsDebugPanel = isDebuggable,
         )

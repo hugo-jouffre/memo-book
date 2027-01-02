@@ -46,7 +46,7 @@ sealed interface HomeRoute {
     data object TripCreation : HomeRoute
 
     /** Les réglages d'un voyage. `opening` : la feuille à ouvrir en arrivant. */
-    data class TripSettings(val id: String, val opening: TripSettingsSheet? = null) : HomeRoute
+    data class TripSettings(val id: String) : HomeRoute
 
     /**
      * L'aperçu du carnet. L'identifiant est celui du **carnet** (`memos`).
@@ -121,7 +121,6 @@ sealed interface HomeIntent {
 sealed interface TripIntent {
     data class TellMore(val tripId: String) : TripIntent
     data class OpenStep(val tripId: String, val stepId: String) : TripIntent
-    data class InviteCompanions(val tripId: String) : TripIntent
     data object OpenHelp : TripIntent
     data class OpenSettings(val tripId: String) : TripIntent
     data class OpenBookPreview(val tripId: String) : TripIntent

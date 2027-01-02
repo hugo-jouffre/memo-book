@@ -456,14 +456,24 @@ class TripSettingsModel(
             try {
                 val updated = removeCompanion(tripId, companion.id)
                 if (!currentCoroutineContext().isActive) return@launch
-                _state.update { it.copy(settings = updated, errorMessage = null) }
+                _state.update { it.copy(settings = updated, errorMessage = null, errorAdvice = null) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                report(error)
+                // La ligne revient, **puis** on dit pourquoi : une relecture
+                // réussie efface l'erreur, et le refus passait inaperçu (T341).
                 load()
+                report(error)
             }
         }
+    }
+
+    /**
+     * Attend que le dernier geste soit arrivé au serveur — pour l'écran qui
+     * relit le voyage en refermant la feuille des co-voyageurs (T341).
+     */
+    suspend fun settle() {
+        pendingSave?.join()
     }
 
     /** Renvoie le lien d'invitation à quelqu'un qui n'est jamais entré. */
@@ -474,6 +484,7 @@ class TripSettingsModel(
         viewModelScope.launch {
             try {
                 resendInvitation(tripId, companion.id)
+                clearError()
                 confirm(BookCopy.Invite.resent(companion.name))
             } catch (error: CancellationException) {
                 throw error

@@ -108,6 +108,10 @@ struct CompanionStack: View {
     /// se dessine par-dessus le dernier visage puisqu'elle vient en dernier.
     var onAdd: (() -> Void)?
 
+    /// Toucher les visages (T341). Fournie, elle en fait **un** bouton : le
+    /// groupe entier, et non un par visage, puisque tous ouvrent la même liste.
+    var onFaces: (() -> Void)?
+
     /// Le « + » pâlit tant que le serveur n'a pas reçu le voyage — voir
     /// ``TripAwaitingServer``. Il reste tapable : `onAdd` dit pourquoi.
     var isAddDimmed = false
@@ -161,7 +165,18 @@ struct CompanionStack: View {
             }
         }
 
-        if let facesLabel {
+        if let onFaces, !companions.isEmpty {
+            Button(action: onFaces) {
+                // Même cible réglementaire que le « + », en hauteur : il donne
+                // déjà cette hauteur à la rangée, rien ne bouge.
+                group
+                    .frame(height: MemoBookSpacing.minimumTapTarget)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(facesLabel ?? "")
+            .accessibilityHint("Ouvre la liste des co-voyageurs")
+        } else if let facesLabel {
             group
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(facesLabel)
