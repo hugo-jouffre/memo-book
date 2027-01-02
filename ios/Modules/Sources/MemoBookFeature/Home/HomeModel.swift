@@ -454,6 +454,8 @@ public enum HomeIntent: Sendable, Hashable {
     case openProfile
     case openTrip(id: String)
     case orderPrint(tripId: String)
+    /// La petite carte posée sur la photo du voyage en cours (T343).
+    case openMap
     /// Partager un voyage, depuis le tiroir de sa carte : l'aperçu du carnet,
     /// ouvert directement sur sa feuille de partage — c'est là que vivent le
     /// PDF et le lien, et un second chemin de partage aurait dit la même chose.

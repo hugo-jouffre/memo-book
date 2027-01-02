@@ -45,6 +45,9 @@ sealed interface HomeRoute {
     /** Les six étapes de « Créer un voyage ». */
     data object TripCreation : HomeRoute
 
+    /** « La carte sera bientôt disponible » (T343). Sans identifiant : l'écran est le même pour tous les voyages. */
+    data object Map : HomeRoute
+
     /** Les réglages d'un voyage. `opening` : la feuille à ouvrir en arrivant. */
     data class TripSettings(val id: String) : HomeRoute
 
@@ -109,6 +112,9 @@ sealed interface HomeIntent {
     data class OrderPrint(val tripId: String) : HomeIntent
     data class ShareTrip(val id: String) : HomeIntent
     data object OpenGallery : HomeIntent
+
+    /** La petite carte posée sur la photo du voyage en cours (T343). */
+    data object OpenMap : HomeIntent
     data object CreateTrip : HomeIntent
     data object ImportFromPolarsteps : HomeIntent
     data object OpenHelp : HomeIntent
@@ -122,6 +128,9 @@ sealed interface TripIntent {
     data class TellMore(val tripId: String) : TripIntent
     data class OpenStep(val tripId: String, val stepId: String) : TripIntent
     data object OpenHelp : TripIntent
+
+    /** « Carte », à droite d'« Accéder au chat » (T343). */
+    data object OpenMap : TripIntent
     data class OpenSettings(val tripId: String) : TripIntent
     data class OpenBookPreview(val tripId: String) : TripIntent
 }

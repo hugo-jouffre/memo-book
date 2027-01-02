@@ -59,6 +59,7 @@ import com.memobook.feature.gallery.GalleryEntry
 import com.memobook.feature.home.HomeEntry
 import com.memobook.feature.home.TripEndReminder
 import com.memobook.feature.legal.LegalDocumentEntry
+import com.memobook.feature.map.MapComingSoonView
 import com.memobook.feature.onboarding.LastQuestionsEntry
 import com.memobook.feature.onboarding.LastQuestionsModel
 import com.memobook.feature.onboarding.LaunchView
@@ -365,6 +366,7 @@ private fun Destination(state: RootState, route: HomeRoute, account: Account, ba
         // enregistrement rapide : le vocal est déjà parti, et la bulle suit son sort.
         is HomeRoute.Chat -> ChatEntry(dependencies, route.tripId, route.stepId, state.recordingHandoff, onIntent = state::handle, onBack = back)
         // La galerie et la création **réémettent** des intentions de l'accueil.
+        HomeRoute.Map -> MapComingSoonView(onBack = back)
         HomeRoute.Gallery -> GalleryEntry(dependencies, onIntent = state::handle, onBack = back)
         HomeRoute.TripCreation -> TripCreationEntry(dependencies, onIntent = state::handle, onBack = back)
         is HomeRoute.TripSettings -> TripSettingsEntry(dependencies, route.id, onIntent = state::handle, onBack = back)
@@ -723,6 +725,7 @@ internal class RootState(val dependencies: AppDependencies) {
                 path.add(HomeRoute.Trip(intent.id))
             }
             HomeIntent.OpenGallery -> path.add(HomeRoute.Gallery)
+            HomeIntent.OpenMap -> path.add(HomeRoute.Map)
             HomeIntent.CreateTrip -> path.add(HomeRoute.TripCreation)
             // **L'imprimante ouvre l'aperçu** : on ne commande pas un carnet qu'on n'a pas vu.
             is HomeIntent.OrderPrint -> {
@@ -758,6 +761,7 @@ internal class RootState(val dependencies: AppDependencies) {
             is TripIntent.OpenSettings -> path.add(HomeRoute.TripSettings(intent.tripId))
             is TripIntent.OpenBookPreview -> path.add(HomeRoute.BookPreview(intent.tripId))
             TripIntent.OpenHelp -> path.add(HomeRoute.Support)
+            TripIntent.OpenMap -> path.add(HomeRoute.Map)
         }
     }
 

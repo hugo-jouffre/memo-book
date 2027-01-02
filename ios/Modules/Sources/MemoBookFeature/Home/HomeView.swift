@@ -559,7 +559,11 @@ public struct HomeView: View {
                 // compte.
                 if let featured = trips.first {
                     drawer(for: featured) {
-                        FeaturedTripCard(trip: featured) { onIntent(.openTrip(id: featured.id)) }
+                        FeaturedTripCard(
+                            trip: featured,
+                            onMap: { onIntent(.openMap) },
+                            onOpen: { onIntent(.openTrip(id: featured.id)) }
+                        )
                     }
                     .rising(ongoingHeadingOrder + 1)
                 }

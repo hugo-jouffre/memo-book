@@ -85,6 +85,7 @@ ROLES = {
     "check": "Check",
     "x": "Close",
     "gift": "Gift",
+    "map": "Map",
 }
 
 #: Les icônes que la maquette montre **pleines** et non au trait : les commandes

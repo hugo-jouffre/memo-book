@@ -886,6 +886,8 @@ public struct RootView: View {
                 return
             }
             path.append(.bookPreview(memoId: id, sharing: true))
+        case .openMap:
+            path.append(.map)
         case .openHelp:
             path.append(.support)
         case .openConversation(let tripId, let handoff):
@@ -910,6 +912,8 @@ public struct RootView: View {
             path.append(.chat(tripId: tripId, stepId: nil))
         case .openStep(let tripId, let stepId):
             path.append(.chat(tripId: tripId, stepId: stepId))
+        case .openMap:
+            path.append(.map)
         case .openSettings(let tripId):
             path.append(.tripSettings(id: tripId))
         case .openBookPreview(let tripId):
@@ -1171,7 +1175,7 @@ public struct RootView: View {
             // ferait croire aux écrans du dessus — aperçu, commande, réglages —
             // qu'on travaille sur un voyage à soi.
             case .profile, .manageSubscription, .gallery, .publicBook, .tripCreation, .memos,
-                .support, .legal:
+                .map, .support, .legal:
                 continue
             }
         }
@@ -1229,6 +1233,8 @@ public struct RootView: View {
             TripCreationView(model: dependencies.tripCreationModel(), onIntent: handle)
         case .memos:
             MemoListView()
+        case .map:
+            MapComingSoonView()
         case .tripSettings(let id):
             TripSettingsView(
                 model: dependencies.tripSettingsModel(tripId: id),
@@ -1330,6 +1336,9 @@ enum HomeRoute: Hashable {
     /// Les six étapes de « Créer un voyage ».
     case tripCreation
     case memos
+    /// « La carte sera bientôt disponible » (T343). Sans identifiant : tant que
+    /// la carte n'existe pas, l'écran est le même pour tous les voyages.
+    case map
     /// Les réglages d'un voyage, ouverts par la roue crantée — depuis son
     /// accueil comme depuis la conversation.
     case tripSettings(id: String)

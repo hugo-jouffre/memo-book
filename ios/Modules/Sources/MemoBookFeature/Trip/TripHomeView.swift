@@ -285,14 +285,8 @@ public struct TripHomeView: View {
             // qu'il prendra, pour que le bouton ne saute pas en arrivant.
             .frame(height: MemoBookSpacing.xl + MemoBookSpacing.xs)
 
-            BrandButton(
-                Self.callToAction,
-                icon: Image(brand: "IconBubble"),
-                iconPlacement: .trailing,
-                fillsWidth: true
-            ) {}
-            .disabled(true)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            doors {}
+                .disabled(true)
                 .padding(.top, MemoBookSpacing.xs)
         }
         .frame(maxWidth: .infinity)
@@ -325,22 +319,61 @@ public struct TripHomeView: View {
             // gratuit d'avant épuisé ; avec le crédit du jour, la
             // conversation s'ouvre toujours — on y lit, on y envoie des
             // photos, et c'est elle qui dit ce qu'il reste à raconter.
-            BrandButton(
-                Self.callToAction,
-                icon: Image(brand: "IconBubble"),
-                iconPlacement: .trailing,
-                fillsWidth: true,
-                action: { onIntent(.tellMore(tripId: detail.trip.id)) }
-            )
-            // Le libellé suit le Dynamic Type, mais s'arrête à AX1 : au-delà,
-            // « enregistrer » est plus large que le bouton entier et se coupe
-            // en plein mot. VoiceOver, lui, lit le libellé complet quelle que
-            // soit la taille. Même limite, et même raison, que le CTA de
-            // l'accueil.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .padding(.top, MemoBookSpacing.xs)
+            doors { onIntent(.tellMore(tripId: detail.trip.id)) }
+                .padding(.top, MemoBookSpacing.xs)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Les deux portes du voyage : le chat, et la carte à sa droite (T343).
+    ///
+    /// **Le chat reste le grand bouton vert.** « Accéder à la carte » n'entre
+    /// pas à côté de lui sur un téléphone : le bouton dit « Carte », puis perd
+    /// son mot sur un écran étroit, et passe dessous en très gros texte.
+    ///
+    /// Le libellé suit le Dynamic Type, mais s'arrête à AX1 : au-delà,
+    /// « enregistrer » est plus large que le bouton entier et se coupe en plein
+    /// mot. VoiceOver, lui, lit le libellé complet quelle que soit la taille.
+    /// Même limite, et même raison, que le CTA de l'accueil.
+    private func doors(onChat: @escaping () -> Void) -> some View {
+        let chat = BrandButton(
+            Self.callToAction,
+            icon: Image(brand: "IconBubble"),
+            iconPlacement: .trailing,
+            fillsWidth: true,
+            action: onChat
+        )
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: MemoBookSpacing.xs) {
+                chat
+                mapDoor(MapCopy.button, size: .medium)
+            }
+            HStack(spacing: MemoBookSpacing.xs) {
+                chat
+                mapDoor(nil)
+            }
+            VStack(spacing: MemoBookSpacing.xs) {
+                chat
+                mapDoor(MapCopy.button, fillsWidth: true)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func mapDoor(
+        _ title: String?,
+        size: BrandButton.Size = .regular,
+        fillsWidth: Bool = false
+    ) -> some View {
+        BrandButton(
+            title,
+            icon: Image(brand: "IconLucideMap"),
+            style: .secondary,
+            size: size,
+            fillsWidth: fillsWidth,
+            action: { onIntent(.openMap) }
+        )
+        .accessibilityLabel(MapCopy.open)
     }
 
     private func countryLine(_ destination: Destination) -> some View {

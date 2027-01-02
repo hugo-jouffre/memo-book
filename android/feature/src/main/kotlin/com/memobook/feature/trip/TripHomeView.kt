@@ -30,12 +30,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.memobook.core.Destination
 import com.memobook.core.InviteBase
+import com.memobook.core.MapCopy
 import com.memobook.core.TripDayRail
 import com.memobook.core.TripDetail
 import com.memobook.core.TripStep
@@ -347,7 +353,11 @@ private fun Canopy(
 
         val detail = state.detail
         if (detail != null) {
-            Header(detail, Modifier.padding(horizontal = MemoBookSpacing.screenMargin)) {
+            Header(
+                detail,
+                Modifier.padding(horizontal = MemoBookSpacing.screenMargin),
+                onMap = { onIntent(TripIntent.OpenMap) },
+            ) {
                 onIntent(TripIntent.TellMore(detail.trip.id))
             }
 
@@ -396,16 +406,7 @@ private fun LoadingHeader(modifier: Modifier = Modifier) {
             BrandSkeleton(width = 190.dp)
         }
 
-        CappedAtFirstAccessibilitySize {
-            BrandButton(
-                CALL_TO_ACTION,
-                Modifier.padding(top = MemoBookSpacing.xs),
-                icon = painterResource(R.drawable.icon_bubble),
-                iconPlacement = BrandButton.IconPlacement.Trailing,
-                fillsWidth = true,
-                enabled = false,
-            ) {}
-        }
+        Doors(enabled = false, onChat = {}, onMap = {})
     }
 }
 
@@ -414,7 +415,7 @@ private fun LoadingHeader(modifier: Modifier = Modifier) {
  * l'on est, ce qu'on nous demande, et de quoi y répondre.
  */
 @Composable
-private fun Header(detail: TripDetail, modifier: Modifier = Modifier, onTellMore: () -> Unit) {
+private fun Header(detail: TripDetail, modifier: Modifier = Modifier, onMap: () -> Unit, onTellMore: () -> Unit) {
     Column(
         modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -441,16 +442,105 @@ private fun Header(detail: TripDetail, modifier: Modifier = Modifier, onTellMore
         // gratuit d'avant épuisé ; avec le crédit du jour, la conversation
         // s'ouvre toujours — on y lit, on y envoie des photos, et c'est elle
         // qui dit ce qu'il reste à raconter.
-        CappedAtFirstAccessibilitySize {
-            BrandButton(
-                CALL_TO_ACTION,
-                Modifier.padding(top = MemoBookSpacing.xs),
-                icon = painterResource(R.drawable.icon_bubble),
-                iconPlacement = BrandButton.IconPlacement.Trailing,
-                fillsWidth = true,
-                action = onTellMore,
-            )
-        }
+        Doors(onChat = onTellMore, onMap = onMap)
+    }
+}
+
+/**
+ * Les deux portes du voyage : le chat, et la carte à sa droite (T343).
+ *
+ * **Le chat reste le grand bouton vert.** « Accéder à la carte » n'entre pas à
+ * côté de lui sur un téléphone : le bouton dit « Carte », puis perd son mot sur
+ * un écran étroit, et passe dessous en très gros texte.
+ */
+@Composable
+private fun Doors(enabled: Boolean = true, onChat: () -> Unit, onMap: () -> Unit) {
+    val chat: @Composable (Modifier) -> Unit = { modifier ->
+        BrandButton(
+            CALL_TO_ACTION,
+            modifier,
+            icon = painterResource(R.drawable.icon_bubble),
+            iconPlacement = BrandButton.IconPlacement.Trailing,
+            fillsWidth = true,
+            enabled = enabled,
+            action = onChat,
+        )
+    }
+    CappedAtFirstAccessibilitySize {
+        FirstThatFits(
+            Modifier.padding(top = MemoBookSpacing.xs),
+            {
+                Row(horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    chat(Modifier.weight(1f))
+                    MapDoor(MapCopy.button, enabled, size = BrandButton.Size.Medium, onMap = onMap)
+                }
+            },
+            {
+                Row(horizontalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    chat(Modifier.weight(1f))
+                    MapDoor(null, enabled, onMap = onMap)
+                }
+            },
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(MemoBookSpacing.xs)) {
+                    chat(Modifier)
+                    MapDoor(MapCopy.button, enabled, fillsWidth = true, onMap = onMap)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun MapDoor(
+    title: String?,
+    enabled: Boolean,
+    size: BrandButton.Size = BrandButton.Size.Regular,
+    fillsWidth: Boolean = false,
+    onMap: () -> Unit,
+) {
+    BrandButton(
+        title,
+        Modifier.clearAndSetSemantics {
+            contentDescription = MapCopy.open
+            role = Role.Button
+            if (enabled) {
+                onClick {
+                    onMap()
+                    true
+                }
+            } else {
+                disabled()
+            }
+        },
+        icon = painterResource(R.drawable.icon_lucide_map),
+        style = BrandButton.Style.Secondary,
+        size = size,
+        fillsWidth = fillsWidth,
+        enabled = enabled,
+        action = onMap,
+    )
+}
+
+/**
+ * Le `ViewThatFits(in: .horizontal)` d'iOS : la première variante dont la largeur
+ * naturelle tient, sinon la dernière.
+ *
+ * ⚠️ **Les variantes essayées sont muettes, et la retenue est composée à part** :
+ * une variante écartée reste composée, et l'arbre d'accessibilité annonçait
+ * alors deux ou trois fois le même bouton.
+ */
+@Composable
+private fun FirstThatFits(modifier: Modifier = Modifier, vararg variants: @Composable () -> Unit) {
+    SubcomposeLayout(modifier) { constraints ->
+        val chosen = variants.indices.firstOrNull { index ->
+            index == variants.lastIndex ||
+                subcompose("essai $index") { Box(Modifier.clearAndSetSemantics {}) { variants[index]() } }
+                    .single()
+                    .maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth
+        } ?: variants.lastIndex
+        val placeable = subcompose("retenue $chosen", variants[chosen]).single().measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 }
 

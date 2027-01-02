@@ -20,7 +20,9 @@ struct TripCover: View {
             .frame(maxWidth: .infinity)
             .overlay { artwork }
             .clipShape(.rect(cornerRadius: MemoBookSpacing.cornerRadius))
-            .overlay(alignment: .bottomTrailing) { companions }
+            // **À gauche** depuis T343 : le coin droit est à la carte du voyage,
+            // que ``FeaturedTripCard`` pose par-dessus.
+            .overlay(alignment: .bottomLeading) { companions }
             .accessibilityHidden(true)
     }
 
