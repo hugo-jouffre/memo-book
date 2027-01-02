@@ -204,8 +204,7 @@ struct ChatMessageRow: View {
     }
 
     /// **À cheval sur le bord du bas, comme sur WhatsApp** (T349) : le centre
-    /// de la pastille est sur le contour. Posée **par-dessus** la bulle et son
-    /// menu : l'appui long éclaire la bulle seule.
+    /// de la pastille est sur le contour.
     private func badged(_ content: some View) -> some View {
         content
             .environment(\.chatBubbleFootroom, badgeFootroom)
@@ -215,6 +214,25 @@ struct ChatMessageRow: View {
                     .alignmentGuide(.leading) { $0[HorizontalAlignment.center] - badgeInset }
                     .alignmentGuide(.trailing) { $0[HorizontalAlignment.center] + badgeInset }
             }
+    }
+
+    /// **L'appui long** (T270) : le menu du système sur la bulle, et non sur la
+    /// rangée — les deux commandes à côté ont déjà leur geste, et un menu posé
+    /// par-dessus volerait leur appui.
+    ///
+    /// Il soulève la bulle **et sa pastille** (T349) : laissée derrière, elle
+    /// passait sous la bulle qui grossit, et on n'en voyait plus que le bas.
+    private func liftable(_ content: some View) -> some View {
+        content
+            .contentShape(
+                .contextMenuPreview,
+                BadgedBubbleShape(
+                    side: isTraveller ? .trailing : .leading,
+                    badgeSide: hasBadge ? badgeSide : 0,
+                    badgeInset: badgeInset
+                )
+            )
+            .contextMenu { ChatMessageMenu(message: message, model: model, onShare: share, onDelete: askDeletion) }
     }
 
     /// Posée, ou — le 👍 d'une bulle de MEMO (T296) — proposée.
@@ -306,7 +324,7 @@ struct ChatMessageRow: View {
     private var row: some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: alignment, spacing: MemoBookSpacing.xs / 2) {
-                badged(selectable(bubble))
+                liftable(badged(selectable(bubble)))
                     .padding(.bottom, badgeOverhang)
                 if !actions.isEmpty {
                     HStack(spacing: 0) { actionButtons }
@@ -318,7 +336,7 @@ struct ChatMessageRow: View {
                     Spacer(minLength: 0)
                     actionButtons
                 }
-                badged(selectable(bubble))
+                liftable(badged(selectable(bubble)))
                 if !isTraveller {
                     actionButtons
                     Spacer(minLength: 0)
@@ -342,10 +360,6 @@ struct ChatMessageRow: View {
             .opacity(isWaiting ? 0.6 : 1)
             .animation(.smooth(duration: 0.3), value: message.delivery)
             .accessibilityHint(waitingHint)
-            // **L'appui long** (T270) : le menu du système sur la bulle, et
-            // non sur la rangée — les deux commandes à côté ont déjà leur
-            // geste, et un menu posé par-dessus volerait leur appui.
-            .contextMenu { ChatMessageMenu(message: message, model: model, onShare: share, onDelete: askDeletion) }
             .accessibilityActions {
                 ChatMessageMenu.accessibilityActions(
                     for: message,
@@ -591,6 +605,34 @@ extension ChatMessageRow {
     fileprivate var discardTitle: String {
         if case .voice = message.body { return ChatCopy.DiscardWaiting.voiceTitle }
         return ChatCopy.DiscardWaiting.textTitle
+    }
+}
+
+/// La bulle et le rond de sa pastille, d'un seul contour : ce que l'appui long
+/// soulève (T349). Le rond dépasse du cadre par le bas, comme à l'écran.
+private struct BadgedBubbleShape: Shape {
+    let side: BrandBubbleShape.Side
+    /// `0` : pas de pastille, la bulle seule.
+    let badgeSide: CGFloat
+    /// Du bord de la bulle au centre de la pastille.
+    let badgeInset: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let bubble = BrandBubbleShape(side: side).path(in: rect)
+        guard badgeSide > 0 else { return bubble }
+        let center = CGPoint(
+            x: side == .trailing ? rect.maxX - badgeInset : rect.minX + badgeInset,
+            y: rect.maxY - BrandBubbleShape.drop
+        )
+        let badge = Path(ellipseIn: CGRect(
+            x: center.x - badgeSide / 2,
+            y: center.y - badgeSide / 2,
+            width: badgeSide,
+            height: badgeSide
+        ))
+        // Une union, et non deux tracés empilés : là où ils se recouvrent, des
+        // sens contraires creuseraient un trou.
+        return bubble.union(badge)
     }
 }
 
