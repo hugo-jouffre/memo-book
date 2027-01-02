@@ -578,7 +578,7 @@ public final class ChatModel {
     /// l'écran disparaît — effaçait ce qu'on venait de dire. Or cet écran-ci
     /// reste dans la pile, et son modèle avec : un vocal suspendu y attend le
     /// retour, comme un brouillon de texte attend dans son champ. Seule la
-    /// corbeille de la barre jette (``cancelRecording()``).
+    /// croix rouge de la barre jette (``tapDiscardRecording()``, T340).
     public func teardown() {
         // Ce qu'on vient de lire, gardé tel qu'on le quitte : les réponses de
         // MEMO arrivées depuis l'ouverture comprises.
@@ -994,10 +994,10 @@ public final class ChatModel {
 
     /// Referme l'outil ouvert et ramène la barre à ses trois boutons.
     ///
-    /// C'est la croix qui remplace le burger. Elle **jette** un enregistrement
-    /// en cours : c'est le seul geste de la barre qui puisse perdre quelque
-    /// chose, et c'est aussi ce qu'on attend d'une croix — sinon elle
-    /// laisserait le micro tourner derrière une barre au repos.
+    /// C'est la croix noire, celle du clavier et du micro armé. Pendant un
+    /// vocal, la croix est rouge et fait autre chose — voir
+    /// ``tapDiscardRecording()`` (T340). Un enregistrement encore ouvert ici
+    /// serait jeté : le micro ne tourne pas derrière une barre au repos.
     public func collapseComposer() {
         if recorder.isRecording {
             cancelRecording()
@@ -1904,7 +1904,28 @@ public final class ChatModel {
         }
     }
 
+    /// « Jeter ce vocal ? » est posée — voir ``tapDiscardRecording()``.
+    public var confirmsRecordingDiscard = false
+
+    /// **La croix rouge, pendant un vocal** (T340). Elle ne jette que le
+    /// vocal : le texte commencé avant lui reste dans le champ.
+    ///
+    /// Au-delà de quelques secondes, elle demande d'abord. Le micro se suspend
+    /// le temps de la question — sans quoi l'hésitation s'enregistrerait, et la
+    /// limite du jour pourrait envoyer le vocal pendant qu'on décide de le
+    /// jeter. Gardé, il reste en pause : le bouton bleu le reprend.
+    public func tapDiscardRecording() {
+        guard recorder.isRecording else { return }
+        pauseRecording()
+        if ChatCopy.DiscardRecording.asks(elapsed: recorder.elapsed) {
+            confirmsRecordingDiscard = true
+        } else {
+            cancelRecording()
+        }
+    }
+
     public func cancelRecording() {
+        confirmsRecordingDiscard = false
         levelSampler?.cancel()
         capturedLevels = []
         recorder.cancel()

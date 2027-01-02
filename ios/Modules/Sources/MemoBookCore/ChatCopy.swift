@@ -690,6 +690,19 @@ public enum ChatCopy {
         public static let hint = "Le retire de ton téléphone sans l’envoyer"
     }
 
+    /// La croix rouge, pendant un vocal (T340). Une croix ressemble à une
+    /// sortie : au-delà de dix secondes, elle demande avant de jeter. Un essai
+    /// de quelques secondes, lui, part sans question.
+    public enum DiscardRecording {
+        public static let asksBeyondSeconds: TimeInterval = 10
+        public static let title = "Jeter ce vocal ?"
+        public static let body = "Ce que tu viens de raconter sera perdu. C’est sans retour."
+        public static let confirm = "Jeter"
+        public static let keep = "Le garder"
+
+        public static func asks(elapsed: TimeInterval) -> Bool { elapsed > asksBeyondSeconds }
+    }
+
     /// **Le menu d'un appui long sur une bulle** (T270) — `ChatMessageMenu`.
     ///
     /// Des verbes à l'infinitif, comme tout menu du système : c'est une liste

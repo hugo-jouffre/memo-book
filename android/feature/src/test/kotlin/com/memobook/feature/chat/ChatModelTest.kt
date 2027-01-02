@@ -1051,6 +1051,57 @@ class ChatModelTest {
         assertEquals(ChatCreditTextNotice.Reminder(ChatCopy.Credit.charactersLeft(20)), model.creditTextNotice)
     }
 
+    /** **Un vocal en pause se reprend** (T340) : rien, dans la barre, ne le permettait. */
+    @Test
+    fun aPausedVoiceNoteResumes() = runTest(dispatcher) {
+        val model = model(Script(thread()))
+        model.load()
+        model.recorder.openWithoutMicrophone(elapsed = 42.0)
+
+        model.pauseRecording()
+        assertTrue(model.recorder.isPaused)
+        model.resumeRecording()
+        assertTrue(model.recorder.isCapturing)
+        assertEquals(42.0, model.recorder.elapsed)
+        model.cancelRecording()
+    }
+
+    /** La croix rouge demande avant de jeter un vrai récit, et le micro se tait pendant la question (T340). */
+    @Test
+    fun theRedCrossAsksBeforeDiscardingALongVoiceNote() = runTest(dispatcher) {
+        val model = model(Script(thread()))
+        model.load()
+        model.recorder.openWithoutMicrophone(elapsed = 10.5)
+
+        model.tapDiscardRecording()
+        assertTrue(model.confirmsRecordingDiscard)
+        assertTrue(model.recorder.isPaused)
+
+        model.keepRecording()
+        assertFalse(model.confirmsRecordingDiscard)
+        assertTrue(model.recorder.isRecording, "Gardé, il attend en pause.")
+
+        model.tapDiscardRecording()
+        model.cancelRecording()
+        assertFalse(model.recorder.isRecording)
+        assertFalse(model.confirmsRecordingDiscard)
+        assertEquals(ChatComposerMode.Tools, model.composer)
+    }
+
+    /** Un essai de quelques secondes part sans question, et le texte déjà écrit reste (T340). */
+    @Test
+    fun theRedCrossDiscardsAShortVoiceNoteAndKeepsTheDraft() = runTest(dispatcher) {
+        val model = model(Script(thread()))
+        model.load()
+        model.draft = "On est arrivés tard"
+        model.recorder.openWithoutMicrophone(elapsed = 10.0)
+
+        model.tapDiscardRecording()
+        assertFalse(model.confirmsRecordingDiscard)
+        assertFalse(model.recorder.isRecording)
+        assertEquals("On est arrivés tard", model.draft)
+    }
+
     /**
      * Crédit épuisé : le micro et le clavier ne s'ouvrent pas, ils font paraître
      * le bandeau « épuisé » — qui **passe** : il s'efface au geste suivant, ou

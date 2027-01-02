@@ -1338,15 +1338,69 @@ final class ChatModelTests: XCTestCase {
         XCTAssertTrue(model.recorder.isPaused)
     }
 
-    /// La corbeille de la barre, elle, jette : c'est le seul geste qui perde
-    /// un vocal.
-    func testOnlyTheBinDiscardsAVoiceNote() async throws {
+    /// **Un vocal en pause se reprend** (T340) : rien, dans la barre, ne le
+    /// permettait.
+    func testAPausedVoiceNoteResumes() async throws {
         let model = ChatModel(transport: transport(Script(thread: thread())), callToActionMemory: .inMemory())
         await model.load()
 
         model.composer = .speaking
-        model.recorder.openWithoutMicrophone()
+        model.recorder.openWithoutMicrophone(elapsed: 42)
+        model.pauseRecording()
+        XCTAssertTrue(model.recorder.isPaused)
+
+        model.resumeRecording()
+        XCTAssertTrue(model.recorder.isCapturing)
+        XCTAssertEqual(model.recorder.elapsed, 42, "La suite s'ajoute à ce qui était dit.")
         model.cancelRecording()
+    }
+
+    /// La croix rouge demande avant de jeter un vrai récit (T340), et le micro
+    /// se tait pendant la question.
+    func testTheRedCrossAsksBeforeDiscardingALongVoiceNote() async throws {
+        let model = ChatModel(transport: transport(Script(thread: thread())), callToActionMemory: .inMemory())
+        await model.load()
+
+        model.composer = .speaking
+        model.recorder.openWithoutMicrophone(elapsed: 10.5)
+        model.tapDiscardRecording()
+
+        XCTAssertTrue(model.confirmsRecordingDiscard)
+        XCTAssertTrue(model.recorder.isRecording, "Rien n'est jeté tant qu'on n'a pas répondu.")
+        XCTAssertTrue(model.recorder.isPaused)
+
+        model.cancelRecording()
+        XCTAssertFalse(model.recorder.isRecording)
+        XCTAssertFalse(model.confirmsRecordingDiscard)
+        XCTAssertEqual(model.composer, .tools)
+    }
+
+    /// Un vocal commencé au clavier, jeté, rend le texte déjà écrit : la croix
+    /// l'effaçait avec le vocal (T340).
+    func testDiscardingAVoiceNoteKeepsTheTextWrittenBefore() async throws {
+        let model = ChatModel(transport: transport(Script(thread: thread())), callToActionMemory: .inMemory())
+        await model.load()
+
+        model.composer = .speaking
+        model.draft = "On est arrivés tard"
+        model.recorder.openWithoutMicrophone()
+        model.tapDiscardRecording()
+
+        XCTAssertFalse(model.recorder.isRecording)
+        XCTAssertEqual(model.draft, "On est arrivés tard")
+    }
+
+    /// Un essai de quelques secondes part sans question : la croix rouge est
+    /// le seul geste qui perde un vocal.
+    func testTheRedCrossDiscardsAShortVoiceNote() async throws {
+        let model = ChatModel(transport: transport(Script(thread: thread())), callToActionMemory: .inMemory())
+        await model.load()
+
+        model.composer = .speaking
+        model.recorder.openWithoutMicrophone(elapsed: 10)
+        model.tapDiscardRecording()
+
+        XCTAssertFalse(model.confirmsRecordingDiscard)
 
         XCTAssertFalse(model.recorder.isRecording, "Rien n'est gardé.")
         XCTAssertFalse(model.recorder.isPaused)
