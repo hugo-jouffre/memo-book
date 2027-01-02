@@ -495,7 +495,7 @@ describe("les commandes et les garde-fous", () => {
         PIPELINE_MODE: mode,
         live,
         ANTHROPIC_API_KEY: key,
-        ANTHROPIC_CONVERSATION_MODEL: "claude-sonnet-5",
+        ANTHROPIC_CONVERSATION_MODEL: "claude-opus-5-6",
       }) as Env;
 
     // « Personne n'appelle personne » : la seule chose qui coupe Claude.

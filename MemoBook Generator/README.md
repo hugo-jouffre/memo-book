@@ -251,7 +251,7 @@ rédaction (`../backend/src/services/structuring.ts`), et le champ de clé
 correspondant apparaît alors.
 
 Les modèles par défaut sont ceux de `backend/src/env.ts` — `gpt-4o` et
-`claude-opus-5` — pour que l'atelier n'invente pas un troisième jeu de
+`claude-opus-5-6` — pour que l'atelier n'invente pas un troisième jeu de
 réglages à côté du pipeline et du script. Le champ « Modèle de découpage »
 prend le pas dessus.
 
@@ -319,7 +319,7 @@ bougent encore après la rédaction — une page réécrite, et facturée, parce
 qu'une date de fin s'est remplie derrière serait un appel pour rien.
 
 **Le fournisseur** est le sien, séparé de celui du découpage : **Anthropic /
-`claude-opus-5` par défaut**, parce que c'est avec lui que l'app écrit
+`claude-opus-5-6` par défaut**, parce que c'est avec lui que l'app écrit
 (`ANTHROPIC_REDACTION_MODEL`, [`docs/modeles-ia.md`](../docs/modeles-ia.md)) et
 que les deux carnets doivent avoir la même plume. Le découpage, lui, reste sur
 OpenAI : une seule clé suffit pour que l'atelier soit complet. Sans clé
@@ -351,7 +351,7 @@ brute, et la console le dit.
 | Modèle de découpage | `gpt-4o` par défaut ; suit le fournisseur quand on en change. Sert aussi à l'analyse et à la rédaction |
 | Écrire les pages avant la mise en page | Coché par défaut. Décoché, le carnet imprime la transcription brute des vocaux |
 | Rédaction des pages | **Anthropic** par défaut, comme l'app. Repli sur l'autre fournisseur quand sa clé manque |
-| Modèle de rédaction | `claude-opus-5` par défaut ; suit le fournisseur quand on en change |
+| Modèle de rédaction | `claude-opus-5-6` par défaut ; suit le fournisseur quand on en change |
 | Dossier sur le disque | Transcrit un dossier existant sans rien déposer dans le navigateur |
 | Refaire les vocaux déjà transcrits | Le `--force` du script : ignore le cache |
 

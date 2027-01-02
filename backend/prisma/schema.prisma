@@ -1750,7 +1750,7 @@ model ChatMessage {
   /// par l'app.
   pauseMilliseconds Int?
 
-  /// Qui a écrit cette bulle : `claude-sonnet-5`, `heuristic` (le repli quand
+  /// Qui a écrit cette bulle : `claude-opus-5-6`, `heuristic` (le repli quand
   /// le modèle ne répond pas), `fake`. Comme `entries.redactionModel` : pour
   /// tracer une régression de ton, et compter combien de fois MEMO a parlé
   /// sans modèle.

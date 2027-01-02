@@ -196,7 +196,7 @@ function photoVide(meta) {
 
 /* ------------------------------------------------------------------- état --- */
 
-const MODELE_PAR_FOURNISSEUR = { openai: "gpt-4o", anthropic: "claude-opus-5" };
+const MODELE_PAR_FOURNISSEUR = { openai: "gpt-4o", anthropic: "claude-opus-5-6" };
 
 const REGLAGES_DEFAUT = {
   cleOpenai: "",
@@ -214,14 +214,14 @@ const REGLAGES_DEFAUT = {
   redaction: true,
   /**
    * La rédaction a son propre fournisseur, et c'est **Anthropic** : l'app
-   * écrit avec Claude Opus 5 (`ANTHROPIC_REDACTION_MODEL`, `docs/modeles-ia.md`),
+   * écrit avec Claude Opus 5.6 (`ANTHROPIC_REDACTION_MODEL`, `docs/modeles-ia.md`),
    * et l'atelier doit écrire comme l'app — sans quoi les deux carnets n'ont pas
    * la même plume. Les 40 Ko de règles y sont aussi mises en cache d'une étape
    * à l'autre. Le découpage, lui, reste sur OpenAI : une seule clé suffit pour
    * que l'atelier soit complet (Hugo, 23/10/2026).
    */
   fournisseurRedaction: "anthropic",
-  modeleRedaction: "claude-opus-5",
+  modeleRedaction: "claude-opus-5-6",
   dossierDisque: "",
   cleApitemplate: "",
   templateApitemplate: "7a177b23210099d6",
@@ -254,7 +254,15 @@ function chargerReglages() {
     reglages.modeleDecoupage = MODELE_PAR_FOURNISSEUR[reglages.fournisseurDecoupage] || "gpt-4o";
   }
   if (!reglages.modeleRedaction?.trim()) {
-    reglages.modeleRedaction = MODELE_PAR_FOURNISSEUR[reglages.fournisseurRedaction] || "claude-opus-5";
+    reglages.modeleRedaction = MODELE_PAR_FOURNISSEUR[reglages.fournisseurRedaction] || "claude-opus-5-6";
+  }
+  // Les réglages retenus avant le 31/12/2026 portent l'ancien modèle de l'app :
+  // on les fait suivre, une seule fois. Qui remet Opus 5 ensuite le garde.
+  if (!reglages.suitOpus56) {
+    for (const champ of ["modeleRedaction", "modeleDecoupage"]) {
+      if (reglages[champ] === "claude-opus-5") reglages[champ] = MODELE_PAR_FOURNISSEUR.anthropic;
+    }
+    reglages.suitOpus56 = true;
   }
   return reglages;
 }
@@ -3465,7 +3473,7 @@ async function redigerEtapes(statut = () => {}, { demandee = false } = {}) {
   if (fournisseur !== voulu) {
     noter(
       `Pas de clé ${voulu === "anthropic" ? "Anthropic" : "OpenAI"} : les pages sont écrites par ${modele}. ` +
-        "L'app, elle, écrit avec claude-opus-5.",
+        "L'app, elle, écrit avec claude-opus-5-6.",
     );
   }
 
@@ -5031,7 +5039,7 @@ function rendreReglages() {
     h(
       "p",
       { class: "aide" },
-      "L'app écrit avec claude-opus-5 : c'est le défaut ici aussi, pour que les deux carnets aient la même plume. ",
+      "L'app écrit avec claude-opus-5-6 : c'est le défaut ici aussi, pour que les deux carnets aient la même plume. ",
       "Sans clé Anthropic, les pages sont écrites par l'autre fournisseur plutôt que pas du tout — la console le dit.",
     ),
   );

@@ -50,7 +50,7 @@ const { values } = parseArgs({
     only: { type: "string" },
     json: { type: "boolean", default: false },
     "missing-day": { type: "boolean", default: false },
-    model: { type: "string", default: process.env.ANTHROPIC_CONVERSATION_MODEL ?? "claude-sonnet-5" },
+    model: { type: "string", default: process.env.ANTHROPIC_CONVERSATION_MODEL ?? "claude-opus-5-6" },
   },
 });
 

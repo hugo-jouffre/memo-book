@@ -121,7 +121,7 @@ describe.runIf(disponible)("la rédaction des pages dans l'atelier", () => {
     await page.setInputFiles("#fichier-avancement", { name: "carnet.json", mimeType: "application/json", buffer: Buffer.from(AVANCEMENT) });
     await page.waitForFunction("etat.etapes.length === 3");
     await page.evaluate(`(() => {
-      Object.assign(etat.reglages, { redaction: true, fournisseurRedaction: "anthropic", modeleRedaction: "claude-opus-5", fournisseurDecoupage: "anthropic", cleAnthropic: "essai", cleApitemplate: "essai" });
+      Object.assign(etat.reglages, { redaction: true, fournisseurRedaction: "anthropic", modeleRedaction: "claude-opus-5-6", fournisseurDecoupage: "anthropic", cleAnthropic: "essai", cleApitemplate: "essai" });
       etat.mode = "navigateur";
       MoteurNavigateur.PATIENCE.delais = [0.01, 0.01, 0.01, 0.01, 0.01];
       MoteurNavigateur.PATIENCE.plafond = 0.02;

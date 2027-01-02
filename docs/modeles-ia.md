@@ -38,12 +38,12 @@ Voilà l'état des lieux, une fois OpenAI parti :
 |---|---|---|---|
 | **Transcription** d'un vocal | `services/transcription.ts` | `gpt-4o-transcribe` | ⚠️ **sans compte** — premier maillon, à rebrancher |
 | **Structuration** avant rendu | `services/structuring.ts` | `gpt-4o` | ⚠️ **sans compte** |
-| **Rédaction** d'un souvenir | `services/redaction.ts` | Claude Opus 5 | en place |
-| **Rédaction** d'une étape, dans l'atelier | `MemoBook Generator/public/app.js` (`redigerEtapes`) | Claude Opus 5, appelé depuis la page | en place depuis le 23/10/2026 — sortie **non** contrainte par schéma (§ 6) |
-| **Conversation** — MEMO | `services/conversationAnthropic.ts` | Claude Sonnet 5 | en place |
-| **Le contexte du voyage** — extraction | `conversationAnthropic.gatherContext` | Claude Sonnet 5 | en place |
-| **La journée qui manque** — la question | `conversationAnthropic.askMissingDay` | Claude Sonnet 5 | en place depuis le 21/10/2026 |
-| **Le thème du voyage** — deviné | `conversationAnthropic.suggestTheme` | Claude Sonnet 5 | en place depuis le 11/11/2026 |
+| **Rédaction** d'un souvenir | `services/redaction.ts` | Claude Opus 5.6 | en place |
+| **Rédaction** d'une étape, dans l'atelier | `MemoBook Generator/public/app.js` (`redigerEtapes`) | Claude Opus 5.6, appelé depuis la page | en place depuis le 23/10/2026 — sortie **non** contrainte par schéma (§ 6) |
+| **Conversation** — MEMO | `services/conversationAnthropic.ts` | Claude Opus 5.6 | en place |
+| **Le contexte du voyage** — extraction | `conversationAnthropic.gatherContext` | Claude Opus 5.6 | en place |
+| **La journée qui manque** — la question | `conversationAnthropic.askMissingDay` | Claude Opus 5.6 | en place depuis le 21/10/2026 |
+| **Le thème du voyage** — deviné | `conversationAnthropic.suggestTheme` | Claude Opus 5.6 | en place depuis le 11/11/2026 |
 | **Les stickers découpés** — repérage | `services/stickerVision.ts` | `gpt-4o-mini` (vision) | en place depuis le 12/11/2026 |
 | **Mise en page** | `services/bookPdf.ts` + APITemplate | pas de modèle | en place |
 | **Photo** | `agents/agent-photo.md` | — | phase 2 |
@@ -84,6 +84,11 @@ Trois scénarios, pour un carnet complet — 30 souvenirs, 30 minutes d'audio,
 | **A — Mistral en second** | **2,90 $** | 2,36 $ | 0,43 $ | 0,09 $ | 0,01 $ |
 | **B — Google en second** | **2,93 $** | 2,36 $ | 0,43 $ | 0,09 $ | 0,04 $ |
 | **C — retour chez OpenAI** | **2,94 $** | 2,36 $ | 0,43 $ | 0,13 $ | 0,01 $ |
+
+⚠️ **Ces montants datent d'Opus 5 et de Sonnet 5.** Tout passe à Opus 5.6 le
+31/12/2026 : à consommation égale, la rédaction baisse d'environ un quart
+(2,36 $ → ~1,80 $) et le chat double au plus (0,43 $ → 0,86 $). Le total bouge
+peu. Estimé sur les tarifs, pas encore mesuré.
 
 **Quatre centimes d'écart sur un carnet qui se vend 89,90 €.** Le prix ne
 décide pas ; il valide seulement qu'aucun candidat n'est disqualifié.
@@ -548,7 +553,16 @@ produit de **récit** ?
 
 Tant que c'est du récit, Mistral. Si la photo passe devant, Google.
 
-### Et les autres postes ne bougent pas
+### Et les autres postes : Opus 5.6 partout (31/12/2026)
+
+**Paul a tranché : Opus 5.6 pour tout ce que Claude fait** — rédaction, chat,
+atelier. Chaque poste garde son propre réglage (`ANTHROPIC_REDACTION_MODEL`,
+`ANTHROPIC_CONVERSATION_MODEL`) : revenir en arrière ou suivre le modèle suivant
+ne demande pas de toucher au code. **Jamais tout seul, en revanche** : un nouveau
+modèle peut changer le ton d'un récit ou refuser notre format, il passe d'abord
+au banc. ⚠️ Opus 5.6 demande qu'Anthropic garde les échanges 30 jours.
+
+L'avis du 23/09/2026, pour mémoire :
 
 - **Rédaction : Claude Opus 5.** C'est le produit. Seule chose à regarder :
   **Opus 5.5**, ‑23 % (6,05 ¢ contre 7,88 ¢ par souvenir), même famille, même
@@ -660,6 +674,7 @@ cd backend && npm run redaction:eval -- --compare opus-5 opus-5-5 --judge
 | 20/11/2026 | **L'écrivain dit maintenant QUAND chaque moment d'un récit découpé a été vécu** (`day`, `partOfDay` dans `REDACTION_SCHEMA`). Aucun appel de plus, aucun modèle de plus : deux champs dans un schéma qui partait déjà. Ils répondent à T279 — les souvenirs gardaient l'ordre du vocal parce qu'on ne demandait à personne quand ils avaient eu lieu. Les deux valent `null` le plus souvent, et le code s'en remet alors à l'ordre du récit, comme avant. **Le banc n'a pas encore tourné dessus** : la fréquence à laquelle l'écrivain ose situer un moment, et sa justesse quand il le fait, restent à mesurer — 1 à 2 $ le passage | reco Claude |
 | 28/11/2026 | **La séparation des voix est un critère de choix du transcripteur, pas une dépense à décider** : `gpt-4o-transcribe` ne sait pas la faire à aucun prix, et le moins cher de ceux qui savent coûte **moins** que lui. De −1,5 ¢ à +17 ¢ par carnet. Le vrai travail est après — une voix séparée s'appelle « locuteur 1 », pas « Maÿlis » (T317) | reco Claude |
 | 28/11/2026 | **Le « 1,59 $ » de la pertinence est le chiffre d'avant le garde-fou** : il suppose toutes les photos jugées à chaque composition. Avec `etapesQuiDebordent`, c'est une marche — **0 $ en dessous de six photos par journée, plein tarif au-dessus**. Une requête tranche, et un levier (garder la note contre le texte des souvenirs, pas de la page) ramènerait le plein tarif à 5-10 ¢ (T311) | reco Claude |
+| 31/12/2026 | **Opus 5.6 partout où Claude travaille** : rédaction (Opus 5), chat (Sonnet 5), atelier. Les plafonds du chat montent, parce que ce modèle réfléchit à chaque appel. Le banc n'a pas encore tourné dessus | Paul |
 
 ## Sources
 

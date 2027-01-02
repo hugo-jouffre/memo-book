@@ -208,7 +208,7 @@ describe("ce qu'on demande au modèle, et ce qu'on en ressort", () => {
       prompts,
     );
 
-    const result = await new AnthropicRedactor(client, "claude-opus-5", muet).redact(souvenir(avant));
+    const result = await new AnthropicRedactor(client, "claude-opus-5-6", muet).redact(souvenir(avant));
 
     // Ce que la rédaction rend est inchangé pour tout le reste du serveur : la
     // fiche entière, Naxos compris, alors que le modèle ne l'a pas réécrite.

@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Logger } from "pino";
 import { pageDensityInstruction, tripDays as pageTargetTripDays } from "./pageTarget.js";
 import type { Env } from "../env.js";
+import { texteDeLaReponse } from "./reponseClaude.js";
 import { logModelUsage } from "./modelUsage.js";
 import { loadWritingRules } from "../lib/templates.js";
 import { EDITORIAL_LIMITS, STEP_SIZES } from "./payloadValidator.js";
@@ -1886,12 +1887,7 @@ export class AnthropicRedactor implements Redactor {
       );
     }
 
-    const text = response.content.find((block) => block.type === "text")?.text;
-    if (!text) {
-      throw new Error("Le modèle n'a produit aucun texte exploitable.");
-    }
-
-    return JSON.parse(text) as T;
+    return JSON.parse(texteDeLaReponse(response)) as T;
   }
 
   /**
