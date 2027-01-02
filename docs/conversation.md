@@ -949,9 +949,10 @@ raconté, ✅ pris en compte. Et le voyageur peut réagir aux messages de MEMO
 pour valider sans écrire. »
 
 **Une bulle à soi porte une pastille, et c'est l'état de ce tour qu'elle dit.**
-Elle prend la place des deux coches d'acheminement (08/10/2026) : « arrivé » et
-« pris en compte » côte à côte seraient deux objets pour un seul trajet. Sans
-pastille — un serveur d'avant —, les coches reprennent la leur.
+Elle est **ronde, à cheval sur le bord du bas de la bulle**, comme sur WhatsApp
+(T349) : à droite sur une bulle à soi, à gauche sur une bulle de MEMO. Elle avait
+d'abord pris la place des deux coches d'acheminement ; montée sur la bulle, elle
+la leur rend, et un message arrivé montre les deux.
 
 | Pastille | Ce qu'elle dit | Qui la décide |
 |---|---|---|

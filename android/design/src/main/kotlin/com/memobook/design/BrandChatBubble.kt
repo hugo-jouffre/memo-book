@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -129,6 +130,14 @@ class BrandBubbleShape(
 }
 
 /**
+ * Ce qu'une bulle ajoute sous son contenu, pour qu'une pastille posée à cheval
+ * sur son bord du bas ne morde pas la dernière ligne (T349). Dans l'arbre :
+ * c'est la rangée qui pose la pastille, et chaque sorte de contenu dessine sa
+ * bulle.
+ */
+val LocalChatBubbleFootroom = compositionLocalOf { 0.dp }
+
+/**
  * **La** bulle de conversation de l'app : le fond, la queue, les marges et la
  * largeur maximale, une fois pour toutes. Jumeau de `BrandChatBubble.swift`.
  *
@@ -176,6 +185,7 @@ fun BrandChatBubble(
                 bottom = BrandBubbleShape.drop,
             )
             .padding(horizontal = MemoBookSpacing.snug, vertical = MemoBookSpacing.xs)
+            .padding(bottom = LocalChatBubbleFootroom.current)
             .widthIn(max = BrandChatBubble.maximumContentWidth()),
     ) {
         content()
